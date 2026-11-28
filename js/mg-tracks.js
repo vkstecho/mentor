@@ -216,7 +216,9 @@ function openRazorpay(order, user, description, verify) {
     try {
       checkout = new window.Razorpay({
         key: order.keyId, order_id: order.orderId, amount: order.amount, currency: order.currency,
-        name: 'Mentor by VKS Tech', description, prefill: { contact: user.phoneNumber },
+        name: 'VKS Tech', image: 'https://mentor.vkstech.com/assets/mentor-icon.jpg',
+        description: (description || 'Mentor online learning') + ' · Eligible refund requests within 7 days. Terms apply.',
+        prefill: { contact: user.phoneNumber },
         theme: { color: '#3157d5' }, retry: { enabled: false },
         handler: async function(response) {
           if (verifying) return;
@@ -226,9 +228,16 @@ function openRazorpay(order, user, description, verify) {
         },
         modal: { ondismiss: () => { if (!verifying) resolve({ status: 'cancelled' }); } }
       });
-      checkout.on('payment.failed', function() {
+      checkout.on('payment.failed', function(event) {
         if (verifying) return;
-        resolve({ status: 'payment_failed' });
+        const reason = event?.error?.reason;
+        const messages = {
+          payment_declined: 'The payment provider declined this attempt.',
+          insufficient_funds: 'The payment provider reported insufficient funds.',
+          payment_cancelled: 'The payment provider reported a cancellation.',
+          authentication_failed: 'The payment provider could not authenticate this attempt.'
+        };
+        resolve({ status: 'payment_failed', hint: Object.hasOwn(messages, reason) ? messages[reason] : null });
         checkout.close?.();
       });
       checkout.open();
@@ -354,7 +363,7 @@ async function reportCheckout(result, user, reference, onPaid, subscription) {
   } else if (result.status === 'cancelled') {
     MG.showToast(subscription ? 'Checkout closed. You can resume this plan.' : 'Checkout closed. Your booking can be resumed.');
   } else if (result.status === 'payment_failed') {
-    MG.showToast('Payment did not complete. You can retry the same purchase.');
+    MG.showToast((result.hint || 'Payment did not complete.') + ' Check status or retry this booking. The same order is checked before resuming.');
   } else if (result.status === 'busy') {
     MG.showToast('A checkout is already in progress.');
   }

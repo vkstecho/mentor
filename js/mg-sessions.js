@@ -76,7 +76,10 @@ function field(form, label, tag, name, value, type) {
 
 function renderSchedule(card, row) {
   const details = el('details', null, 'mt-2');
-  details.appendChild(el('summary', row.session?.meetingLink ? 'Update meeting link' : 'Add meeting link', 'cursor-pointer font-semibold text-sm'));
+  const pending = row.status === 'pending';
+  if (MG.workspaceUi && pending) details.open = true;
+  details.appendChild(el('summary', MG.workspaceUi && pending ? 'Confirm selected appointment'
+    : row.session?.meetingLink ? 'Update meeting link' : 'Add meeting link', 'cursor-pointer font-semibold text-sm'));
   const form = el('form', null, 'space-y-2 mt-2');
   const fixed = row.appointment?.status === 'booked' ? row.appointment : row.session;
   const slotHost = el('div');
@@ -95,19 +98,25 @@ function renderSchedule(card, row) {
     platform.appendChild(option);
   });
   platform.value = row.session?.platform || 'google_meet';
-  const link = field(form, 'Existing meeting link', 'input', 'link', row.session?.meetingLink || '', 'url');
+  const link = field(form, MG.workspaceUi && pending && fixed ? 'Meeting link (optional)' : 'Existing meeting link', 'input', 'link', row.session?.meetingLink || '', 'url');
   link.maxLength = 1024;
-  const notes = field(form, 'Mentor notes visible to student', 'textarea', 'notes', row.session?.notes || '');
+  const notes = field(form, 'Mentor notes visible to student', 'textarea', 'notes', row.session?.notes || row.mentorNotes || '');
   notes.maxLength = 700;
-  action(form, row.status === 'pending' ? 'Approve & save meeting link' : 'Save meeting link', async () => {
+  action(form, pending ? (MG.workspaceUi ? 'Approve & Send Confirmation' : 'Approve & save meeting link') : 'Save meeting link', async () => {
     const startsAt = picker?.getSelection();
+    if (MG.workspaceUi && pending && fixed?.startsAt && !link.value) {
+      await call('approveBooking', { uid: row.uid, bookingId: row.id, notes:notes.value });
+      await openPanel('bookings', row.id);
+      announce('Appointment confirmed. The meeting link is pending.');
+      return;
+    }
     if ((!fixed?.startsAt && !startsAt) || !link.value) { announce('Choose an available time and enter the meeting link.'); return; }
     await call('manageBookingSession', { ...params(row), operation: 'schedule', ...(startsAt ? { startsAt } : {}),
       platform: platform.value, meetingLink: link.value, notes: notes.value });
     await openPanel('bookings', row.id);
     announce('Session scheduled. The student can see the confirmation.');
-  });
-  link.required = true;
+  }, MG.workspaceUi ? 'mw-button mw-primary' : pad);
+  link.required = !(MG.workspaceUi && pending && fixed);
   form.addEventListener('submit', event => event.preventDefault());
   details.appendChild(form);
   card.appendChild(details);
@@ -180,15 +189,25 @@ function renderBooking(row) {
   card.dataset.bookingId = row.id;
   const label = MG.bookingPaymentLabel(row);
   const eligible = row.paymentStatus === 'paid' && row.paymentFinalizedAt && ['pending', 'approved'].includes(row.status);
-  card.append(el('h3', trackLabel(row), 'font-bold'), el('p', row.topic, 'break-words'),
-    el('p', MG.formatBookingDuration(row.hours) + ' · ' + money(row.amount), 'text-sm'),
-    el('p', label + ' · Booking ' + row.status + ' · Session ' + (row.session?.status || 'unscheduled'), 'font-semibold text-sm'),
-    el('p', 'Booking reference: ' + row.id + (row.paymentId ? ' · Payment: ' + row.paymentId : ''), 'text-xs break-all'));
-  if (scope.admin) card.appendChild(el('p', (row.studentName || 'Student') + ' · +91 ' + row.mobile, 'text-sm'));
   const appointment = row.appointment || row.session;
+  const presentation = row.session?.status === 'completed' ? 'Completed' : row.status === 'rejected' || row.appointment?.status === 'cancelled' ? 'Cancelled'
+    : row.appointment?.proposal ? 'Rescheduling requested' : row.appointment?.status === 'needs_reschedule' ? 'Replacement appointment required'
+    : row.status === 'approved' && appointment?.startsAt ? 'Appointment confirmed'
+    : appointment?.status === 'booked' ? 'Appointment reserved' : appointment?.startsAt ? 'Appointment selected' : 'Session unscheduled';
+  const lifecycle = row.status === 'pending' && eligible && row.appointment?.status !== 'needs_reschedule'
+    ? 'Awaiting Mentor approval' : row.status === 'approved' && appointment?.startsAt && row.session?.status !== 'completed'
+      ? row.session?.status === 'scheduled' ? 'Meeting link available' : 'Awaiting meeting link' : '';
+  card.append(el('h3', trackLabel(row), 'font-bold'), el('p', row.topic, 'break-words'),
+    el('p', MG.formatBookingDuration(row.hours) + ' · ' + money(row.amount), 'text-sm'));
+  const pills = el('div', null, 'mw-status-list');
+  [label, presentation, lifecycle].filter(Boolean).forEach(value => pills.appendChild(el('span', value)));
+  card.appendChild(pills);
+  card.appendChild(MG.renderWorkspaceReferences ? MG.renderWorkspaceReferences({ bookingId:row.id, paymentId:row.paymentId, orderId:row.paymentOrderId })
+    : el('p', 'Booking reference: ' + row.id, 'text-xs break-all'));
+  if (scope.admin) card.appendChild(el('p', (row.studentName || 'Student') + ' · +91 ' + row.mobile, 'text-sm'));
   if (appointment?.startsAt) card.appendChild(el('p', MG.formatAppointment(appointment.startsAt, appointment.endsAt), 'font-semibold text-sm'));
   if (row.session?.platform) card.appendChild(el('p', platforms[row.session.platform], 'text-sm'));
-  if (row.session?.notes) card.appendChild(el('p', row.session.notes, 'whitespace-pre-wrap break-words text-sm'));
+  if (row.session?.notes || row.mentorNotes) card.appendChild(el('p', row.session?.notes || row.mentorNotes, 'whitespace-pre-wrap break-words text-sm'));
   const appointmentStatus = row.appointment?.status;
   if (appointmentStatus === 'needs_reschedule') {
     card.appendChild(el('p', scope.admin ? 'Payment verified. Propose a replacement or use the refund workflow.'
@@ -209,7 +228,7 @@ function renderBooking(row) {
   if (scope.admin) {
     if (row.feedback) card.appendChild(el('p', 'Student feedback: ' + row.feedback.rating + '/5' +
       (row.feedback.note ? ' · ' + row.feedback.note : ''), 'text-sm whitespace-pre-wrap break-words'));
-    if (eligible && row.status === 'pending' && appointmentStatus !== 'needs_reschedule') action(buttons,
+    if (eligible && row.status === 'pending' && appointmentStatus !== 'needs_reschedule' && (!MG.workspaceUi || !appointment?.startsAt)) action(buttons,
       appointmentStatus === 'booked' ? 'Approve selected appointment' : 'Approve without scheduling', async () => {
       await call('approveBooking', { uid: row.uid, bookingId: row.id });
       await openPanel('bookings', row.id);
@@ -232,7 +251,7 @@ function renderBooking(row) {
     }
     if (row.paymentStatus === 'paid') action(buttons, 'Open refund review', () => {
       panel.close();
-      return MG.openHistory();
+      return MG.openPaymentLedger ? MG.openPaymentLedger({ status:'refund_review' }) : MG.openHistory();
     });
     action(buttons, 'Contact student', () => contact(row));
   } else {
@@ -282,7 +301,8 @@ function renderBooking(row) {
       });
     });
   }
-  if (eligible) action(buttons, row.unreadMessages ? 'Chat · Unread messages' : 'Booking chat', () => conversation(extra, row));
+  if (eligible) action(buttons, row.unreadMessages ? 'Chat · Unread messages' : 'Booking chat',
+    () => MG.openBookingChat ? MG.openBookingChat(row) : conversation(extra, row));
   return card;
 }
 
@@ -368,11 +388,12 @@ async function load(selected = '', countsOnly = false) {
     { asAdmin: owner.admin, countsOnly, ...(owner.admin && selected ? { bookingId: selected } : {}) }, owner.uid);
   if (window.MentorFB.auth.currentUser?.uid !== owner.uid || MG.state.viewingAs) return null;
   scope = owner;
-  updateCounts(result);
+  if (!MG.workspaceUi) updateCounts(result);
   return result;
 }
 
 async function openPanel(next = 'bookings', selected = '') {
+  MG.closeWorkspacePanel?.();
   if (!panel.open) panel.showModal();
   if (tab !== next || activeId !== selected) content.replaceChildren();
   tab = next;
@@ -381,7 +402,7 @@ async function openPanel(next = 'bookings', selected = '') {
   announce(dashboard ? '' : 'Verify your phone to view sessions.');
   if (dashboard) render();
 }
-MG.openSessionBooking = id => openPanel('bookings', id);
+MG.openSessionBooking = (id = '') => openPanel('bookings', id);
 
 function init() {
   const button = document.getElementById('mentorSessionsButton');
@@ -392,9 +413,10 @@ function init() {
   status = panel.querySelector('[data-session-status]');
   panel.querySelector('[data-session-close]').addEventListener('click', () => panel.close());
   button.addEventListener('click', () => openPanel().catch(() => announce('Sessions are temporarily unavailable.')));
-  bell?.addEventListener('click', () => openPanel('notifications').catch(() => announce('Notifications are temporarily unavailable.')));
+  bell?.addEventListener('click', () => MG.openWorkspaceNotifications ? MG.openWorkspaceNotifications()
+    : openPanel('notifications').catch(() => announce('Notifications are temporarily unavailable.')));
   const refreshCounts = () => {
-    if (!document.hidden) void load('', true).catch(() => {});
+    if (!document.hidden && !MG.workspaceUi) void load('', true).catch(() => {});
   };
   MG.refreshSessionBadge = refreshCounts;
   window.addEventListener('mentor-auth-changed', () => {
@@ -406,7 +428,7 @@ function init() {
     refreshCounts();
   });
   refreshCounts();
-  setInterval(refreshCounts, 45000);
+  if (!MG.workspaceUi) setInterval(refreshCounts, 45000);
 }
 document.addEventListener('DOMContentLoaded', init);
 })(window.MG);

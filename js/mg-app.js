@@ -226,6 +226,7 @@ MG.startApp = async function(mob) {
   MG.$('#mobilePrompt').classList.remove('flex');
   MG.$('#app').classList.remove('hidden');
   MG.renderCatalog();
+  void MG.startWorkspace?.().catch(() => {});
   try { MG.renderFreePackSection(); } catch (eF) {}
   // Then refresh from Firebase
   try {
@@ -237,6 +238,7 @@ MG.startApp = async function(mob) {
     try { MG.refreshProfileButton(); } catch (ePf) {}
     try { if (typeof MG.updateSignedInLabel === 'function') MG.updateSignedInLabel(); } catch (eLb2) {} /* updateSignedInLabel after async */
     MG.renderCatalog();
+    void MG.startWorkspace?.().catch(() => {});
     try { MG.renderFreePackSection(); } catch (eF2) {}
   } catch (e) {}
   if (run !== appStart) return;

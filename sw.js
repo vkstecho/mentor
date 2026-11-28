@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v21-phone-auth';
+const CACHE = 'mentor-pwa-v24-seller-policy';
 const PRECACHE = [
   './',
   './mentor.html',
@@ -8,6 +8,8 @@ const PRECACHE = [
   './favicon.ico',
   './css/guidance.css',
   './css/appointments.css',
+  './css/workspace.css',
+  './css/public-info.css',
   './assets/mentor-icon.jpg',
   './icons/icon-512-maskable.png',
   './icons/icon-192-maskable.png',
@@ -27,11 +29,19 @@ const PRECACHE = [
   './js/mg-mentor.js',
   './js/mg-appointments.js',
   './js/mg-sessions.js',
+  './js/mg-workspace-shell.js',
+  './js/mg-live-chat.js',
+  './js/mg-payment-ledger.js',
   './js/mg-profile.js',
   './js/mg-app.js',
   './js/mg-i18n.js',
+  './js/public-catalog.js',
+  './js/firebase-config-guard.js',
   './index.html',
-  './privacy.html'
+  './business.html',
+  './terms.html',
+  './privacy.html',
+  './refund-cancellation.html'
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(

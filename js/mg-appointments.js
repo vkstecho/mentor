@@ -60,7 +60,7 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
   const selection = element('p', 'Choose an available time.', 'av-selection');
   selection.setAttribute('aria-live', 'polite');
   host.append(controls, dates, element('h4', 'Select Available Time Slot', 'av-subtitle'), times, selection, status);
-  let chosen, hold, timer, serial = 0, busy = false;
+  let chosen, hold, timer, countdown, serial = 0, busy = false;
 
   function renderSelection() {
     times.querySelectorAll('[data-slot]').forEach(item => item.setAttribute('aria-pressed', String(Number(item.dataset.slot) === chosen?.startsAt)));
@@ -69,10 +69,18 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
 
   function setHold(appointment) {
     clearTimeout(timer);
+    clearInterval(countdown);
     hold = appointment;
     if (hold?.status === 'held' && hold.expiresAt > Date.now()) {
-      status.textContent = 'Slot held until ' + timeOf(hold.expiresAt) + ' IST.';
+      const tick = () => {
+        const seconds = Math.max(0, Math.ceil((hold.expiresAt - Date.now()) / 1000));
+        status.textContent = 'Slot held for ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') +
+          ' · expires at ' + timeOf(hold.expiresAt) + ' IST.';
+      };
+      tick();
+      countdown = setInterval(tick, 1000);
       timer = setTimeout(() => {
+        clearInterval(countdown);
         hold = null;
         chosen = null;
         refresh('Your slot hold expired. Choose an available time.');

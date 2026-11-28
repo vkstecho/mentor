@@ -5,7 +5,7 @@
   <link rel="icon" type="image/png" href="./favicon-192.png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>Mentor | One-to-One Guidance</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#1e3a8a" />
@@ -43,7 +43,7 @@
   <!-- Production: provide firebase.config.js from firebase.config.example.js (live project). -->
   <script type="module">
     import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getDatabase, ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+    import { getDatabase, ref, set, get, update, onValue, query, orderByKey, orderByChild, limitToLast, endBefore } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
     import { getAuth, signInAnonymously, onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, PhoneAuthProvider, linkWithCredential, signInWithCredential } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
     import { createMentorPhoneAuth } from "./js/mg-phone-auth.mjs";
@@ -104,7 +104,8 @@
           const sessionCalls = ["getBookingSessionDashboard", "markPaidBookingNotificationRead", "manageBookingSession", "getBookingSessionLink",
             "getBookingPaymentReceipt", "markBookingConfirmationRead", "getBookingConversation", "sendBookingMessage", "submitBookingFeedback"];
           const appointmentCalls = ["getAppointmentAvailability", "getMentorAvailability", "updateMentorAvailability", "respondToAppointmentProposal"];
-          if (!allowed.includes(name) && !sessionCalls.includes(name) && !appointmentCalls.includes(name)) throw new Error("Unsupported secure operation");
+          const workspaceCalls = ["getPaymentLedger", "getStudentWorkspacePreview", "openBookingChat", "getWorkspaceChatInbox", "markBookingChatRead", "markWorkspaceNotifications"];
+          if (![...allowed, ...sessionCalls, ...appointmentCalls, ...workspaceCalls].includes(name)) throw new Error("Unsupported secure operation");
           const user = await this.waitForAuth();
           const publicRead = name === "getYoutubeShowcase" || (name === "getAppointmentAvailability" && payload?.asAdmin !== true);
           if (!publicRead && (!user || user.isAnonymous || (expectedUid && user.uid !== expectedUid))) {
@@ -122,6 +123,17 @@
           return phoneAuth.send(digits, { context: 'mentor' });
         },
         confirmOtp(code) { return phoneAuth.verify(code, 'mentor'); },
+        workspaceQuery(path, options = {}) {
+          const base = ref(db, path);
+          const constraints = [];
+          if (options.limit) constraints.push(options.sort ? orderByChild(options.sort) : orderByKey(), limitToLast(options.limit));
+          if (options.before) constraints.push(endBefore(options.before));
+          return constraints.length ? query(base, ...constraints) : base;
+        },
+        watchWorkspace(path, options, next, error) {
+          return onValue(this.workspaceQuery(path, options), snapshot => next(snapshot.val()), error);
+        },
+        async readWorkspace(path, options) { return (await get(this.workspaceQuery(path, options))).val(); },
         sendPhoneOtp(phone10, options) { return phoneAuth.send(phone10, options); },
         resendPhoneOtp() { return phoneAuth.resend(); },
         verifyPhoneOtp(code) { return phoneAuth.verify(code); },
@@ -297,6 +309,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
 
   <link rel="stylesheet" href="css/mentor-premium-ui.css">
   <link rel="stylesheet" href="css/appointments.css">
+  <link rel="stylesheet" href="css/workspace.css">
   <style>
     .mentor-recaptcha-host { display:none; }
     .mentor-recaptcha-visible { display:flex; justify-content:center; margin-top:.5rem; position:relative; z-index:10001; }
@@ -418,15 +431,15 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <!-- ===== App Shell ===== -->
   <div id="app" class="min-h-full flex flex-col hidden">
     <!-- Header -->
-    <header class="sticky top-0 z-50 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 shadow-sm">
+    <header id="mentorTopBar" class="sticky top-0 z-50 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 shadow-sm">
       <div class="max-w-7xl mx-auto px-3 sm:px-6">
         <div class="flex items-center justify-between h-13 sm:h-14 gap-1.5 min-h-[52px]">
           <!-- Left -->
           <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
-            <img src="icons/mentor-icon.png" alt="Mentor" width="36" height="36"
+            <img src="assets/mentor-icon.jpg" alt="Mentor" width="36" height="36"
                  class="h-9 w-9 sm:h-10 sm:w-10 rounded-xl object-cover shrink-0 ring-1 ring-slate-200/80 dark:ring-slate-600 shadow-sm"
                  onerror="this.onerror=null;this.src='icons/icon-192.png'">
-            <div class="min-w-0 hidden md:block">
+            <div class="min-w-0 mentor-brand-title">
               <h1 class="text-sm font-bold tracking-tight truncate leading-tight">Mentor</h1>
               <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">VKS Tech</p>
             </div>
@@ -461,7 +474,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
               <span class="hidden sm:inline">Payments</span>
               <span id="mentorSecureBookingsBadge" class="text-[10px] font-bold" aria-live="polite"></span>
             </button>
-            <button type="button" id="mentorSessionBell" aria-label="Paid booking notifications" title="Paid booking notifications" class="hidden p-2 rounded-lg bg-amber-100 dark:bg-slate-700 text-sm">
+            <button type="button" id="mentorSessionBell" aria-label="Notifications" title="Notifications" class="hidden p-2 rounded-lg bg-amber-100 dark:bg-slate-700 text-sm">
               <i class="fas fa-bell" aria-hidden="true"></i> <span id="mentorSessionUnread" aria-live="polite">0</span>
             </button>
                         <button type="button" id="mentorLangBtn" class="p-2 sm:px-3 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition flex items-center gap-1" title="Language" onclick="try{if(window.MG&&MG.openLangPicker)MG.openLangPicker();else if(window.openMentorLangPicker)openMentorLangPicker();else alert('Language loading…');}catch(e){alert(e&&e.message?e.message:e)}">
@@ -477,9 +490,12 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
         </div>
       </div>
     </header>
+    <nav id="mentorWorkspaceNav" class="mw-nav" aria-label="Mentor workspace"></nav>
 
     <!-- Main Content -->
     <main class="flex-1 max-w-7xl mx-auto w-full px-3 sm:px-5 py-3 sm:py-5">
+      <section id="mentorPreviewBanner" class="mw-preview-banner" hidden></section>
+      <section id="mentorDashboard" class="mw-dashboard" aria-label="Dashboard"></section>
       <!-- Catalog View -->
       
             <!-- PWA Install + Share (home) -->
@@ -593,6 +609,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
               <i class="fas fa-lock"></i> Confirm Slot &amp; Pay Now
             </button>
           </div>
+          <p class="text-xs text-slate-600 dark:text-slate-300">Sold by VKS Tech. <a class="underline" href="refund-cancellation.html" target="_blank" rel="noopener">Eligible refund requests within 7 days. Terms apply.</a></p>
         </div>
 
         <!-- Mentor Student Selector (Mentor Mode only) -->
@@ -712,8 +729,16 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
           </div>
         </div>
 
+        <p class="mb-2 text-center text-sm text-slate-600 dark:text-slate-300">VKS Tech is the legal seller for Mentor and an independent professional brand operated by an individual.</p>
+        <nav class="mb-4 flex flex-wrap justify-center gap-x-4 text-center text-sm text-slate-600 dark:text-slate-300" aria-label="Business information and policies">
+          <a href="business.html" class="inline-flex min-h-11 items-center underline">About Mentor</a>
+          <a href="business.html#pricing" class="inline-flex min-h-11 items-center underline">Pricing</a>
+          <a href="business.html#contact" class="inline-flex min-h-11 items-center underline">Contact Us</a>
+          <a href="terms.html" class="inline-flex min-h-11 items-center underline">Terms and Conditions</a>
+          <a href="privacy.html" class="inline-flex min-h-11 items-center underline">Privacy Policy</a>
+          <a href="refund-cancellation.html" class="inline-flex min-h-11 items-center underline">Refund and Cancellation Policy</a>
+        </nav>
         <!-- In-app testimonials (shared GitHub source) -->
-        <div class="mb-4 text-center text-xs text-slate-400"><a href="privacy.html" class="underline hover:text-brand-600">Privacy</a> · Mentor by VKS Tech</div>
         <div id="mentorTestimonials" class="mb-8">
           <div class="flex items-end justify-between gap-3 mb-3">
             <div>
@@ -923,6 +948,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
          class="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow transition">
         <i class="fas fa-lock"></i> Confirm Slot &amp; Pay Now
       </a>
+      <p class="text-xs text-slate-600 dark:text-slate-300">Sold by VKS Tech. <a class="underline" href="refund-cancellation.html" target="_blank" rel="noopener">Eligible refund requests within 7 days. Terms apply.</a></p>
 
       <p class="text-[12px] text-center text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-700/40 rounded-xl px-3 py-2.5">
         The Mentor receives your appointment after payment verification. Check My Sessions for approval and your meeting link.
@@ -945,6 +971,12 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   </div>
 
 <!-- ===== Payment History Modal ===== -->
+  <dialog id="mentorWorkspaceDialog" class="mw-dialog" aria-labelledby="mentorWorkspaceTitle">
+    <div class="mw-panel">
+      <header class="mw-panel-header"><div><h2 id="mentorWorkspaceTitle"></h2><p id="mentorWorkspaceSubtitle"></p></div><button type="button" id="mentorWorkspaceClose" class="mw-button" aria-label="Close">Close</button></header>
+      <div id="mentorWorkspaceBody" class="mw-panel-body"></div>
+    </div>
+  </dialog>
   <dialog id="mentorSessionsDialog" aria-labelledby="mentorSessionsHeading" class="m-auto w-[calc(100%-2rem)] max-w-3xl max-h-[90vh] rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-5 shadow-xl backdrop:bg-black/60">
     <div class="flex justify-between items-center gap-3 mb-3">
       <h2 id="mentorSessionsHeading" class="text-xl font-bold">Mentor Sessions</h2>
@@ -1012,6 +1044,9 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <script src="js/mg-mentor.js"></script>
   <script src="js/mg-appointments.js"></script>
   <script src="js/mg-sessions.js"></script>
+  <script src="js/mg-workspace-shell.js"></script>
+  <script src="js/mg-live-chat.js"></script>
+  <script src="js/mg-payment-ledger.js"></script>
   <script src="js/mg-profile.js"></script>
   <script src="js/mg-i18n.js"></script>
 <script src="js/mg-app.js"></script>
