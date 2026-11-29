@@ -2,7 +2,44 @@
 'use strict';
 
 const settingsKey = 'mentor-learning-v44:';
-const draft = { saved: [], goal: '', module: '' };
+const draft = { saved: [], goals: [], practice: [], module: '', audience: '', interests: [], setup: false, resourceNotices: true };
+
+const learningGoals = [
+  { id:'ai', label:'AI and ChatGPT', topics:['ai_models','career_ai'], modules:['practice-ai'] },
+  { id:'office', label:'Excel and PowerPoint', topics:['excel_ai'], modules:['excel_expert'] },
+  { id:'packaging', label:'Flexible Packaging', topics:['pack_capacity','pack_yield','pack_metalliser','pack_5s_manpower','pack_cost_troubleshoot'], modules:['timestudy','kpi','met_train','supskill','met_cost','mr_skill'] },
+  { id:'career', label:'Career Growth', topics:['resume_interview','freelancing'], modules:['practice-career'] },
+  { id:'digital', label:'Digital Skills', topics:['computer_fix','own_website','first_app','digital_marketing','local_customers'], modules:['practice-digital'] },
+  { id:'content', label:'Content Creation', topics:['video_ai','adsense_ai'], modules:['practice-content'] }
+];
+const packagingGoals = [
+  { id:'capacity', label:'Capacity', topics:['pack_capacity'], modules:['timestudy'] },
+  { id:'yield', label:'Yield', topics:['pack_yield'], modules:['kpi'] },
+  { id:'metallising', label:'Metallising', topics:['pack_metalliser'], modules:['met_train'] },
+  { id:'production', label:'Production management', topics:['pack_5s_manpower'], modules:['supskill','mr_skill'] },
+  { id:'costing', label:'Costing', topics:['pack_cost_troubleshoot'], modules:['met_cost'] },
+  { id:'process', label:'Process education', topics:['pack_metalliser','pack_cost_troubleshoot'], modules:['met_train','met_cost'] }
+];
+const catalogueGoals = [...learningGoals,...packagingGoals];
+const audiences = [
+  ['student','Student or fresher'], ['professional','Working professional'],
+  ['manufacturing','Manufacturing professional'], ['business','Business owner or freelancer']
+];
+const exercises = {
+  excel_expert: ['Create a shift summary', 'A production sheet has Date, Machine, Shift, Input kg, and Good kg. To calculate yield, divide Good kg by Input kg.', 'Build a PivotTable by machine and shift. Add one chart that makes the lowest-yield shift easy to spot.'],
+  timestudy: ['Estimate cycle time', 'Three practice observations are 20, 22 and 24 seconds. Their mean is 22 seconds, or about 164 cycles per hour before allowances.', 'Time five repetitions of a simple task. Compute the mean and explain one reason the real output might be lower.'],
+  kpi: ['Interpret a daily KPI', 'A line takes 500 kg of input and produces 450 kg of good material. Good output divided by input gives a 90% yield.', 'Calculate yield for a second day with 600 kg input and 528 kg good output. Write one question you would ask about the difference.'],
+  met_train: ['Build a process observation checklist', 'The training material follows preparation, vacuum, and deposition. A useful log keeps operating observations separate from suspected causes.', 'List three observations you would record from a training example before discussing a defect with your supervisor.'],
+  supskill: ['Write a shift handover', 'A useful handover records output, holds, staffing, open issues and the next owner.', 'Draft five lines for an example shift. Give every open item an owner and a next step.'],
+  met_cost: ['Build a conversion-cost estimate', 'Separate the cost components and use the same unit before comparing the total. The material mix can change equivalent output.', 'Open the existing calculator with sample figures. Change one input and explain how the change affects cost per kilogram.'],
+  mr_skill: ['Share a short review update', 'A review is easier to act on when it shows the result, the gap, a likely cause to check, and an owner.', 'Create a three-line update for an example KPI. End with one action and a date.'],
+  'practice-ai': ['Compare two AI prompts', 'A prompt that gives a goal, safe sample input and an output format is easier to evaluate. Check its claims against your source material.', 'Ask for a three-bullet summary of a public paragraph. Try a second prompt with a clearer audience and compare the answers against the paragraph.'],
+  'practice-career': ['Improve one résumé bullet', 'A useful résumé bullet says what you did and shows the result with evidence you can explain.', 'Rewrite a sample bullet as action, context and result. Keep only evidence you can support. Practise explaining it aloud.'],
+  'practice-digital': ['Plan a useful web page', 'A page outline starts with one reader and one task. The top of the page should explain what it offers and the next action.', 'Sketch a page for a sample workshop. Include a heading, two useful details and one action. Test the outline with a friend.'],
+  'practice-content': ['Outline a short educational video', 'A useful outline identifies the audience, demonstrates one idea and gives the viewer a next step.', 'Draft a short video outline. Write an opening question, one example and a small exercise for the viewer.']
+};
+const practiceTopics = { 'practice-ai':'ai_models','practice-career':'resume_interview','practice-digital':'own_website','practice-content':'video_ai' };
+
 const trackMatches = { career_ai: ['excel_expert'], packaging: null };
 const moduleTopics = {
   pack_capacity:'timestudy', pack_yield:'kpi', pack_metalliser:'met_train',
@@ -24,9 +61,16 @@ function readPreferences() {
   if (!uid) return draft;
   try {
     const row = JSON.parse(localStorage.getItem(settingsKey + uid) || '{}');
-    return { saved:Array.isArray(row.saved) ? row.saved.filter(id => MG.TOPICS?.some(topic => topic.id === id)) : [],
-      goal:typeof row.goal === 'string' ? row.goal.slice(0,200) : '',
-      module:typeof row.module === 'string' ? row.module : '' };
+    const legacy = typeof row.goal === 'string' ? row.goal.trim().slice(0,200) : '';
+    const goals = Array.isArray(row.goals) ? row.goals.filter(goal => goal && /^[a-zA-Z0-9_-]{1,80}$/.test(goal.id) && typeof goal.text === 'string')
+      .slice(0,20).map(goal => ({ id:goal.id, text:goal.text.slice(0,200), done:!!goal.done })) :
+      legacy ? [{ id:'imported-goal', text:legacy, done:false }] : [];
+    return { ...draft, goals, saved:Array.isArray(row.saved) ? [...new Set(row.saved.filter(id => MG.TOPICS?.some(topic => topic.id === id)))] : [],
+      practice:Array.isArray(row.practice) ? row.practice.filter(id => Object.hasOwn(practiceTopics,id)) : [],
+      module:typeof row.module === 'string' && Object.hasOwn(exercises,row.module) ? row.module : '',
+      audience:audiences.some(([id]) => id === row.audience) ? row.audience : '',
+      interests:Array.isArray(row.interests) ? [...new Set(row.interests.filter(id => learningGoals.some(goal => goal.id === id)))] : [],
+      setup:row.setup === true, resourceNotices:row.resourceNotices !== false };
   } catch { return draft; }
 }
 
@@ -48,9 +92,13 @@ const modules = track => (MG.FREE_PACK_MODULES || []).filter(item => !item.exter
   (!trackMatches[track] || trackMatches[track].includes(item.id)));
 const moduleFor = id => modules('packaging').find(item => item.id === id);
 MG.topicLearningModule = id => moduleFor(moduleTopics[id]);
+MG.learningPreviewForTopic = id => moduleTopics[id] || learningGoals.find(goal => goal.topics.includes(id))?.modules[0];
 MG.canSaveLearning = () => !!preferencesOwner();
 MG.isLearningSaved = id => readPreferences().saved.includes(id);
-MG.rememberLearningModule = id => { if (moduleFor(id)) savePreferences({ module:id }); };
+MG.rememberLearningModule = id => { if (Object.hasOwn(exercises,id)) savePreferences({ module:id }); };
+MG.isLearningLesson = id => typeof id === 'string' && Object.hasOwn(exercises,id);
+MG.isLearningGoal = id => catalogueGoals.some(goal => goal.id === id);
+MG.showLearningResourceNotices = () => readPreferences().resourceNotices;
 
 function element(tag, label, className) {
   const item = document.createElement(tag);
@@ -67,7 +115,7 @@ function button(label, onClick, classes = 'mw-button') {
 }
 
 function moduleLink(module) {
-  const item = element('a', local(module.title), 'mw-button');
+  const item = element('a', module.title, 'mw-button');
   const url = new URL(module.href, location.href);
   for (const [key, value] of new URLSearchParams(location.search)) {
     if (/^utm_(source|medium|campaign|term|content|id)$/.test(key) && value.length <= 120 && !url.searchParams.has(key)) {
@@ -214,54 +262,415 @@ function loadResources(section, uid, bookings, events) {
   });
 }
 
-MG.renderLearningHome = (host, workspace) => {
-  const uid = preferencesOwner();
-  if (!uid) return;
+
+function section(heading, classes = 'mw-card ml-card') {
+  const card = element('section',null,classes);
+  card.append(element('h2',heading));
+  return card;
+}
+
+function lessonButton(id, text = 'Open lesson', classes = 'mw-button') {
+  return button(text, () => {
+    MG.rememberLearningModule(id);
+    window.MentorFunnel?.record('module_start');
+    MG.navigate({ view:'lesson', lesson:id });
+  }, classes);
+}
+
+function completed(id) {
+  return Object.hasOwn(practiceTopics,id) ? readPreferences().practice.includes(id) : !!MG.isModuleComplete?.(id);
+}
+
+function recommendation(resume = true) {
   const prefs = readPreferences();
-  const all = modules('packaging');
-  const done = all.filter(item => MG.isModuleComplete?.(item.id)).length;
-  const recent = moduleFor(prefs.module);
-  const next = recent && !MG.isModuleComplete?.(recent.id) ? recent : all.find(item => !MG.isModuleComplete?.(item.id));
-  const grid = element('div', null, 'mw-learning-home');
-  const tile = heading => {
-    const article = element('article', null, 'mw-card mw-learning-card');
-    article.append(element('h2', heading));
-    grid.append(article);
-    return article;
-  };
-  const progress = tile('Continue Learning');
-  const count = element('p','Modules completed');
-  count.append(' · ' + done + ' / ' + all.length);
-  progress.append(count);
-  if (next) progress.append(element('p', recent === next ? 'Resume your last module.' : 'Suggested next module'),moduleLink(next));
-  const saved = tile('Saved topics');
-  for (const id of prefs.saved.slice(0,5)) {
-    const topic = MG.TOPICS?.find(item => item.id === id);
-    if (topic) saved.append(button(MG.topicTitle?.(topic) || topic.title, () => MG.navigate({ view:'topic', topic:id })));
+  if (resume && prefs.module && !completed(prefs.module)) return prefs.module;
+  const chosen = learningGoals.filter(goal => prefs.interests.includes(goal.id));
+  const saved = learningGoals.filter(goal => goal.topics.some(id => prefs.saved.includes(id)));
+  const defaults = prefs.audience === 'manufacturing' ? learningGoals.filter(goal => goal.id === 'packaging') : [learningGoals[1],learningGoals[0]];
+  const shortlist = (chosen.length ? chosen : saved.length ? saved : defaults).flatMap(goal => goal.modules);
+  return shortlist.find(id => !completed(id)) || shortlist[0];
+}
+
+function goalsCount() {
+  const ids = modules('packaging').map(item => item.id);
+  return { done:ids.filter(completed).length, total:ids.length };
+}
+
+function countText(label, done, total) {
+  const item = element('p',label);
+  item.append(' · ' + done + ' / ' + total);
+  return item;
+}
+
+function preferencesCard(host, optional = false) {
+  const prefs = readPreferences();
+  const group = element('details',null,'mw-card ml-card ml-preferences');
+  group.append(element('summary',optional ? 'Personalize your learning' : 'Learning preferences'));
+  if (optional) group.append(element('p','Choose what you want to practise. You can skip this and learn at your own pace.'));
+  const form = element('form',null,'ml-preference-form');
+  const label = element('label','Which best describes you?','mw-field');
+  const role = element('select');
+  for (const [key,title] of [['','Prefer not to say'],...audiences]) {
+    const option = element('option',title);
+    option.value = key;
+    role.append(option);
   }
-  if (!prefs.saved.length) saved.append(element('p','Save a topic from Explore to find it here.'));
-  const goal = tile('Learning goal');
-  const form = element('form');
-  const label = element('label', 'What would you like to practise?', 'mw-field');
-  const input = element('input');
-  input.maxLength = 200;
-  input.value = goalDrafts.get(uid) ?? prefs.goal;
-  input.addEventListener('input', () => goalDrafts.set(uid,input.value));
-  label.append(input);
-  const save = element('button','Save goal','mw-button mw-primary');
+  role.value = prefs.audience;
+  label.append(role);
+  form.append(label);
+  const interests = element('fieldset',null,'ml-interest-options');
+  interests.append(element('legend','What would you like to learn?'));
+  for (const goal of learningGoals) {
+    const option = element('label',null,'ml-check');
+    const check = element('input');
+    check.type = 'checkbox';
+    check.name = 'interest';
+    check.value = goal.id;
+    check.checked = prefs.interests.includes(goal.id);
+    option.append(check,element('span',goal.label));
+    interests.append(option);
+  }
+  form.append(interests);
+  const notice = element('label',null,'ml-check');
+  const noticeCheck = element('input');
+  noticeCheck.type = 'checkbox';
+  noticeCheck.checked = prefs.resourceNotices;
+  notice.append(noticeCheck,element('span','Show optional learning-resource notifications'));
+  form.append(notice);
+  const actions = element('div',null,'mw-actions');
+  const save = element('button','Save preferences','mw-button mw-primary');
   save.type = 'submit';
   const status = element('p');
   status.setAttribute('role','status');
-  form.append(label,element('small','This goal is stored on this device for your account.'),save,status);
+  function change(values) {
+    const success = savePreferences(values);
+    status.replaceChildren(window.MentorLocale?.label(success ? 'Learning preferences saved.' : 'Could not save learning preferences on this device.') ||
+      local(success ? 'Learning preferences saved.' : 'Could not save learning preferences on this device.'));
+    if (!success) return;
+    if (optional) MG.workspaceUi?.renderDashboard?.();
+    MG.workspaceUi?.refreshNoticeCounts?.();
+  }
+  actions.append(save);
+  if (optional) actions.append(button('Skip for now', () => change({ setup:true })));
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const saved = savePreferences({ goal:input.value.trim() });
-    if (saved) goalDrafts.delete(uid);
-    const label = saved ? 'Learning goal saved.' : 'The goal could not be saved on this device.';
-    status.replaceChildren(window.MentorLocale?.label(label) || label);
+    change({ setup:true, audience:role.value, interests:[...new FormData(form).getAll('interest')], resourceNotices:noticeCheck.checked });
   });
-  goal.append(form);
-  loadResources(tile('Recent learning resources'),uid,workspace.bookings,workspace.events);
+  form.append(actions,status,element('small','Preferences are stored on this device for your account.'));
+  group.append(form);
+  if (optional) {
+    const panel = element('section',null,'ml-onboarding');
+    panel.append(group,button('Skip for now', () => change({ setup:true }), 'mw-link-button'));
+    host.append(panel);
+  } else host.append(group);
+}
+MG.renderLearningPreferences = host => { if (preferencesOwner()) preferencesCard(host); };
+
+let discoveryTerm = '';
+MG.openLearningSearch = term => {
+  discoveryTerm = String(term || '').slice(0,120);
+  MG.navigate({ view:'explore' });
+};
+
+function searchField(value = '') {
+  const label = element('label','Search by skill, problem or topic','mw-field');
+  const input = element('input');
+  input.type = 'search';
+  input.maxLength = 120;
+  input.value = value;
+  input.placeholder = 'Try Excel, AI or capacity';
+  window.MentorLocale?.attribute(input,'placeholder',input.placeholder);
+  label.append(input);
+  return { label, input };
+}
+
+function discoverGoals(host, selected) {
+  const choices = element('div',null,'ml-goals');
+  const selectedPackaging = packagingGoals.some(goal => goal.id === selected);
+  for (const goal of learningGoals) {
+    const active = selected === goal.id || (goal.id === 'packaging' && selectedPackaging);
+    const chip = button(goal.label, () => MG.navigate({ view:'explore', goal:active && !selectedPackaging ? '' : goal.id }));
+    if (selected !== undefined) chip.setAttribute('aria-pressed',String(active));
+    choices.append(chip);
+  }
+  host.append(choices);
+  if (selected !== 'packaging' && !selectedPackaging) return;
+  const subjects = element('div',null,'ml-goals');
+  subjects.setAttribute('role','group');
+  subjects.setAttribute('aria-label',local('Packaging learning topics'));
+  for (const topic of packagingGoals) {
+    const active = selected === topic.id;
+    const chip = button(topic.label,() => MG.navigate({ view:'explore', goal:active ? 'packaging' : topic.id }));
+    chip.setAttribute('aria-pressed',String(active));
+    subjects.append(chip);
+  }
+  host.append(subjects);
+}
+
+MG.renderLearningDiscovery = (host, route) => {
+  if (!host) return;
+  host.replaceChildren();
+  const focusedGoal = catalogueGoals.find(goal => goal.id === route.goal);
+  const goals = section('Explore by learning goal','ml-stack');
+  discoverGoals(goals,route.goal);
+  host.append(goals);
+  const controls = element('div',null,'mw-catalogue-filters');
+  const query = searchField(discoveryTerm);
+  const format = element('label','Show learning','mw-field');
+  const mode = element('select');
+  for (const [key,title] of [['all','All learning'],['free','Free learning'],['paid','Paid mentoring']]) {
+    const option = element('option',title); option.value=key; mode.append(option);
+  }
+  format.append(mode);
+  controls.append(query.label,format);
+  const results = element('div',null,'ml-catalogue-results');
+  const announce = element('p',null,'ml-result-count');
+  announce.setAttribute('aria-live','polite');
+  host.append(controls,announce,results);
+  const contains = (values, term) => values.filter(Boolean).join(' ').normalize('NFKC').toLocaleLowerCase().includes(term);
+  function render() {
+    discoveryTerm = query.input.value;
+    const term = discoveryTerm.normalize('NFKC').trim().toLocaleLowerCase();
+    const wanted = focusedGoal ? focusedGoal.modules : learningGoals.flatMap(goal => goal.modules);
+    const topicIds = focusedGoal ? focusedGoal.topics : learningGoals.flatMap(goal => goal.topics);
+    const free = mode.value === 'paid' ? [] : [...new Set(wanted)].filter(id => {
+      const mod = moduleFor(id);
+      return contains([exercises[id]?.[0],local(exercises[id]?.[0]),mod?.title,mod?.desc],term);
+    });
+    const paid = mode.value === 'free' ? [] : (MG.TOPICS || []).filter(topic => topicIds.includes(topic.id) &&
+      MG.topicForNewBooking?.(topic.id) !== false && contains([topic.title,MG.topicTitle?.(topic),MG.topicSummary?.(topic),...(topic.tags || [])],term));
+    const shownFree = term || focusedGoal || mode.value === 'free' ? free : free.slice(0,4);
+    const shownPaid = term || focusedGoal || mode.value === 'paid' ? paid : paid.slice(0,6);
+    results.replaceChildren();
+    const count = shownFree.length + shownPaid.length;
+    announce.replaceChildren(window.MentorLocale?.label('Results') || 'Results',' · ' + count);
+    for (const id of shownFree) results.append(learningPreview(id));
+    for (const topic of shownPaid) results.append(MG._buildTopicCard(topic,MG.state.data || {}));
+    if (!count) results.append(element('p','No learning matches these filters.','mw-empty'));
+  }
+  query.input.addEventListener('input',render);
+  mode.addEventListener('change',render);
+  render();
+};
+
+function learningPreview(id) {
+  const module = moduleFor(id);
+  const card = section(exercises[id][0],'mw-card ml-card');
+  card.classList.add('ml-lesson-preview');
+  card.prepend(element('p',module ? 'Free learning' : 'Free practice','mw-kicker'));
+  const packaging = module && id !== 'excel_expert';
+  card.append(element('p',module?.desc || exercises[id][1]),
+    element('small',packaging ? 'For production and process teams' : 'For students and working professionals'),
+    element('small',module ? 'Applied practice' : 'Foundations'),
+    element('small','Start with a short practical example'),lessonButton(id));
+  return card;
+}
+
+function goalEditor(host) {
+  const uid = preferencesOwner();
+  const card = section('Personal goals');
+  const form = element('form',null,'ml-preference-form');
+  const label = element('label','What would you like to practise?','mw-field');
+  const input = element('input');
+  input.maxLength = 200;
+  input.required = true;
+  input.value = goalDrafts.get(uid) || '';
+  input.addEventListener('input',() => goalDrafts.set(uid,input.value));
+  label.append(input);
+  let editing = '';
+  const save = element('button','Add goal','mw-button mw-primary');
+  save.type = 'submit';
+  const cancel = button('Cancel', () => { editing=''; input.value=''; goalDrafts.delete(uid); paint(); });
+  const list = element('div',null,'ml-goal-list');
+  const state = element('p');
+  state.setAttribute('role','status');
+  function update(goals) {
+    if (!savePreferences({ goals })) {
+      state.replaceChildren(window.MentorLocale?.label('The goal could not be saved on this device.') || local('The goal could not be saved on this device.'));
+      return false;
+    }
+    return true;
+  }
+  function paint() {
+    const goals = readPreferences().goals;
+    list.replaceChildren(countText('Goals completed',goals.filter(goal => goal.done).length,goals.length));
+    save.replaceChildren(window.MentorLocale?.label(editing ? 'Save goal' : 'Add goal') || local(editing ? 'Save goal' : 'Add goal'));
+    cancel.hidden = !editing;
+    for (const goal of goals) {
+      const row = element('div',null,'ml-goal-row');
+      const text = element('span');
+      text.textContent = goal.text;
+      const done = button(goal.done ? 'Mark goal active' : 'Complete goal', () => {
+        if (update(goals.map(value => value.id === goal.id ? { ...value, done:!goal.done } : value))) paint();
+      });
+      done.setAttribute('aria-pressed',String(goal.done));
+      row.append(text,done,button('Edit goal', () => { editing=goal.id; input.value=goal.text; input.focus(); paint(); }),
+        button('Remove goal', () => {
+          if (update(goals.filter(value => value.id !== goal.id))) { if (editing === goal.id) { editing=''; input.value=''; } paint(); }
+        }));
+      list.append(row);
+    }
+  }
+  form.addEventListener('submit',event => {
+    event.preventDefault();
+    const value=input.value.trim();
+    const goals=readPreferences().goals;
+    if (!value) return;
+    if (!editing && goals.length >= 20) { state.textContent=local('You can keep up to 20 goals.'); return; }
+    const updated=editing ? goals.map(goal => goal.id === editing ? {...goal,text:value} : goal) :
+      [...goals,{ id:'goal-' + crypto.randomUUID(),text:value,done:false }];
+    if (update(updated)) { editing=''; input.value=''; goalDrafts.delete(uid); paint(); }
+  });
+  form.append(label,save,cancel,state);
+  card.append(list,form,element('small','Preferences are stored on this device for your account.'));
+  host.append(card);
+  paint();
+}
+
+MG.renderLearningWorkspace = (host, workspace) => {
+  if (!host) return;
+  host.replaceChildren(element('h1','My Learning','mw-page-heading'));
+  const uid=preferencesOwner();
+  if (!uid) {
+    const admin=MG.workspaceUi?.state.owner?.admin;
+    host.append(element('p',admin ? 'My Learning is available to student accounts.' : 'Loading your learning workspace…',admin ? 'mw-empty' : 'mw-loading'));
+    return;
+  }
+  const prefs=readPreferences();
+  const grid=element('div',null,'ml-grid');
+  const progress=section('Continue Learning');
+  const count=goalsCount();
+  progress.append(countText('Modules completed',count.done,count.total));
+  const next=recommendation();
+  if (next) progress.append(element('h3',exercises[next][0]),lessonButton(next));
+  const saved=section('Saved topics');
+  for (const id of prefs.saved) {
+    const topic=MG.TOPICS?.find(item => item.id === id);
+    if (!topic) continue;
+    const row=element('div',null,'mw-actions');
+    row.append(button(MG.topicTitle?.(topic) || topic.title,() => MG.navigate({ view:'topic',topic:id })));
+    const remove=MG.learningSaveButton(topic);
+    if (remove) row.append(remove);
+    saved.append(row);
+  }
+  if (!prefs.saved.length) saved.append(element('p','Save a topic from Explore to find it here.'));
+  const paths=section('Learning paths');
+  const chosen=prefs.interests.includes('packaging') || prefs.audience === 'manufacturing';
+  if (chosen || modules('packaging').some(item => item.id !== 'excel_expert' && completed(item.id))) {
+    for (const path of MG.LEARNING_PATHS || []) {
+      const progress=MG.getPathProgress?.(path) || {done:0,total:path.moduleIds.length};
+      const item=element('div',null,'ml-path-step');
+      item.append(element('h3',path.title),countText('Modules completed',progress.done,progress.total));
+      const next=path.moduleIds.find(id => MG.isLearningLesson(id) && !completed(id));
+      if (next) item.append(lessonButton(next));
+      paths.append(item);
+    }
+  } else discoverGoals(paths);
+  const finished=section('Completed modules');
+  const finishedModules=modules('packaging').filter(item => completed(item.id));
+  for (const item of finishedModules) finished.append(lessonButton(item.id,item.title));
+  if (!finishedModules.length) finished.append(element('p','Completed modules will appear here after you mark them complete.'));
+  const practices=section('Practice exercises');
+  for (const [id] of Object.entries(practiceTopics)) practices.append(lessonButton(id,exercises[id][0]));
+  const certificates=section('Certificates');
+  const earned=Array.isArray(MG.state.data?.certificates) ? MG.state.data.certificates : [];
+  for (const certificate of earned) {
+    const kind=certificate.type;
+    if (!['module','path'].includes(kind) || typeof certificate.refId !== 'string') continue;
+    const choice=button(null,() => MG.showCertificate?.({type:kind,refId:certificate.refId}));
+    choice.append(String(certificate.title || local('Certificate')));
+    certificates.append(choice);
+  }
+  if (!earned.length) certificates.append(element('p','Certificates appear after eligible learning is completed.'));
+  const resources=section('Recent learning resources');
+  loadResources(resources,uid,workspace.bookings || [],workspace.events);
+  grid.append(progress,saved,paths,finished,practices,certificates,resources);
+  goalEditor(grid);
   host.append(grid);
+};
+
+MG.renderLearningLesson = (host, id) => {
+  if (!host || !MG.isLearningLesson(id)) return;
+  const [title,example,exercise]=exercises[id];
+  const module=moduleFor(id);
+  const topic=practiceTopics[id] || Object.keys(moduleTopics).find(key => moduleTopics[key] === id);
+  host.replaceChildren();
+  const card=element('article',null,'mw-card ml-lesson');
+  card.append(element('p',module?'Free learning':'Free practice','mw-kicker'),element('h1',title,'mw-page-heading'),
+    element('h2','Worked example'),element('p',example),element('h2','Try it yourself'),element('p',exercise));
+  const actions=element('div',null,'mw-actions');
+  if (module) {
+    const link=moduleLink(module);
+    link.replaceChildren(window.MentorLocale?.label('Open full module') || local('Open full module'));
+    actions.append(link);
+  }
+  if (completed(id)) actions.append(element('strong',module?'Module complete':'Practice complete'));
+  else if (preferencesOwner()) actions.append(button(module?'Mark module complete':'Mark practice complete',async event => {
+    const control=event.currentTarget;
+    control.disabled=true;
+    try {
+      const success=module ? (await MG.markModuleComplete?.(id,{ source:'self' }))?.ok :
+        savePreferences({ practice:[...new Set([...readPreferences().practice,id])] });
+      if (!success) throw Error('Completion was not saved');
+      MG.renderLearningLesson(host,id);
+      host.querySelector('h1')?.focus();
+    } catch { MG.showToast('Could not save completion. Try again.'); }
+    finally { if (control.isConnected) control.disabled=false; }
+  }));
+  else actions.append(button('Sign in to save progress', () => MG.navigate({ view:'learning' })));
+  if (topic) actions.append(button('Get 1-to-1 help with this',() => MG.navigate({ view:'topic',topic })));
+  card.append(actions);
+  const next=recommendation();
+  if (completed(id) && next && next !== id) {
+    const following=section('Suggested next module');
+    following.append(lessonButton(next,exercises[next][0]));
+    host.append(card,following);
+  } else host.append(card);
+};
+
+MG.renderStudentHome = (host,workspace) => {
+  const uid=preferencesOwner();
+  if (!uid) return false;
+  const prefs=readPreferences();
+  const title=element('h1','Learn. Apply. Grow.');
+  const name=String(MG.state.data?.profile?.name || MG.state.data?.profile?.fullName || '').trim().split(/\s+/)[0];
+  const hero=element('section',null,'ml-hero');
+  if (name) { const hello=element('p','Welcome'); hello.append(', ' + name); hero.append(hello); }
+  hero.append(title,element('p','Start with a real question. Learn a skill you can use at work or in your studies.'));
+  const search=element('form',null,'ml-home-search');
+  const query=searchField();
+  const submit=element('button','Search learning','mw-button mw-primary');
+  submit.type='submit';
+  search.append(query.label,submit);
+  search.addEventListener('submit',event => { event.preventDefault(); MG.openLearningSearch(query.input.value); });
+  hero.append(search);
+  host.replaceChildren(hero);
+  const goals=section('Explore by learning goal','ml-stack');
+  discoverGoals(goals);
+  host.append(goals);
+  const row=element('div',null,'ml-grid');
+  const next=recommendation(false);
+  if (prefs.module && !completed(prefs.module)) {
+    const resume=section('Continue Learning');
+    resume.append(element('h3',exercises[prefs.module][0]),lessonButton(prefs.module));
+    row.append(resume);
+  }
+  if (next && (prefs.module !== next || completed(next))) {
+    const recommended=section('Recommended free lesson');
+    recommended.append(element('h3',exercises[next][0]),lessonButton(next,'Open lesson','mw-button mw-primary'));
+    row.append(recommended);
+  }
+  const progress=section('Your learning progress');
+  const count=goalsCount();
+  progress.append(countText('Modules completed',count.done,count.total),button('Open My Learning',() => MG.navigate({ view:'learning' })));
+  row.append(progress);
+  const contextual=section('One-to-one mentoring');
+  const relevant=learningGoals.find(goal => goal.modules.includes(next));
+  if (relevant) contextual.append(element('p',relevant.label),button('Explore relevant mentoring',() => MG.navigate({ view:'explore',goal:relevant.id })));
+  contextual.append(button('Book a specific question',() => MG.navigate({ view:'book' }),'mw-button mw-primary'));
+  row.append(contextual);
+  host.append(row);
+  if (!prefs.setup) preferencesCard(host,true);
+  return true;
 };
 })(window.MG = window.MG || {});

@@ -6,6 +6,7 @@ const translated = (tag, label, css) => ui.copy(node(tag, null, css), label);
 const statuses = { paid:'Payment verified', verification_pending:'Verification pending', unpaid:'Unpaid', failed:'Payment failed',
   abandoned:'Abandoned', refunded:'Refunded', refund_review:'Refund requires review',
   manual_pending:'Manual claim pending', manual_approved:'Manual claim approved', manual_rejected:'Manual claim rejected' };
+const local = value => MG.launchText?.(value) || value;
 const source = { razorpay:'Verified Razorpay', razorpay_attempt:'Razorpay attempt', booking:'Booking', manual:'Historical manual claim', refund:'Refund review' };
 const CSV_KEYS = ['source','status','studentName','phone','topic','track','hours','amountPaise','at','bookingCreatedAt',
   'appointmentStart','appointmentEnd','bookingId','paymentId','orderId'];
@@ -50,13 +51,13 @@ MG.renderWorkspaceReferences = refs;
 function record(row, refresh, allowActions) {
   const card = node('article', null, 'mw-ledger-row');
   const left = node('div');
-  left.append(node('h3', row.topic || (row.source === 'refund' ? 'Refund case' : (row.productType === 'subscription' ? 'Subscription' : 'Payment'))),
+  left.append(node('h3', row.topic || local(row.source === 'refund' ? 'Refund case' : (row.productType === 'subscription' ? 'Subscription' : 'Payment'))),
     node('p', [row.studentName, row.phone && '+91 ' + row.phone, row.track && (MG.TRACKS?.[row.track]?.name || row.track),
       row.hours && MG.formatBookingDuration(row.hours)].filter(Boolean).join(' · ')),
     node('p', (row.source === 'booking' ? 'Booking created · ' : row.source === 'razorpay' ? 'Captured · ' : 'Recorded · ') + time(row.at)));
   if (row.source !== 'booking' && row.bookingCreatedAt) left.append(node('p', 'Booking created · ' + time(row.bookingCreatedAt)));
   if (row.appointmentStart) left.append(node('p', 'Appointment · ' + MG.formatAppointment(row.appointmentStart, row.appointmentEnd)));
-  if (row.refundedAt) left.append(node('p', 'Refund registered · ' + time(row.refundedAt)));
+  if (row.refundedAt) left.append(node('p', local('Refund registered') + ' · ' + time(row.refundedAt)));
   const amount = node('div', null, 'mw-ledger-amount');
   amount.append(node('strong', money(row.amountPaise)), translated('span', statuses[row.status] || row.status, 'mw-status'), translated('small', source[row.source]));
   card.append(left, amount);
@@ -73,7 +74,7 @@ function record(row, refresh, allowActions) {
   }));
   if (row.source === 'razorpay') perform('View receipt', () => {
     status.className = 'mw-receipt';
-    status.textContent = 'Razorpay receipt · ' + money(row.amountPaise) + ' · ' + time(row.at) + ' · ' + row.paymentId;
+    status.textContent = local('Razorpay receipt') + ' · ' + money(row.amountPaise) + ' · ' + time(row.at) + ' · ' + row.paymentId;
   });
   if (allowActions && row.bookingId) perform('Open booking', () => MG.openSessionBooking(row.bookingId));
   if (allowActions && state.owner?.admin && row.bookingId && row.uid && row.status === 'verification_pending') {
@@ -188,7 +189,7 @@ MG.openPaymentLedger = function(options = {}) {
       const next = button('Next', () => { page++; load(); });
       back.disabled = page === 0;
       next.disabled = (page + 1) * result.size >= result.total;
-      paging.append(back,node('span', result.total ? 'Page ' + (page + 1) + ' · ' + result.total + (result.total === 1 ? ' record' : ' records') : '0 records'),next);
+      paging.append(back,node('span', result.total ? local('Page') + ' ' + (page + 1) + ' · ' + result.total + ' ' + local(result.total === 1 ? 'record' : 'records') : '0 ' + local('records')),next);
       host.append(paging);
     } catch (error) { if (sequence === request && host.isConnected) errorPanel(host, error, load); }
   }

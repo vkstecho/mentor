@@ -75,7 +75,7 @@ MG.renderFreePackSection = function() {
     try {
       if (m && m.href && /met_train_pro\.html/i.test(m.href) && m.href.indexOf('from=mentor') >= 0) {
         var lg = 'en';
-        try { lg = localStorage.getItem('mentor_lang') || localStorage.getItem('mp_lang') || 'en'; } catch (e0) {}
+        try { lg = window.MentorLocale?.language() || localStorage.getItem('mentor_lang') || 'en'; } catch (e0) {}
         if (m.href.indexOf('lang=') < 0) m.href += (m.href.indexOf('?') >= 0 ? '&' : '?') + 'lang=' + encodeURIComponent(lg);
       }
     } catch (eMt) {}
@@ -213,7 +213,7 @@ MG.showCertificate = function(opts) {
     '<div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:12px">' +
     '<img src="icons/logo-vks.png" alt="VKS Tech" width="36" height="36" style="width:36px;height:36px;object-fit:contain;border-radius:8px;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.12)" onerror="this.style.display=\'none\'" />' +
     '<div style="width:1px;height:28px;background:linear-gradient(180deg,transparent,#f59e0b,transparent)"></div>' +
-    '<img src="icons/mentor-icon.png" alt="Mentor" width="36" height="36" style="width:36px;height:36px;object-fit:contain;border-radius:10px;box-shadow:0 1px 4px rgba(15,23,42,.12)" onerror="this.src=\'icons/mentor-icon.jpg\'" />' +
+    '<img src="assets/mentor-icon.jpg" alt="Mentor" width="36" height="36" style="width:36px;height:36px;object-fit:contain;border-radius:10px;box-shadow:0 1px 4px rgba(15,23,42,.12)" />' +
     '</div>' +
     '<div class="text-[10px] uppercase tracking-[0.2em] text-amber-700 dark:text-amber-300 font-bold mb-1">VKS Tech · Mentor App</div>' +
     '<div class="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100 mb-1">' + typeLabel + '</div>' +
@@ -237,7 +237,7 @@ MG.showCertificate = function(opts) {
     if (!w) { MG.showToast('Allow pop-ups to print certificate'); return; }
     var origin = location.origin + location.pathname.replace(/\/[^/]*$/, '/');
     var logoVks = origin + 'icons/logo-vks.png';
-    var logoMentor = origin + 'icons/mentor-icon.png';
+    var logoMentor = origin + 'assets/mentor-icon.jpg';
     w.document.write('<!DOCTYPE html><html><head><title>Certificate — ' + (cert.title || '') + '</title>' +
       '<style>body{font-family:system-ui,sans-serif;margin:40px;text-align:center;}' +
       '.box{border:6px double #f59e0b;padding:40px;max-width:560px;margin:0 auto;}' +
@@ -411,13 +411,17 @@ MG._buildTopicCard = function(topic, activeData) {
     <div class="card-banner" style="background:${topic.gradient}">
       ${iconsHtml}
       <span class="status-badge ${unlocked ? 'status-unlocked' : 'status-locked'}" ${unlocked ? '' : 'data-catalog-rate="' + (topic.track || 'career_ai') + '"'}>
-        ${unlocked ? local('✓ Unlocked') : rate ? '₹' + rate.toLocaleString('en-IN') + ' / ' + local('hour') : local('See live price')}
+        ${unlocked ? local('✓ Unlocked') : rate ? '₹' + Math.round(rate / 4).toLocaleString('en-IN') + ' / ' + local('15 min') : local('See live price')}
       </span>
     </div>
     <div class="card-body">
       <p class="text-xs text-slate-500 dark:text-slate-400">${MG.esc(MG.topicGroup?.(topic) || '')}</p>
       <h3 class="font-bold text-sm sm:text-[15px] leading-snug mb-1.5">${MG.esc(MG.topicTitle?.(topic) || topic.title)}</h3>
       <p class="text-xs text-slate-500 dark:text-slate-400 mb-2.5">${MG.esc(MG.topicSummary?.(topic) || topic.hook)}</p>
+      <div class="ml-topic-scope text-xs">
+        <span>${MG.esc(local(topic.track === 'packaging' ? 'For production and process teams' : 'For students and working professionals'))}</span>
+        <span>${MG.esc(local('Guided practice'))} · ${MG.esc(local('Start with one focused question in 15 minutes.'))}</span>
+      </div>
       <div class="flex gap-2">
         ${unlocked
           ? `<button class="flex-1 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold enter-ws-btn">
@@ -440,6 +444,18 @@ MG._buildTopicCard = function(topic, activeData) {
       else MG.openBooking(topic.id);
     });
   });
+  const preview = MG.learningPreviewForTopic?.(topic.id);
+  if (preview && MG.navigate) {
+    const learn = document.createElement('button');
+    learn.type = 'button';
+    learn.className = 'mw-button';
+    learn.textContent = local('Free preview');
+    learn.addEventListener('click',event => {
+      event.stopPropagation();
+      MG.navigate({ view:'lesson', lesson:preview });
+    });
+    card.querySelector('.card-body')?.append(learn);
+  }
   const bookmark = MG.learningSaveButton?.(topic);
   if (bookmark) card.querySelector('.card-body')?.append(bookmark);
   const enterBtn = card.querySelector('.enter-ws-btn');
@@ -690,6 +706,7 @@ MG.initFastBooking = function () {
   var probInput = document.getElementById('fbProblemInput');
   var noteInput = document.getElementById('fbPrepNote');
   var priceEl = document.getElementById('fbCalculatedPrice');
+  var review = document.getElementById('fbReviewLine');
   var discEl = document.getElementById('fbDiscountNote');
   var payBtn = document.getElementById('fbPayNowBtn');
 
@@ -732,6 +749,10 @@ MG.initFastBooking = function () {
     });
 
     var currentRes = calcAmount(trackId, Number(durSel.value));
+    if (review) {
+      const name = MG.TRACKS?.[trackId]?.name || trackId;
+      review.textContent = tx('Review your session') + ' · ' + tx(name) + ' · ' + MG.formatBookingDuration(Number(durSel?.value));
+    }
     if (priceEl) priceEl.textContent = currentRes ? '₹' + currentRes.amount.toLocaleString('en-IN') : '—';
     if (discEl) {
       discEl.textContent = !currentRes ? tx('Live price unavailable. Confirm the server price before paying.') : currentRes.disc > 0

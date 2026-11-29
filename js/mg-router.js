@@ -1,7 +1,7 @@
 (function (MG) {
 'use strict';
-const routes = new Set(['home', 'explore', 'track', 'topic', 'book', 'sessions', 'chats', 'profile', 'payments']);
-const routeKeys = ['view', 'track', 'topic', 'book', 'fastbook', 'booking'];
+const routes = new Set(['home', 'explore', 'track', 'topic', 'book', 'sessions', 'chats', 'profile', 'payments', 'learning', 'lesson']);
+const routeKeys = ['view', 'track', 'topic', 'book', 'fastbook', 'booking', 'lesson', 'goal'];
 const byId = id => document.getElementById(id);
 const hide = (id, hidden) => byId(id)?.classList.toggle('hidden', hidden);
 const track = value => value === 'packaging' ? value : ['career', 'career_ai'].includes(value) ? 'career_ai' : '';
@@ -13,7 +13,9 @@ function normalize(input) {
   const topic = MG.TOPICS?.find(item => item.id === input.topic);
   const view = input.view === 'book' && topic && MG.topicForNewBooking?.(topic.id) === false
     ? 'topic' : routes.has(input.view) ? input.view : 'home';
-  return { view: view === 'topic' && !topic ? 'track' : view,
+  const lesson = MG.isLearningLesson?.(input.lesson) ? input.lesson : '';
+  return { view: view === 'topic' && !topic ? 'track' : view === 'lesson' && !lesson ? 'explore' : view,
+    lesson, goal:MG.isLearningGoal?.(input.goal) ? input.goal : '',
     track: topic?.track || track(input.track) || 'career_ai',
     topic: topic?.id || '',
     booking: /^[A-Za-z0-9_-]{1,100}$/.test(input.booking || '') ? input.booking : '' };
@@ -24,7 +26,7 @@ function read() {
   const topic = params.get('topic');
   const view = params.get('view') || (params.has('fastbook') || params.has('book') ? 'book'
     : topic ? 'topic' : track(params.get('track')) ? 'track' : 'home');
-  return normalize({ view, topic, track:params.get('track'), booking:params.get('booking') });
+  return normalize({ view, topic, track:params.get('track'), booking:params.get('booking'), lesson:params.get('lesson'), goal:params.get('goal') });
 }
 
 function urlFor(route) {
@@ -33,6 +35,8 @@ function urlFor(route) {
   if (route.view !== 'home') url.searchParams.set('view', route.view);
   if (['track','topic','book'].includes(route.view)) url.searchParams.set('track', route.track);
   if (route.topic && ['topic','book'].includes(route.view)) url.searchParams.set('topic', route.topic);
+  if (route.view === 'lesson' && route.lesson) url.searchParams.set('lesson',route.lesson);
+  if (route.view === 'explore' && route.goal) url.searchParams.set('goal',route.goal);
   if (['sessions','chats'].includes(route.view) && route.booking) url.searchParams.set('booking', route.booking);
   return url;
 }
@@ -51,7 +55,7 @@ const catalogueTrack = value => value === 'packaging' ? 'sectionPackaging' : 'se
 const category = value => value === 'packaging' ? 'packaging' : 'career';
 const panelId = view => ({ sessions:'mentorSessionsDialog', chats:'mentorWorkspaceDialog',
   payments:'mentorWorkspaceDialog', profile:MG.openWorkspaceSettings ? 'mentorWorkspaceDialog' : 'profileModal' })[view];
-const publicView = view => ['track','topic','explore'].includes(view);
+const publicView = view => ['track','topic','explore','lesson'].includes(view);
 let signedOut = false;
 
 function topicPreview(topic) {
@@ -151,6 +155,9 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
     const section = ['track','topic'].includes(route.view) ? category(route.track) : null;
     MG.renderCategory(section);
     hide('mentorDashboard', route.view !== 'home');
+    hide('mentorLearningCentre', route.view !== 'learning');
+    hide('mentorLesson', route.view !== 'lesson');
+    hide('mentorDiscovery', route.view !== 'explore');
     hide('catalogView', !['home','explore','track','topic','book'].includes(route.view));
     hide('mentorLearningOverview', route.view !== 'home');
     hide('mentorExploreHeading', route.view !== 'explore');
@@ -178,7 +185,14 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
         if (focus) position('mentorTopicDetail', token);
       }
     } else if (route.view === 'explore') {
+      MG.renderLearningDiscovery?.(byId('mentorDiscovery'),route);
       if (focus) position('mentorExploreHeading', token);
+    } else if (route.view === 'learning') {
+      MG.renderLearningWorkspace?.(byId('mentorLearningCentre'),MG.workspaceUi?.state || {});
+      if (focus) position('mentorLearningCentre', token);
+    } else if (route.view === 'lesson') {
+      MG.renderLearningLesson?.(byId('mentorLesson'),route.lesson);
+      if (focus) position('mentorLesson', token);
     } else if (route.view === 'sessions') {
       void MG.openSessionBooking?.(route.booking)?.catch(() => {});
     } else if (route.view === 'chats') {
@@ -218,6 +232,11 @@ MG.signedInMentorRoute = () => {
 };
 MG.renderMentorRoute = options => apply(read(), options);
 MG.isRenderingMentorRoute = () => rendering;
+MG.refreshLearningDestination = () => {
+  if (shown?.view === 'learning') MG.renderLearningWorkspace?.(byId('mentorLearningCentre'),MG.workspaceUi?.state || {});
+  if (shown?.view === 'lesson') MG.renderLearningLesson?.(byId('mentorLesson'),shown.lesson);
+  if (shown?.view === 'explore') MG.renderLearningDiscovery?.(byId('mentorDiscovery'),shown);
+};
 MG.showMentorRoutePanel = dialog => {
   const inline = Boolean(shown && panelId(shown.view) === dialog.id && byId('mentorRoutePanel'));
   if (dialog.open && dialog.hasAttribute('data-mentor-inline') !== inline) dialog.close();
@@ -245,6 +264,7 @@ document.addEventListener('mentor-rates-updated', () => {
 });
 document.addEventListener('mentor-language-changed', () => {
   if (shown) MG.renderCatalog?.();
+  MG.refreshLearningDestination();
   if (shown?.view === 'topic' && !MG.state.currentTopicId) apply(read(), { focus:false });
 });
 })(window.MG = window.MG || {});

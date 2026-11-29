@@ -34,13 +34,6 @@ try{
   document.documentElement.setAttribute('data-theme',t);
   if(t==='light')document.documentElement.classList.add('mt-preload-light');
   if(fromMentor) document.documentElement.classList.add('mt-from-mentor');
-  // Language from Mentor / Man Power shared keys
-  if(fromMentor){
-    try{
-      var L=localStorage.getItem('mentor_lang')||localStorage.getItem('mp_lang');
-      if(L){ localStorage.setItem('mp_lang', L); localStorage.setItem('mt_lang', L); }
-    }catch(e){}
-  }
 }catch(e){}
 })();
 </script>
@@ -101,14 +94,6 @@ table.t td{color:#fff!important}
 
   <button type="button" id="tb-theme-btn" onclick="toggleTheme()" title="Light mode" aria-label="Light mode">☀️</button>
   <div class="tb-locale" id="tb-locale-wrap">
-    <select id="tb-country" class="tb-country" onchange="setCountry(this.value)" aria-label="Country" title="Country">
-      <option value="IN">🇮🇳 India</option>
-      <option value="GULF">🌴 Gulf</option>
-      <option value="CN">🇨🇳 China</option>
-      <option value="EU">🇪🇺 Europe</option>
-      <option value="AM">🌎 Americas</option>
-      <option value="SEA">🌏 SE Asia</option>
-    </select>
     <div class="tb-langs" id="tb-langs-wrap" role="group" aria-label="Language"></div>
   </div>
 </div>
@@ -196,26 +181,8 @@ table.t td{color:#fff!important}
 // Boot after all Met_Train_Pro modules are loaded
 (function bootMetTrain(){
   try {
-    // Prefer Mentor language over a sticky mt_lang (fixes Hindi leftover in EN mentor)
-    try {
-      var mentorL = localStorage.getItem('mentor_lang') || localStorage.getItem('mp_lang');
-      if (mentorL) {
-        mentorL = String(mentorL).toLowerCase();
-        if (mentorL === 'hindi' || mentorL === 'hin') mentorL = 'hi';
-        if (mentorL === 'en' || mentorL === 'english') mentorL = 'en';
-        localStorage.setItem('mt_lang', mentorL);
-        if (typeof LANG !== 'undefined') LANG = mentorL;
-      }
-    } catch (e0) {}
     if (typeof mtInheritFromMentor === 'function') mtInheritFromMentor();
-    try {
-      var L = localStorage.getItem('mentor_lang') || localStorage.getItem('mt_lang') || localStorage.getItem('mp_lang') || 'en';
-      L = String(L).toLowerCase();
-      if (L === 'hindi' || L === 'hin') L = 'hi';
-      if (L === 'english') L = 'en';
-      if (typeof setLang === 'function') setLang(L, true);
-      else if (typeof LANG !== 'undefined') LANG = L || 'en';
-    } catch (e) {}
+    if (typeof setLang === 'function') setLang(mtGetLang(), true);
     if (typeof renderSOS === 'function') renderSOS();
     if (typeof renderSB === 'function') renderSB();
     if (typeof renderMobNav === 'function') renderMobNav();

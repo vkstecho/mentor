@@ -4,14 +4,17 @@ const zone = 'Asia/Kolkata';
 const dayMs = 86400000;
 const iso = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' });
 const clock = new Intl.DateTimeFormat('en-IN', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const weekday = new Intl.DateTimeFormat('en-IN', { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short' });
+const dateFormat = locale => new Intl.DateTimeFormat(locale, { timeZone:zone, weekday:'short', day:'numeric', month:'short' });
+const weekdays = { en:dateFormat('en-IN'), hi:dateFormat('hi-IN') };
+const local = label => MG.launchText?.(label) || label;
+const weekdayOf = date => (weekdays[document.documentElement?.lang] || weekdays.en).format(date);
 const monthName = new Intl.DateTimeFormat('en-IN', { timeZone: zone, month: 'long', year: 'numeric' });
 const dateOf = time => iso.format(time);
 const midnight = date => Date.parse(date + 'T00:00:00+05:30');
 const shift = (date, days) => dateOf(midnight(date) + days * dayMs);
 const timeOf = timestamp => clock.format(timestamp);
 const range = (start, end) => timeOf(start) + '–' + timeOf(end) + ' IST';
-const stamp = (start, end) => weekday.format(start) + ' · ' + range(start, end);
+const stamp = (start, end) => weekdayOf(start) + ' · ' + range(start, end);
 MG.formatAppointment = stamp;
 
 const putLabel = (node, label) => {
@@ -68,7 +71,10 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
 
   function renderSelection() {
     times.querySelectorAll('[data-slot]').forEach(item => item.setAttribute('aria-pressed', String(Number(item.dataset.slot) === chosen?.startsAt)));
-    if (chosen) selection.textContent = 'Selected · ' + stamp(chosen.startsAt, chosen.endsAt);
+    if (chosen) {
+      putLabel(selection,'Selected');
+      selection.append(' · ' + stamp(chosen.startsAt,chosen.endsAt));
+    }
     else putLabel(selection, 'Choose an available time.');
     options.onSelection?.(chosen?.startsAt || null);
   }
@@ -80,8 +86,8 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
     if (hold?.status === 'held' && hold.expiresAt > Date.now()) {
       const tick = () => {
         const seconds = Math.max(0, Math.ceil((hold.expiresAt - Date.now()) / 1000));
-        status.textContent = 'Slot held for ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') +
-          ' · expires at ' + timeOf(hold.expiresAt) + ' IST.';
+        status.textContent = local('Slot held for') + ' ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') +
+          ' · ' + local('Expires at') + ' ' + timeOf(hold.expiresAt) + ' IST.';
       };
       tick();
       countdown = setInterval(tick, 1000);
@@ -122,10 +128,10 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
       chosen = chosen && slots.find(slot => slot.startsAt === chosen.startsAt && allowed(slot));
       if (!chosen && old) setHold(null);
       dates.replaceChildren(...model.days.map(day => {
-        const item = button(weekday.format(midnight(day.date)), () => { date.value = day.date; refresh(); });
+        const item = button(weekdayOf(midnight(day.date)), () => { date.value = day.date; refresh(); });
         item.disabled = busy || (!day.available && day.date !== selectedDate);
         item.setAttribute('aria-pressed', String(day.date === selectedDate));
-        item.setAttribute('aria-label', item.textContent + (day.available ? ', available' : ', no available slots'));
+        item.setAttribute('aria-label', item.textContent + ', ' + local(day.available ? 'Available' : 'No available slots'));
         return item;
       }));
       times.replaceChildren(...model.groups.map(group => {
@@ -155,7 +161,7 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
       if (request !== serial) return;
       dates.replaceChildren();
       times.replaceChildren(button('Retry availability', () => refresh()));
-      status.textContent = errorText(error, 'Availability could not load. Try again.');
+      putLabel(status,errorText(error,'Availability could not load. Try again.'));
     } finally {
       if (request === serial) times.removeAttribute('aria-busy');
     }
@@ -243,9 +249,9 @@ MG.openMentorAvailability = function() {
     current = dateOf(Date.now());
     load();
   }));
-  controls.firstChild.setAttribute('aria-label', 'Previous month');
+  controls.firstChild.setAttribute('aria-label', local('Previous month'));
   window.MentorLocale?.attribute(controls.firstChild, 'aria-label', 'Previous month');
-  controls.children[2].setAttribute('aria-label', 'Next month');
+  controls.children[2].setAttribute('aria-label', local('Next month'));
   window.MentorLocale?.attribute(controls.children[2], 'aria-label', 'Next month');
   const title = element('h3', 'Availability & Time Off', 'av-admin-title');
   host.append(title, element('p', 'Monday–Sunday · 07:00–12:00 · 14:00–19:00 · 21:00–23:00 IST · 15-minute gap between sessions', 'av-muted'),
@@ -304,12 +310,12 @@ MG.openMentorAvailability = function() {
           if (!editing) edit();
           load();
         }, 'av-day av-state av-' + day.state);
-        node.setAttribute('aria-label', day.date + ', ' + states[day.state]);
+        node.setAttribute('aria-label', day.date + ', ' + local(states[day.state]));
         node.setAttribute('aria-pressed', String(day.date === current));
         if (day.date === model.today) node.setAttribute('aria-current', 'date');
         grid.appendChild(node);
       });
-      list(appointments, 'Appointments · ' + weekday.format(midnight(current)), model.appointments, item => {
+      list(appointments, 'Appointments · ' + weekdayOf(midnight(current)), model.appointments, item => {
         const box = element('article', null, 'av-record');
         const track = MG.TRACKS?.[item.track]?.name || item.track;
         box.append(element('strong', range(item.startsAt, item.endsAt) + ' · ' + item.studentName),
@@ -344,7 +350,7 @@ MG.openMentorAvailability = function() {
       }, 'No upcoming time off.');
       status.textContent = message;
     } catch (error) {
-      if (request === sequence) status.textContent = errorText(error, 'The Mentor calendar could not load.');
+      if (request === sequence) putLabel(status,errorText(error,'The Mentor calendar could not load.'));
     }
   }
   async function change(data) {

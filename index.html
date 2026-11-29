@@ -367,6 +367,7 @@ footer{border-top:1px solid rgba(255,255,255,.08)}
 </script>
 
   <link rel="stylesheet" href="css/mentor-premium-ui.css">
+  <link rel="stylesheet" href="css/mentor-v5.css">
 </head>
 <body>
   <header class="nav">
@@ -381,7 +382,7 @@ footer{border-top:1px solid rgba(255,255,255,.08)}
       <nav class="nav-actions" aria-label="Main navigation">
         <a class="btn btn-ghost" href="#tracks">Explore tracks</a>
         <a class="btn btn-ghost" href="mentor.html" data-i18n="login">Login</a>
-        <button type="button" id="mentorLandingLang" onclick="try{mentorLandingToggleLang()}catch(e){}" title="Country & language — 20+ languages">🌐 EN</button>
+        <button type="button" id="mentorLandingLang" aria-label="Change language">🌐 EN</button>
         <a class="btn btn-primary" href="#free" data-i18n="start">Start free</a>
       </nav>
     </div>
@@ -391,7 +392,7 @@ footer{border-top:1px solid rgba(255,255,255,.08)}
     <section class="hero">
       <div class="wrap hero-layout">
         <div>
-          <p class="section-kicker">Professional Education, Online Mentoring &amp; Skill Development</p>
+          <p class="section-kicker">Learn. Apply. Grow.</p>
           <h1>Learn practical skills. Solve real workplace problems.</h1>
           <p class="hero-copy">Mentor by VKS Tech provides personalized online learning sessions for students and working professionals in artificial intelligence, Microsoft Excel, career development, workplace productivity and flexible packaging technology.</p>
           <p>Choose your learning topic, session duration and an available appointment time, complete payment securely and attend your scheduled online learning session.</p>
@@ -420,6 +421,21 @@ footer{border-top:1px solid rgba(255,255,255,.08)}
             <div class="preview-tile"><b>Workspace</b><span>Chat and recordings</span></div>
           </div>
           <div class="preview-foot">Illustrative product overview · Features vary by track and access</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bg" id="learning-goals">
+      <div class="wrap">
+        <h2>Explore by learning goal</h2>
+        <p class="lead">Open a free example or explore one-to-one help for your own question.</p>
+        <div class="ml-outcome-links">
+          <a class="card" href="mentor.html?view=explore&amp;goal=ai"><h3>AI and ChatGPT</h3><p>Practise a prompt and check the result.</p></a>
+          <a class="card" href="mentor.html?view=explore&amp;goal=office"><h3>Excel and PowerPoint</h3><p>Make a spreadsheet or presentation easier to use.</p></a>
+          <a class="card" href="mentor.html?view=explore&amp;goal=packaging"><h3>Flexible Packaging</h3><p>Work through process, capacity and cost examples.</p></a>
+          <a class="card" href="mentor.html?view=explore&amp;goal=career"><h3>Career Growth</h3><p>Practise a résumé bullet or interview answer.</p></a>
+          <a class="card" href="mentor.html?view=explore&amp;goal=digital"><h3>Digital Skills</h3><p>Plan a useful web page or work through a digital task.</p></a>
+          <a class="card" href="mentor.html?view=explore&amp;goal=content"><h3>Content Creation</h3><p>Outline a lesson or a short video.</p></a>
         </div>
       </div>
     </section>
@@ -614,6 +630,7 @@ footer{border-top:1px solid rgba(255,255,255,.08)}
   <script src="js/firebase-config-guard.js"></script>
   <script defer src="js/mg-attribution.js"></script>
   <script defer src="js/mg-launch-text.js"></script>
+  <script defer src="js/mg-i18n.js"></script>
   <script defer src="js/public-catalog.js"></script>
   <script>
   (() => {
@@ -639,95 +656,6 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
   });
 }
-</script><script>
-(function(){
-  var KEY='mentor_lang', CK='mp_country';
-  var LOCALES={
-    IN:{name:'India',flag:'🇮🇳',langs:[{code:'hi',label:'हिं',title:'हिन्दी'},{code:'en',label:'EN',title:'English'},{code:'gu',label:'ગુ',title:'ગુજરાતી'},{code:'ta',label:'த',title:'தமிழ்'},{code:'te',label:'తె',title:'తెలుగు'},{code:'kn',label:'ಕ',title:'ಕನ್ನಡ'},{code:'bn',label:'বা',title:'বাংলা'},{code:'mr',label:'मर',title:'मराठी'},{code:'ml',label:'മ',title:'മലയാളം'},{code:'pa',label:'ਪੰ',title:'ਪੰਜਾਬੀ'}]},
-    GULF:{name:'Gulf',flag:'🌴',langs:[{code:'en',label:'EN',title:'English'},{code:'hi',label:'हिं',title:'हिन्दी'},{code:'ar',label:'ع',title:'العربية'},{code:'ur',label:'اُ',title:'اردو'},{code:'bn',label:'বা',title:'বাংলা'}]},
-    CN:{name:'China',flag:'CN',langs:[{code:'zh',label:'中',title:'中文'},{code:'en',label:'EN',title:'English'}]},
-    EU:{name:'Europe',flag:'EU',langs:[{code:'en',label:'EN',title:'English'},{code:'de',label:'DE',title:'Deutsch'},{code:'it',label:'IT',title:'Italiano'},{code:'es',label:'ES',title:'Español'},{code:'tr',label:'TR',title:'Türkçe'},{code:'fr',label:'FR',title:'Français'}]},
-    AM:{name:'Americas',flag:'🌎',langs:[{code:'en',label:'EN',title:'English'},{code:'es',label:'ES',title:'Español'},{code:'pt',label:'PT',title:'Português'}]},
-    SEA:{name:'SE Asia',flag:'🌏',langs:[{code:'en',label:'EN',title:'English'},{code:'th',label:'ไท',title:'ไทย'},{code:'id',label:'ID',title:'Indonesia'},{code:'vi',label:'VI',title:'Tiếng Việt'}]}
-  };
-  var ORDER=['IN','GULF','CN','EU','AM','SEA'];
-  var STR = {"en": {"login": "Login", "start": "Start free modules", "badge": "1:1 mentorship · Career & AI · Flexible packaging", "hero": "Learn with a mentor who works on real plant & AI problems.", "openApp": "Open Mentor app", "seeTracks": "See tracks & rates", "twoTracks": "Two value tracks", "career": "Career & AI Guidance", "pack": "Flexible Packaging", "how": "How booking works", "free": "Free modules", "ready": "Ready for a focused hour?", "go": "Go to Mentor app", "localeTitle": "Country & Language", "localeHint": "Same preference style as Man Power. Choose your country, then language.", "country": "1. Country", "languageSection": "2. Language", "done": "Done", "missingNote": "If a string is missing in your language, English is shown."}, "hi": {"login": "लॉगिन", "start": "मुफ़्त मॉड्यूल शुरू करें", "badge": "1:1 मेंटरशिप · करियर और AI · फ्लेक्सिबल पैकेजिंग", "hero": "ऐसे मेंटर से सीखें जो असली प्लांट और AI समस्याओं पर काम करता है।", "openApp": "Mentor ऐप खोलें", "seeTracks": "ट्रैक और रेट देखें", "twoTracks": "दो वैल्यू ट्रैक", "career": "करियर और AI गाइडेंस", "pack": "फ्लेक्सिबल पैकेजिंग", "how": "बुकिंग कैसे होती है", "free": "मुफ़्त मॉड्यूल", "ready": "एक केंद्रित घंटे के लिए तैयार?", "go": "Mentor ऐप पर जाएँ", "localeTitle": "देश और भाषा", "localeHint": "ऐप UI पूरी तरह English और हिंदी में है। Hindi या English चुनें।", "country": "1. देश", "languageSection": "2. भाषा", "done": "हो गया", "missingNote": "पूरा ऐप: English और हिंदी। अन्य भाषा में न हो तो English।"}, "gu": {"login": "લૉગિન", "start": "મફત મોડ્યુલ શરૂ કરો", "badge": "1:1 મેન્ટરશિપ · કેરિયર અને AI · ફ્લેક્સિબલ પેકેજિંગ", "hero": "એવા મેન્ટર સાથે શીખો જે અસલી પ્લાન્ટ અને AI સમસ્યાઓ પર કામ કરે છે.", "openApp": "Mentor એપ ખોલો", "seeTracks": "ટ્રેક અને રેટ જુઓ", "twoTracks": "બે વેલ્યુ ટ્રેક", "career": "કેરિયર અને AI માર્ગદર્શન", "pack": "ફ્લેક્સિબલ પેકેજિંગ", "how": "બુકિંગ કેવી રીતે થાય છે", "free": "મફત મોડ્યુલ", "ready": "એક ફોકસ્ડ કલાક માટે તૈયાર?", "go": "Mentor એપ પર જાઓ", "localeTitle": "દેશ અને ભાષા", "localeHint": "Man Power જેવી પસંદગી. દેશ પસંદ કરો, પછી ભાષા.", "country": "1. દેશ", "languageSection": "2. ભાષા", "done": "થઈ ગયું", "missingNote": "અનુવાદ ન હોય તો English."}, "ta": {"login": "உள்நுழை", "start": "இலவச தொகுதிகளைத் தொடங்கு", "badge": "1:1 வழிகாட்டல் · தொழில் & AI · நெகிழ் பேக்கேஜிங்", "hero": "உண்மையான ஆலை & AI சிக்கல்களில் பணியாற்றும் வழிகாட்டியிடம் கற்றுக்கொள்ளுங்கள்.", "openApp": "Mentor ஆப்பைத் திற", "seeTracks": "பாதைகள் & கட்டணம் பார்", "twoTracks": "Two value tracks", "career": "தொழில் மற்றும் AI வழிகாட்டல்", "pack": "நெகிழ் பேக்கேஜிங்", "how": "முன்பதிவு எப்படி", "free": "இலவச தொகுதிகள்", "ready": "ஒரு கவனம் செலுத்தும் மணிநேரத்திற்கு தயாரா?", "go": "Mentor ஆப்பிற்குச் செல்", "localeTitle": "நாடு மற்றும் மொழி", "localeHint": "Man Power போன்ற தேர்வு. நாட்டைத் தேர்ந்தெடுத்து, பிறகு மொழி.", "country": "1. நாடு", "languageSection": "2. மொழி", "done": "முடிந்தது", "missingNote": "மொழிபெயர்ப்பு இல்லை எனில் English."}, "te": {"login": "లాగిన్", "start": "Start free modules", "badge": "1:1 mentorship · Career & AI · Flexible packaging", "hero": "Learn with a mentor who works on real plant & AI problems.", "openApp": "Open Mentor app", "seeTracks": "See tracks & rates", "twoTracks": "Two value tracks", "career": "కెరీర్ & AI మార్గదర్శకత్వం", "pack": "ఫ్లెక్సిబుల్ ప్యాకేజింగ్", "how": "How booking works", "free": "Free modules", "ready": "Ready for a focused hour?", "go": "Go to Mentor app", "localeTitle": "దేశం & భాష", "localeHint": "Man Power లాంటి ఎంపిక. దేశం ఎంచుకుని, తర్వాత భాష.", "country": "1. దేశం", "languageSection": "2. భాష", "done": "పూర్తి", "missingNote": "అనువాదం లేకపోతే English."}, "kn": {"login": "ಲಾಗಿನ್", "start": "Start free modules", "badge": "1:1 mentorship · Career & AI · Flexible packaging", "hero": "Learn with a mentor who works on real plant & AI problems.", "openApp": "Open Mentor app", "seeTracks": "See tracks & rates", "twoTracks": "Two value tracks", "career": "ವೃತ್ತಿ ಮತ್ತು AI ಮಾರ್ಗದರ್ಶನ", "pack": "ಫ್ಲೆಕ್ಸಿಬಲ್ ಪ್ಯಾಕೇಜಿಂಗ್", "how": "How booking works", "free": "Free modules", "ready": "Ready for a focused hour?", "go": "Go to Mentor app", "localeTitle": "ದೇಶ ಮತ್ತು ಭಾಷೆ", "localeHint": "Man Power ರೀತಿಯ ಆಯ್ಕೆ. ದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ, ನಂತರ ಭಾಷೆ.", "country": "1. ದೇಶ", "languageSection": "2. ಭಾಷೆ", "done": "ಮುಗಿದಿದೆ", "missingNote": "ಅನುವಾದವಿಲ್ಲದಿದ್ದರೆ English."}, "bn": {"login": "লগইন", "start": "Start free modules", "badge": "1:1 mentorship · Career & AI · Flexible packaging", "hero": "Learn with a mentor who works on real plant & AI problems.", "openApp": "Open Mentor app", "seeTracks": "See tracks & rates", "twoTracks": "Two value tracks", "career": "ক্যারিয়ার ও AI গাইডেন্স", "pack": "ফ্লেক্সিবল প্যাকেজিং", "how": "How booking works", "free": "Free modules", "ready": "Ready for a focused hour?", "go": "Go to Mentor app", "localeTitle": "দেশ ও ভাষা", "localeHint": "Man Power-এর মতো বেছে নিন। দেশ, তারপর ভাষা।", "country": "1. দেশ", "languageSection": "2. ভাষা", "done": "হয়ে গেছে", "missingNote": "অনুবাদ না থাকলে English।"}, "mr": {"login": "लॉगिन", "start": "Start free modules", "badge": "1:1 mentorship · Career & AI · Flexible packaging", "hero": "Learn with a mentor who works on real plant & AI problems.", "openApp": "Open Mentor app", "seeTracks": "See tracks & rates", "twoTracks": "Two value tracks", "career": "करिअर आणि AI मार्गदर्शन", "pack": "फ्लेक्सिबल पॅकेजिंग", "how": "How booking works", "free": "Free modules", "ready": "Ready for a focused hour?", "go": "Go to Mentor app", "localeTitle": "देश आणि भाषा", "localeHint": "Man Power सारची निवड. देश निवडा, नंतर भाषा.", "country": "1. देश", "languageSection": "2. भाषा", "done": "झाले", "missingNote": "भाषांतर नसल्यास English."}, "ml": {"login": "ലോഗിൻ", "start": "Start free modules", "badge": "1:1 mentorship · Career & AI · Flexible packaging", "hero": "Learn with a mentor who works on real plant & AI problems.", "openApp": "Open Mentor app", "seeTracks": "See tracks & rates", "twoTracks": "Two value tracks", "career": "കരിയർ & AI ഗൈഡൻസ്", "pack": "ഫ്ലെക്സിബിൾ പാക്കേജിംഗ്", "how": "How booking works", "free": "Free modules", "ready": "Ready for a focused hour?", "go": "Go to Mentor app", "localeTitle": "രാജ്യവും ഭാഷയും", "localeHint": "Man Power പോലുള്ള തിരഞ്ഞെടുപ്പ്. രാജ്യം, പിന്നെ ഭാഷ.", "country": "1. രാജ്യം", "languageSection": "2. ഭാഷ", "done": "കഴിഞ്ഞു", "missingNote": "വിവർത്തനമില്ലെങ്കിൽ English."}, "pa": {"login": "ਲਾਗਇਨ", "start": "Start free modules", "badge": "1:1 mentorship · Career & AI · Flexible packaging", "hero": "Learn with a mentor who works on real plant & AI problems.", "openApp": "Open Mentor app", "seeTracks": "See tracks & rates", "twoTracks": "Two value tracks", "career": "ਕਰੀਅਰ ਅਤੇ AI ਮਾਰਗਦਰਸ਼ਨ", "pack": "ਫਲੈਕਸੀਬਲ ਪੈਕੇਜਿੰਗ", "how": "How booking works", "free": "Free modules", "ready": "Ready for a focused hour?", "go": "Go to Mentor app", "localeTitle": "ਦੇਸ਼ ਅਤੇ ਭਾਸ਼ਾ", "localeHint": "Man Power ਵਰਗੀ ਚੋਣ। ਦੇਸ਼ ਚੁਣੋ, ਫਿਰ ਭਾਸ਼ਾ।", "country": "1. ਦੇਸ਼", "languageSection": "2. ਭਾਸ਼ਾ", "done": "ਹੋ ਗਿਆ", "missingNote": "ਅਨੁਵਾਦ ਨਾ ਹੋਵੇ ਤਾਂ English।"}, "ar": {"login": "تسجيل الدخول", "start": "ابدأ الوحدات المجانية", "badge": "إرشاد فردي · مهنة وذكاء اصطناعي · تعبئة مرنة", "hero": "تعلّم مع مرشد يعمل على مشكلات المصنع والذكاء الاصطناعي الحقيقية.", "openApp": "افتح تطبيق Mentor", "seeTracks": "عرض المسارات والأسعار", "twoTracks": "Two value tracks", "career": "المسار المهني والذكاء الاصطناعي", "pack": "التعبئة المرنة", "how": "كيف يعمل الحجز", "free": "وحدات مجانية", "ready": "هل أنت مستعد لساعة مركّزة؟", "go": "انتقل إلى تطبيق Mentor", "localeTitle": "البلد واللغة", "localeHint": "نفس أسلوب Man Power. اختر البلد ثم اللغة.", "country": "1. البلد", "languageSection": "2. اللغة", "done": "تم", "missingNote": "إن نقصت الترجمة يُعرض English."}, "ur": {"login": "لاگ اِن", "start": "Start free modules", "badge": "1:1 mentorship · Career & AI · Flexible packaging", "hero": "Learn with a mentor who works on real plant & AI problems.", "openApp": "Open Mentor app", "seeTracks": "See tracks & rates", "twoTracks": "Two value tracks", "career": "کیریئر اور AI رہنمائی", "pack": "فلیکسیبل پیکیجنگ", "how": "How booking works", "free": "Free modules", "ready": "Ready for a focused hour?", "go": "Go to Mentor app", "localeTitle": "ملک اور زبان", "localeHint": "Man Power جیسا انتخاب۔ ملک منتخب کریں، پھر زبان۔", "country": "1. ملک", "languageSection": "2. زبان", "done": "ہو گیا", "missingNote": "ترجمہ نہ ہو تو English۔"}, "zh": {"login": "登录", "start": "开始免费模块", "badge": "一对一指导 · 职业与AI · 软包装", "hero": "向处理真实工厂与 AI 问题的导师学习。", "openApp": "打开 Mentor 应用", "seeTracks": "查看轨道与费率", "twoTracks": "Two value tracks", "career": "职业与 AI 指导", "pack": "软包装", "how": "预约如何进行", "free": "免费模块", "ready": "准备好专注的一小时了吗？", "go": "前往 Mentor 应用", "localeTitle": "国家与语言", "localeHint": "与 Man Power 相同的选择方式。先选国家，再选语言。", "country": "1. 国家", "languageSection": "2. 语言", "done": "完成", "missingNote": "若缺少翻译则显示 English。"}, "de": {"login": "Anmelden", "start": "Kostenlose Module starten", "badge": "1:1-Mentoring · Karriere & KI · Flexible Packaging", "hero": "Lernen Sie mit einem Mentor, der echte Werk- und KI-Probleme bearbeitet.", "openApp": "Mentor-App öffnen", "seeTracks": "Tracks & Preise ansehen", "twoTracks": "Two value tracks", "career": "Karriere- & KI-Begleitung", "pack": "Flexible Packaging", "how": "So funktioniert die Buchung", "free": "Kostenlose Module", "ready": "Bereit für eine fokussierte Stunde?", "go": "Zur Mentor-App", "localeTitle": "Land & Sprache", "localeHint": "Wie bei Man Power: zuerst Land, dann Sprache wählen.", "country": "1. Land", "languageSection": "2. Sprache", "done": "Fertig", "missingNote": "Fehlende Texte → English."}, "fr": {"login": "Connexion", "start": "Démarrer les modules gratuits", "badge": "Mentorat 1:1 · Carrière & IA · Emballage flexible", "hero": "Apprenez avec un mentor qui traite de vrais problèmes d’usine et d’IA.", "openApp": "Ouvrir l’app Mentor", "seeTracks": "Voir les parcours et tarifs", "twoTracks": "Two value tracks", "career": "Carrière et IA", "pack": "Emballage flexible", "how": "Comment réserver", "free": "Modules gratuits", "ready": "Prêt pour une heure ciblée ?", "go": "Aller à l’app Mentor", "localeTitle": "Pays et langue", "localeHint": "Comme Man Power : choisissez le pays, puis la langue.", "country": "1. Pays", "languageSection": "2. Langue", "done": "Terminé", "missingNote": "Traduction manquante → English."}, "es": {"login": "Iniciar sesión", "start": "Empezar módulos gratis", "badge": "Mentoría 1:1 · Carrera e IA · Embalaje flexible", "hero": "Aprende con un mentor que trabaja en problemas reales de planta e IA.", "openApp": "Abrir app Mentor", "seeTracks": "Ver rutas y tarifas", "twoTracks": "Two value tracks", "career": "Carrera e IA", "pack": "Embalaje flexible", "how": "Cómo funciona la reserva", "free": "Módulos gratis", "ready": "¿Listo para una hora enfocada?", "go": "Ir a la app Mentor", "localeTitle": "País e idioma", "localeHint": "Igual que Man Power: elige país y luego idioma.", "country": "1. País", "languageSection": "2. Idioma", "done": "Listo", "missingNote": "Si falta traducción → English."}, "tr": {"login": "Giriş", "start": "Ücretsiz modülleri başlat", "badge": "1:1 mentorluk · Kariyer & YZ · Esnek ambalaj", "hero": "Gerçek tesis ve YZ sorunları üzerinde çalışan bir mentorle öğrenin.", "openApp": "Mentor uygulamasını aç", "seeTracks": "Parçaları ve ücretleri gör", "twoTracks": "Two value tracks", "career": "Kariyer ve Yapay Zeka", "pack": "Esnek ambalaj", "how": "Rezervasyon nasıl çalışır", "free": "Ücretsiz modüller", "ready": "Odaklanmış bir saate hazır mısınız?", "go": "Mentor uygulamasına git", "localeTitle": "Ülke ve dil", "localeHint": "Man Power gibi: önce ülke, sonra dil.", "country": "1. Ülke", "languageSection": "2. Dil", "done": "Tamam", "missingNote": "Çeviri yoksa English."}, "it": {"login": "Accedi", "start": "Start free modules", "badge": "1:1 mentorship · Career & AI · Flexible packaging", "hero": "Learn with a mentor who works on real plant & AI problems.", "openApp": "Open Mentor app", "seeTracks": "See tracks & rates", "twoTracks": "Two value tracks", "career": "Carriera e IA", "pack": "Imballaggio flessibile", "how": "How booking works", "free": "Free modules", "ready": "Ready for a focused hour?", "go": "Go to Mentor app", "localeTitle": "Paese e lingua", "localeHint": "Come Man Power: scegli il paese, poi la lingua.", "country": "1. Paese", "languageSection": "2. Lingua", "done": "Fatto", "missingNote": "Traduzione mancante → English."}, "pt": {"login": "Entrar", "start": "Começar módulos grátis", "badge": "Mentoria 1:1 · Carreira e IA · Embalagem flexível", "hero": "Aprenda com um mentor que atua em problemas reais de fábrica e IA.", "openApp": "Abrir app Mentor", "seeTracks": "Ver trilhas e valores", "twoTracks": "Two value tracks", "career": "Carreira e IA", "pack": "Embalagem flexível", "how": "Como funciona a reserva", "free": "Módulos grátis", "ready": "Pronto para uma hora focada?", "go": "Ir ao app Mentor", "localeTitle": "País e idioma", "localeHint": "Como o Man Power: escolha o país e depois o idioma.", "country": "1. País", "languageSection": "2. Idioma", "done": "Concluído", "missingNote": "Sem tradução → English."}, "th": {"login": "เข้าสู่ระบบ", "start": "Start free modules", "badge": "1:1 mentorship · Career & AI · Flexible packaging", "hero": "Learn with a mentor who works on real plant & AI problems.", "openApp": "Open Mentor app", "seeTracks": "See tracks & rates", "twoTracks": "Two value tracks", "career": "อาชีพและ AI", "pack": "บรรจุภัณฑ์ยืดหยุ่น", "how": "How booking works", "free": "Free modules", "ready": "Ready for a focused hour?", "go": "Go to Mentor app", "localeTitle": "ประเทศและภาษา", "localeHint": "เหมือน Man Power: เลือกประเทศแล้วเลือกภาษา", "country": "1. ประเทศ", "languageSection": "2. ภาษา", "done": "เสร็จสิ้น", "missingNote": "ถ้าไม่มีคำแปลจะแสดง English"}, "id": {"login": "Masuk", "start": "Mulai modul gratis", "badge": "Mentoring 1:1 · Karier & AI · Kemasan fleksibel", "hero": "Belajar dengan mentor yang menangani masalah pabrik & AI nyata.", "openApp": "Buka aplikasi Mentor", "seeTracks": "Lihat jalur & tarif", "twoTracks": "Two value tracks", "career": "Karier & AI", "pack": "Kemasan fleksibel", "how": "Cara kerja pemesanan", "free": "Modul gratis", "ready": "Siap untuk satu jam fokus?", "go": "Ke aplikasi Mentor", "localeTitle": "Negara & bahasa", "localeHint": "Seperti Man Power: pilih negara, lalu bahasa.", "country": "1. Negara", "languageSection": "2. Bahasa", "done": "Selesai", "missingNote": "Tanpa terjemahan → English."}, "vi": {"login": "Đăng nhập", "start": "Bắt đầu module miễn phí", "badge": "Mentorship 1:1 · Sự nghiệp & AI · Bao bì linh hoạt", "hero": "Học cùng mentor xử lý vấn đề nhà máy & AI thực tế.", "openApp": "Mở ứng dụng Mentor", "seeTracks": "Xem lộ trình & mức phí", "twoTracks": "Two value tracks", "career": "Sự nghiệp & AI", "pack": "Bao bì linh hoạt", "how": "Cách đặt lịch", "free": "Module miễn phí", "ready": "Sẵn sàng cho một giờ tập trung?", "go": "Vào ứng dụng Mentor", "localeTitle": "Quốc gia & ngôn ngữ", "localeHint": "Giống Man Power: chọn quốc gia, rồi ngôn ngữ.", "country": "1. Quốc gia", "languageSection": "2. Ngôn ngữ", "done": "Xong", "missingNote": "Thiếu bản dịch → English."}};
-  function getLang(){try{var l=(localStorage.getItem(KEY)||localStorage.getItem('mp_lang')||'en').toLowerCase();if(l==='hindi')l='hi';return l||'en';}catch(e){return'en';}}
-  function setLang(l){l=String(l||'en').toLowerCase();if(l==='hindi')l='hi';try{localStorage.setItem(KEY,l);localStorage.setItem('mp_lang',l);}catch(e){}return l;}
-  function getCountry(){try{var c=localStorage.getItem(CK)||'IN';return LOCALES[c]?c:'IN';}catch(e){return'IN';}}
-  function setCountry(c){if(!LOCALES[c])c='IN';try{localStorage.setItem(CK,c);}catch(e){}return c;}
-  function ui(){var l=getLang();return STR[l]?l:'en';}
-  function t(k){var p=STR[ui()]||STR.en;return p[k]!=null?p[k]:((STR.en||{})[k]||k);}
-  function apply(){
-    document.documentElement.lang=ui();
-    document.querySelectorAll('[data-i18n]').forEach(function(el){var k=el.getAttribute('data-i18n');if(k)el.textContent=t(k);});
-    var b=document.getElementById('mentorLandingLang');
-    if(b){var l=getLang();b.textContent=l==='hi'?'हिं':(l==='en'?'EN':String(l).slice(0,2).toUpperCase());}
-  }
-  window.mentorLandingOpenPicker=function(){
-    var curC=getCountry(),curL=getLang();
-    var old=document.getElementById('mentorLandLocale');if(old)old.remove();
-    function langBtns(c){
-      return (LOCALES[c].langs||[]).map(function(L){
-        var on=L.code===curL;
-        return '<button type="button" data-lang="'+L.code+'" style="padding:8px 12px;border-radius:12px;border:1px solid '+(on?'#10b981':'#e2e8f0')+';background:'+(on?'#ecfdf5':'#fff')+';font-weight:700;cursor:pointer"><div>'+L.label+'</div><div style="font-size:10px;opacity:.7">'+L.title+'</div></button>';
-      }).join('');
-    }
-    var cHtml=ORDER.map(function(c){
-      var loc=LOCALES[c],on=c===curC;
-      return '<button type="button" data-country="'+c+'" style="padding:10px 8px;border-radius:12px;cursor:pointer;text-align:center;border:2px solid '+(on?'#f97316':'#e2e8f0')+';background:'+(on?'rgba(249,115,22,.12)':'#fff')+'"><div>'+loc.flag+'</div><div style="font-size:11px;opacity:.7">'+c+'</div><div style="font-weight:700;font-size:13px">'+loc.name+'</div></button>';
-    }).join('');
-    var modal=document.createElement('div');
-    modal.id='mentorLandLocale';
-    modal.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.5);padding:12px';
-    modal.innerHTML='<div style="background:#f8fafc;border-radius:16px;max-width:480px;width:100%;padding:20px;max-height:90vh;overflow:auto">'+
-      '<div style="font-weight:800;font-size:18px;margin-bottom:4px">🌐 '+t('localeTitle')+'</div>'+
-      '<div style="font-size:12px;color:#64748b;margin-bottom:14px">'+(ui()==='hi'?'अपना क्षेत्र और भाषा चुनें।':'Choose your region and language.')+'</div>'+
-      '<div style="font-size:12px;font-weight:700;margin-bottom:8px">'+t('country')+'</div>'+
-      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px" id="mnLandC">'+cHtml+'</div>'+
-      '<div style="font-size:12px;font-weight:700;margin-bottom:8px">'+t('languageSection')+'</div>'+
-      '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px" id="mnLandL">'+langBtns(curC)+'</div>'+
-      '<div style="font-size:11px;color:#94a3b8;margin-bottom:12px">'+t('missingNote')+'</div>'+
-      '<button type="button" id="mnLandDone" style="width:100%;padding:14px;border:none;border-radius:12px;background:#ea580c;color:#fff;font-weight:800;cursor:pointer">✅ '+t('done')+'</button></div>';
-    document.body.appendChild(modal);
-    function close(){try{modal.remove();}catch(e){}}
-    modal.onclick=function(e){if(e.target===modal)close();};
-    document.getElementById('mnLandC').querySelectorAll('[data-country]').forEach(function(btn){
-      btn.onclick=function(){setCountry(btn.getAttribute('data-country'));close();window.mentorLandingOpenPicker();};
-    });
-    document.getElementById('mnLandL').querySelectorAll('[data-lang]').forEach(function(btn){
-      btn.onclick=function(){setLang(btn.getAttribute('data-lang'));apply();close();};
-    });
-    document.getElementById('mnLandDone').onclick=close;
-  };
-  window.mentorLandingToggleLang=function(){
-    var cur=(function(){try{return (localStorage.getItem('mentor_lang')||localStorage.getItem('mp_lang')||'en').toLowerCase();}catch(e){return'en';}})();
-    var next = (cur==='hi') ? 'en' : 'hi';
-    try{localStorage.setItem('mentor_lang',next);localStorage.setItem('mp_lang',next);}catch(e){}
-    var btn=document.getElementById('mentorLandingLang');
-    if(btn) btn.textContent = next==='hi' ? '🌐 हिं' : '🌐 EN';
-    if(typeof apply==='function') apply();
-    else location.reload();
-  };
-  // Keep openPicker available but do not auto-use on landing
-  
-  
-  function bindMnChips(){
-    document.querySelectorAll('.mn-chip[data-set-lang]').forEach(function(btn){
-      btn.addEventListener('click', function(e){
-        e.preventDefault();
-        var code=btn.getAttribute('data-set-lang');
-        if(!code) return;
-        setLang(code);
-        apply();
-        document.querySelectorAll('.mn-chip[data-set-lang]').forEach(function(b){ b.style.borderColor=''; b.style.boxShadow=''; });
-        btn.style.borderColor='#2563eb';
-        btn.style.boxShadow='0 0 0 2px rgba(37,99,235,.2)';
-      });
-    });
-  }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply();try{bindMnChips();}catch(e){}});else{apply();try{bindMnChips();}catch(e){}}
-})();
 </script>
   <script>try{document.getElementById('footerYear').textContent=new Date().getFullYear()}catch(e){}</script>
 </body>

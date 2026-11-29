@@ -79,8 +79,9 @@
     .formula { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11px; background:#0f172a; color:#e2e8f0; padding:12px 14px; border-radius:12px; margin-top:10px; line-height:1.55; white-space:pre-wrap; }
   </style>
   <link rel="stylesheet" href="../css/mentor-premium-ui.css">
+  <script defer src="../js/mg-launch-text.js"></script>
 </head>
-<body>
+<body data-mentor-language-document>
   <header>
     <a href="../mentor.html" id="backLink">&larr; Mentor</a>
     <div class="mid" id="hdrMid">Flexible Packaging · Free</div>
@@ -186,7 +187,7 @@
   'use strict';
   function getLang() {
     try {
-      var l = (localStorage.getItem('mentor_lang') || localStorage.getItem('mp_lang') || 'en').toLowerCase();
+      var l = (localStorage.getItem('mentor_lang') || 'en').toLowerCase();
       if (l === 'hindi' || l === 'hin') l = 'hi';
       return l || 'en';
     } catch (e) { return 'en'; }
@@ -381,7 +382,7 @@
   });
   applyText();
   window.addEventListener('storage', function (e) {
-    if (e.key === 'mentor_lang' || e.key === 'mp_lang') applyText();
+    if (e.key === 'mentor_lang') applyText();
   });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) applyText();

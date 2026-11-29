@@ -305,12 +305,12 @@ function renderBooking(row) {
   if (row.preparationNote) card.appendChild(el('p', row.preparationNote, 'whitespace-pre-wrap break-words text-sm'));
   const appointmentStatus = row.appointment?.status;
   if (appointmentStatus === 'needs_reschedule') {
-    card.appendChild(el('p', scope.admin ? 'Payment verified. Propose a replacement or use the refund workflow.'
+    card.appendChild(localeEl('p', scope.admin ? 'Payment verified. Propose a replacement or use the refund workflow.'
       : 'Payment verified. Contact the Mentor to arrange another time or discuss a refund.', 'font-semibold text-sm'));
   } else if (appointmentStatus === 'expired') {
     card.appendChild(localeEl('p', 'Slot hold expired. Choose a new appointment in Fast Booking or the topic booking form.', 'text-sm'));
   } else if (appointmentStatus === 'held') {
-    card.appendChild(el('p', 'Slot reserved until ' + MG.formatSessionIst(row.appointment.expiresAt) + ' · awaiting payment.', 'text-sm'));
+    card.appendChild(el('p', local('Slot reserved until') + ' ' + MG.formatSessionIst(row.appointment.expiresAt) + ' · ' + local('awaiting payment'), 'text-sm'));
   } else if (appointmentStatus === 'booked' && eligible && row.status === 'pending') {
     card.appendChild(localeEl('p', 'Appointment reserved · awaiting Mentor confirmation.', 'text-sm'));
   } else if (!appointment?.startsAt && eligible && !scope.admin) {
@@ -412,7 +412,8 @@ function render() {
   content.replaceChildren();
   const controls = el('div', null, 'flex flex-wrap gap-2 mb-3');
   content.appendChild(controls);
-  action(controls, scope.admin ? 'Bookings' : 'My sessions', () => openPanel('bookings'));
+  if (scope.admin) action(controls, 'Bookings', () => openPanel('bookings'));
+  else if (MG.openWorkspaceChats) action(controls, 'Booking chats', () => MG.navigate ? MG.navigate({ view:'chats' }) : MG.openWorkspaceChats());
   if (scope.admin) action(controls, 'Paid booking notifications', () => openPanel('notifications'));
   action(controls, 'Refresh', () => openPanel(tab, activeId));
   if (tab === 'notifications' && scope.admin) {
@@ -435,17 +436,23 @@ function render() {
     });
     return;
   }
-  const groups = [
+  const groups = scope.admin ? [
     ['outcome','Awaiting outcome or rescheduling'], ['approval','Paid bookings awaiting approval'],
     ['upcoming','Upcoming'], ['payment','Unpaid or still verifying'],
     ['completed','Completed'], ['closed','Cancelled or refunded']
-  ];
-  if (!scope.admin) groups.unshift(groups.splice(2,1)[0]);
+  ] : [['upcoming','Upcoming'],['action','Action Required'],['history','History']];
+  const groupOf = row => {
+    const current = category(row);
+    if (scope.admin || current === 'upcoming') return current;
+    if (current === 'approval') return 'upcoming';
+    if (current === 'payment' || ['rescheduling','needs_review','confirmed_unscheduled'].includes(row.lifecycle)) return 'action';
+    return 'history';
+  };
   const rows = dashboard.bookings;
   const selected = activeId && rows.find(row => row.id === activeId);
-  if (selected) selectedGroup = category(selected);
-  if (!selectedGroup || !rows.some(row => category(row) === selectedGroup)) {
-    selectedGroup = groups.find(([id]) => rows.some(row => category(row) === id))?.[0] || groups[0][0];
+  if (selected) selectedGroup = groupOf(selected);
+  if (!groups.some(([id]) => id === selectedGroup) || (scope.admin && !rows.some(row => groupOf(row) === selectedGroup))) {
+    selectedGroup = (scope.admin ? groups.find(([id]) => rows.some(row => groupOf(row) === id))?.[0] : '') || groups[0][0];
   }
   const switches = el('div', null, 'mw-session-filters');
   const search = field(content, 'Find a booking', 'input', 'booking-search', '', 'search');
@@ -462,7 +469,7 @@ function render() {
     selectGroup.value = selectedGroup;
     for (const control of switches.children) control.setAttribute('aria-pressed', String(control.dataset.group === selectedGroup));
     const term = search.value.trim().toLowerCase();
-    const matches = rows.filter(row => category(row) === selectedGroup &&
+    const matches = rows.filter(row => groupOf(row) === selectedGroup &&
       (!term || [row.topic,row.id,row.studentName].some(value => String(value || '').toLowerCase().includes(term))))
       .sort((a,b) => selectedGroup === 'upcoming'
         ? (a.appointment?.startsAt || a.appointmentStart || 0) - (b.appointment?.startsAt || b.appointmentStart || 0)
@@ -480,14 +487,14 @@ function render() {
   for (const [group, title] of groups) {
     const option = localeEl('option',title);
     option.value = group;
-    const count = ' · ' + rows.filter(row => category(row) === group).length;
+    const count = ' · ' + rows.filter(row => groupOf(row) === group).length;
     if (window.MentorLocale) option.append(document.createTextNode(count));
     else option.textContent += count;
     selectGroup.append(option);
     const button = action(switches, title, () => {
       activeId = ''; selectedGroup = group; limit = 12; renderGroup();
     });
-    button.append(el('span', ' · ' + rows.filter(row => category(row) === group).length));
+    button.append(el('span', ' · ' + rows.filter(row => groupOf(row) === group).length));
     button.dataset.group = group;
   }
   search.addEventListener('input', () => { limit = 12; renderGroup(); });
@@ -524,6 +531,8 @@ async function load(selected = '', countsOnly = false) {
     { asAdmin: owner.admin, countsOnly, ...(owner.admin && selected ? { bookingId: selected } : {}) }, owner.uid);
   if (window.MentorFB.auth.currentUser?.uid !== owner.uid || MG.state.viewingAs) return null;
   scope = owner;
+  const heading = document.getElementById('mentorSessionsHeading');
+  if (heading && !countsOnly) copy(heading, owner.admin ? 'Mentor Sessions' : 'Sessions');
   if (!MG.workspaceUi) updateCounts(result);
   return result;
 }

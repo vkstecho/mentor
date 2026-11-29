@@ -198,11 +198,11 @@ MG.TOPICS = [
     tags: ['Gemini', 'Claude', 'Grok', 'DeepSeek', 'ChatGPT', 'Prompt Eng'],
     gradient: 'linear-gradient(135deg, #4285F4 0%, #34A853 40%, #FBBC05 70%, #EA4335 100%)',
     icons: [
-      { img: 'icons/gemini.png', title: 'Gemini' },
-      { img: 'icons/claude.png', title: 'Claude' },
-      { img: 'icons/grok.png', title: 'Grok' },
-      { img: 'icons/deepseek.png', title: 'DeepSeek' },
-      { img: 'icons/chatgpt.png', title: 'ChatGPT' }
+      { img: 'assets/icons/gemini.png', title: 'Gemini' },
+      { img: 'assets/icons/claude.png', title: 'Claude' },
+      { img: 'assets/icons/grok.png', title: 'Grok' },
+      { img: 'assets/icons/deepseek.png', title: 'DeepSeek' },
+      { img: 'assets/icons/chatgpt.png', title: 'ChatGPT' }
     ]
   },
   {
@@ -226,7 +226,7 @@ MG.TOPICS = [
     tags: ['Formulas', 'Pivot', 'Dashboards', 'Macros', 'Power Query', 'VBA'],
     gradient: 'linear-gradient(135deg, #059669 0%, #10b981 50%, #34d399 100%)',
     icons: [
-      { img: 'icons/excel.png', title: 'Excel' },
+      { img: 'assets/icons/excel.png', title: 'Excel' },
       { icon: 'fa-solid fa-square-root-variable', bg: '#0D9488', title: 'Formulas' },
       { icon: 'fa-solid fa-robot', bg: '#059669', title: 'AI' }
     ]
@@ -265,8 +265,8 @@ MG.TOPICS = [
     tags: ['Google Ads', 'YouTube Ads', 'AdSense', 'ROI', 'Campaigns'],
     gradient: 'linear-gradient(135deg, #ea580c 0%, #f97316 50%, #fb923c 100%)',
     icons: [
-      { img: 'icons/google.png', title: 'Google Ads' },
-      { img: 'icons/youtube.png', title: 'YouTube' },
+      { img: 'assets/icons/google.png', title: 'Google Ads' },
+      { img: 'assets/icons/youtube.png', title: 'YouTube' },
       { icon: 'fa-solid fa-indian-rupee-sign', bg: '#F97316', title: 'Revenue' }
     ]
   },
@@ -318,7 +318,7 @@ MG.TOPICS = [
     gradient: 'linear-gradient(135deg, #047857 0%, #059669 50%, #10b981 100%)',
     icons: [
       { icon: 'fa-solid fa-laptop-code', bg: '#047857', title: 'Freelance' },
-      { img: 'icons/linkedin.png', title: 'LinkedIn' },
+      { img: 'assets/icons/linkedin.png', title: 'LinkedIn' },
       { icon: 'fa-solid fa-handshake', bg: '#10B981', title: 'Clients' }
     ]
   },
@@ -330,8 +330,8 @@ MG.TOPICS = [
     tags: ['Google Business', 'WhatsApp Business', 'Local SEO', 'Reviews', 'Offers', 'Leads'],
     gradient: 'linear-gradient(135deg, #b91c1c 0%, #dc2626 50%, #ef4444 100%)',
     icons: [
-      { img: 'icons/google.png', title: 'Google Business' },
-      { img: 'icons/whatsapp.png', title: 'WhatsApp' },
+      { img: 'assets/icons/google.png', title: 'Google Business' },
+      { img: 'assets/icons/whatsapp.png', title: 'WhatsApp' },
       { icon: 'fa-solid fa-location-dot', bg: '#DC2626', title: 'Local' }
     ]
   },

@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v26-learning';
+const CACHE = 'mentor-pwa-v30-personal-learning';
 const PRECACHE = [
   './',
   './mentor.html',
@@ -9,6 +9,7 @@ const PRECACHE = [
   './css/guidance.css',
   './css/appointments.css',
   './css/workspace.css',
+  './css/mentor-v5.css',
   './css/public-info.css',
   './assets/mentor-icon.jpg',
   './icons/icon-512-maskable.png',

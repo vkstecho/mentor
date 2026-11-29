@@ -25,7 +25,7 @@ const money = amount => new Intl.NumberFormat('en-IN', { style: 'currency', curr
 const time = at => at ? clock.format(at) + ' IST' : '—';
 const strings = { Home:'होम', Explore:'सीखें', 'My Sessions':'मेरे सत्र', Chats:'चैट', Profile:'प्रोफ़ाइल',
   Dashboard:'डैशबोर्ड', Bookings:'बुकिंग', Payments:'भुगतान', Manage:'प्रबंधन', Notifications:'सूचनाएँ', 'Fast Booking':'त्वरित बुकिंग' };
-const label = key => document.documentElement.lang.startsWith('hi') ? strings[key] || key : key;
+const label = key => document.documentElement.lang.startsWith('hi') ? strings[key] || MG.launchText?.(key) || key : key;
 const state = { owner: null, stops: [], bookings: [], inbox: {}, events: {}, paid: {}, reads: {}, oldReads: {}, payment: null, tab: '' };
 let start = 0, reloadTimer, closePanel, previousFocus, noticeLimit = 100;
 const bridge = () => window.MentorFB;
@@ -101,7 +101,10 @@ const onClose = cleanup => { closePanel = cleanup; };
 
 function eventRows() {
   const paid = Object.entries(state.paid).map(([key, item]) => ({ ...item, key, at: item.finalizedAt, type:'paid_booking' }));
-  return [...paid, ...Object.entries(state.events).map(([key, item]) => ({ ...item, key }))]
+  const events=Object.entries(state.events)
+    .filter(([,item]) => item.type !== 'booking_resource' || MG.showLearningResourceNotices?.() !== false)
+    .map(([key,item]) => ({...item,key}));
+  return [...paid, ...events]
     .sort((a, b) => b.at - a.at);
 }
 const isUnread = item => !state.reads?.items?.[item.key] && !state.oldReads?.[item.key] && item.at > (state.reads?.through || 0);
@@ -185,25 +188,25 @@ function navigation() {
       ['Chats','comments',() => MG.navigate ? MG.navigate({ view:'chats' }) : MG.openWorkspaceChats()],
       ['Payments','receipt',() => MG.navigate ? MG.navigate({ view:'payments' }) : MG.openPaymentLedger()],['Manage','sliders',() => MG.navigate ? MG.navigate({ view:'profile' }) : manage()]]
     : [['Home','house',() => scroll('mentorDashboard')],['Explore','compass',() => scroll('categoryPicker')],
-      ['My Sessions','calendar-check',() => MG.openSessionBooking()],
-      ['Chats','comments',() => MG.navigate ? MG.navigate({ view:'chats' }) : MG.openWorkspaceChats()],
+      ['My Learning','graduation-cap',() => MG.navigate ? MG.navigate({ view:'learning' }) : MG.renderLearningWorkspace?.(id('mentorLearningCentre'),state)],
+      ['Sessions','calendar-check',() => MG.openSessionBooking()],
       ['Profile','user',() => MG.navigate ? MG.navigate({ view:'profile' }) : manage()]];
   host.replaceChildren(...items.map(([text, icon, action]) => {
     const element = button(null, action, 'mw-nav-item');
     element.dataset.view = ({ Dashboard:'home', Home:'home', Explore:'explore', Bookings:'sessions',
-      'My Sessions':'sessions', Chats:'chats', Payments:'payments', Profile:'profile' })[text] || '';
+      Sessions:'sessions', 'My Learning':'learning', Chats:'chats', Payments:'payments', Profile:'profile', Manage:'profile' })[text] || '';
     element.setAttribute('aria-label', label(text));
     const graphic = node('i', null, 'fas fa-' + icon);
     graphic.setAttribute('aria-hidden', 'true');
     element.append(graphic, node('span', label(text)));
-    if (text === 'Chats') { const badge = node('b', '', 'mw-nav-count'); badge.id = 'mwChatBadge'; element.append(badge); }
+    if (text === 'Chats' || text === 'Sessions') { const badge = node('b', '', 'mw-nav-count'); badge.id = 'mwChatBadge'; element.append(badge); }
     return element;
   }));
   MG.updateActiveRoute?.(MG.currentMentorRoute?.().view || 'home');
   changeCounts();
 }
 MG.updateActiveRoute = view => {
-  const active = ['track','topic','book'].includes(view) ? 'explore' : view;
+  const active = ['track','topic','book'].includes(view) ? 'explore' : view === 'lesson' ? 'learning' : view === 'chats' && !state.owner?.admin ? 'sessions' : view;
   id('mentorWorkspaceNav')?.querySelectorAll('[data-view]').forEach(item => {
     if (item.dataset.view === active) item.setAttribute('aria-current','page');
     else item.removeAttribute('aria-current');
@@ -225,6 +228,7 @@ function manage() {
     button('Explore learning', () => MG.navigate ? MG.navigate({ view:'explore' }) : scroll('categoryPicker')));
   body.append(node('div', null, 'mw-actions'));
   body.firstChild.append(...actions);
+  if (!admin) MG.renderLearningPreferences?.(body);
   for (const sourceId of ['vksEcosystem','mentorLegalLinks']) {
     const source = id(sourceId);
     if (!source) continue;
@@ -262,6 +266,28 @@ function dashboard() {
     (startOf(row) > now && !['cancelled','completed','needs_review','rescheduling'].includes(row.lifecycle || row.session?.status)))
     .sort((a,b) => startOf(a) - startOf(b));
   const nearest = upcoming.find(row => row.status === 'approved') || upcoming[0];
+  if (!admin && MG.renderStudentHome?.(host,state)) {
+    const requested = state.bookings.find(row => {
+      const recent = now - Number(row.createdAt || 0) < 24 * 60 * 60 * 1000;
+      return recent && ['verification_pending','support_required','needs_payment_check'].includes(row.paymentState);
+    });
+    if (requested) {
+      const notice = node('section',null,'mw-card ml-payment-notice');
+      notice.append(copy(node('h2'),'Booking payment needs attention'),button('Check payment status',() => MG.openSessionBooking(requested.id)));
+      host.insertBefore(notice,host.children[1] || null);
+    }
+    const appointment = upcoming.find(row => row.status === 'approved' && startOf(row));
+    if (appointment) {
+      const card = node('section',null,'mw-card ml-card ml-confirmed');
+      card.append(copy(node('h2'),'Your next appointment'),node('p',appointment.topic),node('p',interval(appointment)),
+        copy(node('p'),appointment.lifecycle === 'confirmed_ready' || appointment.session?.status === 'scheduled' ? 'Meeting link available' : 'Awaiting meeting link'),
+        button('View session',() => MG.openSessionBooking(appointment.id)));
+      host.append(card);
+    }
+    if (state.failed) { const error=node('div'); errorPanel(error,state.failed,refreshDashboard); host.append(error); }
+    if (['learning','lesson'].includes(MG.currentMentorRoute?.().view)) MG.refreshLearningDestination?.();
+    return;
+  }
   const hero = node('div', null, 'mw-hero');
   const text = node('div');
   const title = node('h1');
@@ -343,7 +369,7 @@ function dashboard() {
   host.append(next);
   if (!admin) {
     host.append(grid);
-    if (state.dashboardReady && !MG.state.viewingAs) MG.renderLearningHome?.(host,state);
+
   }
 }
 
@@ -438,7 +464,7 @@ MG.startWorkspace = async function(force = false) {
 };
 
 MG.workspaceUi = { id,node,copy,button,clock,time,day,money,state,bridge,call,watch,matches,message,errorPanel,skeleton,openPanel,onClose,
-  refreshDashboard,renderDashboard:dashboard,interval,unreadChats };
+  refreshDashboard,renderDashboard:dashboard,refreshNoticeCounts:changeCounts,interval,unreadChats };
 document.addEventListener('DOMContentLoaded', () => {
   const dialog = currentPanel();
   if (!dialog) return;

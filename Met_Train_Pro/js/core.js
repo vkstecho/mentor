@@ -1,26 +1,6 @@
 // Met Train PRO — Core (nav, mode, landing, utilities)
-// Language: prefer Mentor / Man Power preference; default English (not Hindi)
 var MODE='free', CUR='home';
-var LANG=(function(){
-  try{
-    var params=new URLSearchParams(location.search||'');
-    var q=params.get('lang');
-    if(q){
-      q=String(q).toLowerCase();
-      if(q==='hindi'||q==='hin') q='hi';
-      try{ localStorage.setItem('mt_lang', q); localStorage.setItem('mp_lang', q); localStorage.setItem('mentor_lang', q); }catch(e){}
-      return q;
-    }
-  }catch(e){}
-  try{
-    // Mentor preference wins over sticky mt_lang
-    var L = localStorage.getItem('mentor_lang') || localStorage.getItem('mp_lang') || localStorage.getItem('mt_lang') || 'en';
-    L = String(L).toLowerCase();
-    if(L==='hindi'||L==='hin') L='hi';
-    if(L==='english') L='en';
-    return L || 'en';
-  }catch(e){ return 'en'; }
-})();
+var LANG=mtGetLang();
 var qState={q:0,score:0,set:[]};
 var ckState={};
 var _tc=0;
@@ -159,27 +139,7 @@ function mtInheritFromMentor(){
       }
     }
   }catch(e){}
-  // Language from Mentor
-  try{
-    var L = localStorage.getItem('mentor_lang') || localStorage.getItem('mp_lang');
-    if(L){
-      L = String(L).toLowerCase();
-      if(L==='hindi'||L==='hin') L='hi';
-      if(typeof setLang==='function') setLang(L, true);
-      else { LANG=L; try{ localStorage.setItem('mp_lang', L); localStorage.setItem('mt_lang', L); }catch(e){} }
-    }
-  }catch(e){}
-  // Hide theme + language controls
-  ['tb-theme-btn','tb-locale-wrap','tb-langs-wrap','tb-country'].forEach(function(id){
-    var el=document.getElementById(id);
-    if(el){ el.style.display='none'; el.setAttribute('aria-hidden','true'); }
-  });
-  // Also hide any loose lang chip containers
-  try{
-    document.querySelectorAll('#tb-langs-wrap, .tb-langs, .lang-btns').forEach(function(el){
-      el.style.display='none';
-    });
-  }catch(e){}
+
 }
 
 function getTheme(){
@@ -204,52 +164,34 @@ function applyTheme(t){
 function toggleTheme(){
   applyTheme(getTheme()==='light' ? 'dark' : 'light');
 }
-function setCountry(c){
-  c = mtSetCountry(c || 'IN');
-  var langs = mtLangsForCountry(c);
-  var cur = LANG;
-  var ok = langs.some(function(x){ return x.code===cur; });
-  if(!ok) cur = mtDefaultLangForCountry(c);
-  renderLangButtons();
-  var sel = document.getElementById('tb-country');
-  if(sel) sel.value = c;
-  setLang(cur, true);
-}
 function renderLangButtons(){
-  var wrap = document.getElementById('tb-langs-wrap');
+  var wrap=document.getElementById('tb-langs-wrap');
   if(!wrap) return;
-  var c = mtGetCountry();
-  var langs = mtLangsForCountry(c);
-  wrap.innerHTML = langs.map(function(L){
-    var on = (L.code===LANG) ? ' on' : '';
-    return '<button type="button" class="lb'+on+'" data-lang="'+L.code+'" onclick="setLang(\''+L.code+'\')" title="'+L.title+'">'+L.label+'</button>';
-  }).join('');
+  wrap.replaceChildren(...window.MT_LANGUAGES.map(function(choice){
+    var button=document.createElement('button');
+    button.type='button';
+    button.className='lb'+(choice.code===LANG?' on':'');
+    button.dataset.lang=choice.code;
+    button.lang=choice.code;
+    button.textContent=choice.label;
+    button.setAttribute('aria-pressed',String(choice.code===LANG));
+    button.addEventListener('click',function(){ setLang(choice.code); });
+    return button;
+  }));
 }
-function setLang(l, silent){
-  var c = mtGetCountry();
-  var langs = mtLangsForCountry(c);
-  var allowed = {};
-  langs.forEach(function(x){ allowed[x.code]=1; });
-  // Always allow hi/en as fallback
-  allowed.hi=1; allowed.en=1;
-  if(!allowed[l]) l = mtDefaultLangForCountry(c);
-  LANG=l;
-  mtSetLang(l);
+function setLang(value, silent){
+  LANG=mtSetLang(value);
   applyLangChrome();
   if(typeof renderSOS==='function') renderSOS();
   renderLangButtons();
   clearR();
-  if(CUR){ nav(CUR); }
+  if(CUR) nav(CUR);
   else { renderSB(); if(typeof renderMobNav==='function') renderMobNav(); updateTopbar(); }
-  if(!silent){
-    try{
-      var title = l;
-      langs.forEach(function(x){ if(x.code===l) title=x.title; });
-      var msg='🌐 '+title;
-      if(typeof showToast==='function') showToast(msg);
-    }catch(e){}
-  }
+  if(!silent && typeof showToast==='function') showToast(LANG==='hi'?'भाषा बदली गई':'Language updated');
 }
+window.addEventListener('storage',function(event){
+  if(event.key==='mentor_lang'&&mtGetLang()!==LANG) setLang(mtGetLang(),true);
+});
 function applyLangChrome(){
   document.documentElement.setAttribute('lang', LANG||'en');
   document.documentElement.setAttribute('dir', (LANG==='ar'||LANG==='ur') ? 'rtl' : 'ltr');

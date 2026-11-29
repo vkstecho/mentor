@@ -1,6 +1,48 @@
 (function (window, document) {
 'use strict';
 const hi = {
+  "hour": "घंटा",
+  "Selected": "चुना गया समय",
+  "Slot held for": "समय इतने समय के लिए आरक्षित है",
+  "Expires at": "आरक्षण खत्म होगा",
+  "No available slots": "कोई समय उपलब्ध नहीं",
+  "The Mentor calendar could not load.": "Mentor कैलेंडर लोड नहीं हुआ।",
+  "Capacity": "क्षमता",
+  "Yield": "यील्ड",
+  "Metallising": "मेटलाइज़िंग",
+  "Production management": "उत्पादन प्रबंधन",
+  "Costing": "लागत गणना",
+  "Process education": "प्रक्रिया की समझ",
+  "Packaging learning topics": "पैकेजिंग सीखने के विषय",
+  "Applied practice": "काम पर आधारित अभ्यास",
+  "Foundations": "बुनियादी स्तर",
+  "Guided practice": "मार्गदर्शन के साथ अभ्यास",
+  "Log progress, ask doubt, share homework...": "प्रगति लिखें, सवाल पूछें या अपना अभ्यास साझा करें…",
+  "Change language": "भाषा बदलें",
+  "Channel": "चैनल",
+  "Videos": "वीडियो",
+  "Playlists": "प्लेलिस्ट",
+  "Videos & Playlists": "वीडियो और प्लेलिस्ट",
+  "Loading VKS Tech (@vkstechpro) videos…": "VKS Tech (@vkstechpro) के वीडियो लोड हो रहे हैं…",
+  "Playing…": "चल रहा है…",
+  "YouTube player": "YouTube प्लेयर",
+  "After paying, copy the": "भुगतान के बाद, Razorpay से कॉपी करें",
+  "Payment ID": "भुगतान ID",
+  "Payment Completed": "भुगतान पूरा हुआ",
+  "(e.g. pay_…) from Razorpay success screen and paste below. If the link says": "(जैसे pay_…) और नीचे पेस्ट करें। अगर लिंक पर दिखे",
+  "ask mentor for a fresh link (or use a multi-payment link).": "तो Mentor से नया लिंक माँगें या उपलब्ध होने पर एक से अधिक भुगतान वाला लिंक इस्तेमाल करें।",
+  "Optional: paste Razorpay id if you have it": "Razorpay ID उपलब्ध हो तो पेस्ट करें (वैकल्पिक)",
+  "Not required. Mentor can unlock from Pay Now alone.": "इसे भरना ज़रूरी नहीं है। Mentor सीधे भुगतान की मदद से एक्सेस दे सकते हैं।",
+  "Not a fixed calendar slot yet — helps mentor plan. Confirm on WhatsApp.": "यह समय अभी पक्का नहीं है। Mentor को योजना बनाने में मदद मिलेगी। WhatsApp पर पुष्टि करें।",
+  "OTP SMS to admin +91 8929397949. Complete captcha if asked, then enter the code.": "एडमिन के नंबर +91 8929397949 पर OTP भेजा गया। कहा जाए तो CAPTCHA पूरा करें, फिर कोड डालें।",
+  "iPhone": "iPhone",
+  "iPhone / iPad": "iPhone / iPad",
+  "Mentor by VKS Tech": "Mentor by VKS Tech",
+  "WhatsApp +91 89293 94920": "WhatsApp +91 89293 94920",
+  "Google Firebase": "Google Firebase",
+  "Razorpay Checkout": "Razorpay Checkout",
+  "mentor.vkstech.com": "mentor.vkstech.com",
+  "vkstech.com": "vkstech.com",
   'Opening Mentor…':'Mentor खुल रहा है…', 'Mentor could not start. Reload to try again.':'Mentor नहीं खुल सका। फिर से प्रयास करने के लिए पेज दोबारा लोड करें।',
   'Professional Education, Online Mentoring & Skill Development':'व्यावसायिक शिक्षा, ऑनलाइन मार्गदर्शन और कौशल विकास',
   'Mentor by VKS Tech provides personalized online learning sessions for students and working professionals in artificial intelligence, Microsoft Excel, career development, workplace productivity and flexible packaging technology.':
@@ -398,7 +440,6 @@ Object.assign(hi, {
   "Find the links your mentor shares with you, including after a completed session.": "अपने मेंटर के साझा किए हुए लिंक देखें। सत्र पूरा होने के बाद भी ये लिंक मिलेंगे।",
   "Mentor by VKS Tech home": "Mentor by VKS Tech का मुख्य पृष्ठ",
   "Main navigation": "मुख्य नेविगेशन",
-  "Country & language — 20+ languages": "देश और भाषा चुनें",
   "Illustrative preview of learning dashboard": "शिक्षण डैशबोर्ड की उदाहरण झलक",
   "LEARNING HUB": "शिक्षण केंद्र",
   "Build skills step by step": "कौशल चरण-दर-चरण सीखें",
@@ -981,13 +1022,152 @@ Object.assign(hi, {
   "Conversion cost - Actual vs Equivalent": "रूपांतरण लागत — वास्तविक और समकक्ष"
 });
 
+Object.assign(hi, {
+  "Learn. Apply. Grow.": "सीखें। अभ्यास करें। आगे बढ़ें।",
+  "Start with a real question. Learn a skill you can use at work or in your studies.": "एक असली सवाल से शुरू करें। ऐसा कौशल सीखें जिसे काम या पढ़ाई में इस्तेमाल कर सकें।",
+  "AI and ChatGPT": "AI और ChatGPT",
+  "Excel and PowerPoint": "Excel और PowerPoint",
+  "Career Growth": "करियर विकास",
+  "Digital Skills": "डिजिटल कौशल",
+  "Content Creation": "कंटेंट बनाना",
+  "Open a free example or explore one-to-one help for your own question.": "निःशुल्क उदाहरण खोलें या अपने सवाल के लिए एकल मार्गदर्शन देखें।",
+  "Practise a prompt and check the result.": "प्रॉम्प्ट का अभ्यास करें और नतीजा जाँचें।",
+  "Make a spreadsheet or presentation easier to use.": "स्प्रेडशीट या प्रस्तुति को इस्तेमाल करना आसान बनाएँ।",
+  "Work through process, capacity and cost examples.": "प्रक्रिया, क्षमता और लागत के उदाहरण हल करें।",
+  "Practise a résumé bullet or interview answer.": "रिज़्यूमे की एक पंक्ति या इंटरव्यू जवाब का अभ्यास करें।",
+  "Plan a useful web page or work through a digital task.": "उपयोगी वेब पेज की योजना बनाएँ या किसी डिजिटल काम का अभ्यास करें।",
+  "Outline a lesson or a short video.": "पाठ या छोटे वीडियो की रूपरेखा बनाएँ।",
+  "My Learning": "मेरा शिक्षण",
+  "Sessions": "सत्र",
+  "Action Required": "कार्रवाई ज़रूरी",
+  "History": "इतिहास",
+  "Booking chats": "बुकिंग चैट",
+  "Booking payment needs attention": "बुकिंग का भुगतान जाँचना ज़रूरी है",
+  "Search by skill, problem or topic": "कौशल, समस्या या विषय खोजें",
+  "Try Excel, AI or capacity": "जैसे Excel, AI या क्षमता",
+  "Search learning": "शिक्षण सामग्री खोजें",
+  "Explore by learning goal": "सीखने के लक्ष्य से खोजें",
+  "Results": "नतीजे",
+  "Open lesson": "पाठ खोलें",
+  "Open full module": "पूरा मॉड्यूल खोलें",
+  "Free practice": "निःशुल्क अभ्यास",
+  "Free preview": "निःशुल्क झलक",
+  "Recommended free lesson": "सुझाया गया निःशुल्क पाठ",
+  "Your learning progress": "आपकी शिक्षण प्रगति",
+  "Open My Learning": "मेरा शिक्षण खोलें",
+  "One-to-one mentoring": "एकल मार्गदर्शन",
+  "Explore relevant mentoring": "संबंधित मार्गदर्शन देखें",
+  "Book a specific question": "अपने सवाल के लिए सत्र बुक करें",
+  "For production and process teams": "उत्पादन और प्रक्रिया टीमों के लिए",
+  "For students and working professionals": "छात्रों और कार्यरत पेशेवरों के लिए",
+  "Start with a short practical example": "एक छोटे व्यावहारिक उदाहरण से शुरू करें",
+  "Start with one focused question in 15 minutes.": "15 मिनट में एक खास सवाल से शुरू करें।",
+  "Personalize your learning": "अपनी सीखने की पसंद चुनें",
+  "Learning preferences": "सीखने की प्राथमिकताएँ",
+  "Choose what you want to practise. You can skip this and learn at your own pace.": "चुनें कि आप किसका अभ्यास करना चाहते हैं। चाहें तो अभी छोड़ दें और अपनी गति से सीखें।",
+  "Which best describes you?": "आपके लिए कौन-सा विकल्प सही है?",
+  "Prefer not to say": "अभी नहीं बताना चाहता/चाहती",
+  "Student or fresher": "छात्र या करियर की शुरुआत में",
+  "Working professional": "कार्यरत पेशेवर",
+  "Manufacturing professional": "उत्पादन क्षेत्र में कार्यरत पेशेवर",
+  "Business owner or freelancer": "व्यवसाय के मालिक या फ़्रीलांसर",
+  "What would you like to learn?": "आप क्या सीखना चाहते हैं?",
+  "Show optional learning-resource notifications": "नई शिक्षण सामग्री की वैकल्पिक सूचनाएँ दिखाएँ",
+  "Save preferences": "प्राथमिकताएँ सहेजें",
+  "Learning preferences saved.": "सीखने की प्राथमिकताएँ सहेजी गईं।",
+  "Could not save learning preferences on this device.": "इस उपकरण पर सीखने की प्राथमिकताएँ सहेजी नहीं जा सकीं।",
+  "Preferences are stored on this device for your account.": "प्राथमिकताएँ आपके खाते के लिए इसी उपकरण पर सहेजी जाती हैं।",
+  "Personal goals": "निजी शिक्षण लक्ष्य",
+  "Goals completed": "पूरे किए लक्ष्य",
+  "Add goal": "लक्ष्य जोड़ें",
+  "Edit goal": "लक्ष्य बदलें",
+  "Mark goal active": "लक्ष्य फिर सक्रिय करें",
+  "Complete goal": "लक्ष्य पूरा चिह्नित करें",
+  "Remove goal": "लक्ष्य हटाएँ",
+  "You can keep up to 20 goals.": "आप 20 तक लक्ष्य रख सकते हैं।",
+  "Loading your learning workspace…": "आपका शिक्षण कार्यक्षेत्र खुल रहा है…",
+  "Completed modules": "पूरे किए गए मॉड्यूल",
+  "Completed modules will appear here after you mark them complete.": "मॉड्यूल को पूरा चिह्नित करने के बाद वे यहाँ दिखेंगे।",
+  "Practice exercises": "अभ्यास के सवाल",
+  "Certificates": "प्रमाणपत्र",
+  "Certificates appear after eligible learning is completed.": "पात्र शिक्षण पूरा होने के बाद प्रमाणपत्र यहाँ दिखेंगे।",
+  "Worked example": "हल किया गया उदाहरण",
+  "Try it yourself": "खुद करके देखें",
+  "Module complete": "मॉड्यूल पूरा हुआ",
+  "Practice complete": "अभ्यास पूरा हुआ",
+  "Mark module complete": "मॉड्यूल पूरा चिह्नित करें",
+  "Mark practice complete": "अभ्यास पूरा चिह्नित करें",
+  "Could not save completion. Try again.": "पूर्णता सहेजी नहीं जा सकी। फिर प्रयास करें।",
+  "Sign in to save progress": "प्रगति सहेजने के लिए साइन इन करें",
+  "Get 1-to-1 help with this": "इस विषय पर एकल मदद लें",
+  "Create a shift summary": "शिफ़्ट का सार बनाएँ",
+  "A production sheet has Date, Machine, Shift, Input kg, and Good kg. To calculate yield, divide Good kg by Input kg.": "उत्पादन शीट में तारीख, मशीन, शिफ़्ट, इनपुट (kg) और अच्छा उत्पादन (kg) हैं। उपज के लिए अच्छे उत्पादन को इनपुट से भाग दें।",
+  "Build a PivotTable by machine and shift. Add one chart that makes the lowest-yield shift easy to spot.": "मशीन और शिफ़्ट के अनुसार PivotTable बनाएँ। ऐसा चार्ट जोड़ें जिसमें सबसे कम उपज वाली शिफ़्ट साफ़ दिखे।",
+  "Estimate cycle time": "साइकिल समय का अनुमान लगाएँ",
+  "Three practice observations are 20, 22 and 24 seconds. Their mean is 22 seconds, or about 164 cycles per hour before allowances.": "अभ्यास के तीन माप 20, 22 और 24 सेकंड हैं। औसत 22 सेकंड है, यानी अतिरिक्त समय जोड़ने से पहले लगभग 164 साइकिल प्रति घंटा।",
+  "Time five repetitions of a simple task. Compute the mean and explain one reason the real output might be lower.": "एक आसान काम पाँच बार करके समय लें। औसत निकालें और बताएं कि असली उत्पादन कम क्यों हो सकता है।",
+  "Interpret a daily KPI": "रोज़ के KPI को समझें",
+  "A line takes 500 kg of input and produces 450 kg of good material. Good output divided by input gives a 90% yield.": "लाइन ने 500 kg इनपुट से 450 kg अच्छा माल बनाया। अच्छे उत्पादन को इनपुट से भाग देने पर 90% उपज मिलती है।",
+  "Calculate yield for a second day with 600 kg input and 528 kg good output. Write one question you would ask about the difference.": "दूसरे दिन 600 kg इनपुट और 528 kg अच्छे उत्पादन से उपज निकालें। अंतर के बारे में एक सवाल लिखें।",
+  "Build a process observation checklist": "प्रक्रिया के अवलोकन की जाँच सूची बनाएँ",
+  "The training material follows preparation, vacuum, and deposition. A useful log keeps operating observations separate from suspected causes.": "प्रशिक्षण में तैयारी, वैक्यूम और डिपोज़िशन के चरण हैं। उपयोगी लॉग में काम के अवलोकन और संभावित कारण अलग रखें।",
+  "List three observations you would record from a training example before discussing a defect with your supervisor.": "दोष पर सुपरवाइज़र से चर्चा करने से पहले प्रशिक्षण उदाहरण से दर्ज करने लायक तीन अवलोकन लिखें।",
+  "Write a shift handover": "शिफ़्ट हैंडओवर लिखें",
+  "A useful handover records output, holds, staffing, open issues and the next owner.": "अच्छे हैंडओवर में उत्पादन, रोक, स्टाफ़, खुली समस्याएँ और अगला ज़िम्मेदार व्यक्ति दर्ज होते हैं।",
+  "Draft five lines for an example shift. Give every open item an owner and a next step.": "उदाहरण वाली शिफ़्ट के लिए पाँच पंक्तियाँ लिखें। हर खुले काम को ज़िम्मेदार व्यक्ति और अगला कदम दें।",
+  "Build a conversion-cost estimate": "रूपांतरण लागत का अनुमान बनाएँ",
+  "Separate the cost components and use the same unit before comparing the total. The material mix can change equivalent output.": "कुल लागत की तुलना से पहले अलग मदें लिखें और एक ही इकाई इस्तेमाल करें। सामग्री मिश्रण से समकक्ष उत्पादन बदल सकता है।",
+  "Open the existing calculator with sample figures. Change one input and explain how the change affects cost per kilogram.": "मौजूदा कैलकुलेटर में नमूना आँकड़े डालें। एक इनपुट बदलें और बताएं कि प्रति किलो लागत पर क्या असर हुआ।",
+  "Share a short review update": "समीक्षा का छोटा अपडेट तैयार करें",
+  "A review is easier to act on when it shows the result, the gap, a likely cause to check, and an owner.": "नतीजा, अंतर, जाँचने लायक कारण और ज़िम्मेदार व्यक्ति बताने से समीक्षा पर कार्रवाई करना आसान होता है।",
+  "Create a three-line update for an example KPI. End with one action and a date.": "उदाहरण वाले KPI पर तीन पंक्तियों का अपडेट बनाएँ। अंत में एक कार्रवाई और तारीख दें।",
+  "Compare two AI prompts": "दो AI प्रॉम्प्ट की तुलना करें",
+  "A prompt that gives a goal, safe sample input and an output format is easier to evaluate. Check its claims against your source material.": "लक्ष्य, सुरक्षित नमूना और जवाब का फ़ॉर्मैट देने से AI का जवाब जाँचना आसान होता है। दावों की तुलना स्रोत से करें।",
+  "Ask for a three-bullet summary of a public paragraph. Try a second prompt with a clearer audience and compare the answers against the paragraph.": "किसी सार्वजनिक अनुच्छेद के तीन बिंदु माँगें। दूसरे प्रॉम्प्ट में दर्शक साफ़ बताएं और दोनों जवाब अनुच्छेद से मिलाएँ।",
+  "Improve one résumé bullet": "रिज़्यूमे की एक पंक्ति बेहतर करें",
+  "A useful résumé bullet says what you did and shows the result with evidence you can explain.": "अच्छी रिज़्यूमे पंक्ति बताती है कि आपने क्या किया और नतीजे का ऐसा प्रमाण देती है जिसे समझा सकें।",
+  "Rewrite a sample bullet as action, context and result. Keep only evidence you can support. Practise explaining it aloud.": "नमूना पंक्ति में काम, संदर्भ और नतीजा लिखें। वही प्रमाण रखें जिसे साबित कर सकें। बोलकर समझाने का अभ्यास करें।",
+  "Plan a useful web page": "उपयोगी वेब पेज की योजना बनाएँ",
+  "A page outline starts with one reader and one task. The top of the page should explain what it offers and the next action.": "पेज की रूपरेखा एक पाठक और एक काम से शुरू होती है। ऊपर बताएं कि पेज क्या देता है और अगला कदम क्या है।",
+  "Sketch a page for a sample workshop. Include a heading, two useful details and one action. Test the outline with a friend.": "नमूना वर्कशॉप का पेज बनाएँ। शीर्षक, दो काम की बातें और एक कार्रवाई लिखें। किसी दोस्त से रूपरेखा जँचवाएँ।",
+  "Outline a short educational video": "छोटे शिक्षण वीडियो की रूपरेखा बनाएँ",
+  "A useful outline identifies the audience, demonstrates one idea and gives the viewer a next step.": "अच्छी रूपरेखा में दर्शक, एक विचार का उदाहरण और दर्शक का अगला कदम होता है।",
+  "Draft a short video outline. Write an opening question, one example and a small exercise for the viewer.": "छोटे वीडियो की रूपरेखा लिखें। शुरू का सवाल, एक उदाहरण और दर्शक के लिए छोटा अभ्यास रखें।"
+});
+
+Object.assign(hi, {
+  "Total payable (INR)": "कुल देय राशि (INR)",
+  "Review your session": "अपने सत्र की जानकारी जाँचें",
+  "Bring one question or a sample with confidential details removed. After a completed session, any learning resources the Mentor shares will appear in My Learning.": "एक सवाल या गोपनीय जानकारी रहित नमूना लाएँ। सत्र पूरा होने पर मेंटर की साझा की हुई शिक्षण सामग्री मेरा शिक्षण में दिखेगी।"
+});
+
+Object.assign(hi, {
+  "My Learning is available to student accounts.": "मेरा शिक्षण छात्र खातों में उपलब्ध है।",
+  "Razorpay receipt": "Razorpay रसीद",
+  "Refund case": "धनवापसी का मामला",
+  "Subscription": "सदस्यता",
+  "Refund registered": "धनवापसी दर्ज हुई",
+  "Page": "पेज",
+  "records": "रिकॉर्ड",
+  "record": "रिकॉर्ड"
+});
+
 const bindings = new Set();
 const known = new WeakMap();
 const attributes = new Map();
+const key = 'mentor_lang';
+const normalizeLanguage = value => /^(?:hi(?:[-_]in)?|hindi|hin)$/i.test(String(value || '').trim()) ? 'hi' : 'en';
 const language = () => {
-  try { return localStorage.getItem('mentor_lang') || document.documentElement.lang || 'en'; }
-  catch { return document.documentElement.lang || 'en'; }
+  try { return normalizeLanguage(localStorage.getItem(key) || document.documentElement.lang); }
+  catch { return normalizeLanguage(document.documentElement.lang); }
 };
+function setLanguage(value) {
+  const lang = normalizeLanguage(value);
+  try { localStorage.setItem(key, lang); } catch {}
+  if (document.documentElement.lang !== lang) document.documentElement.lang = lang;
+  else apply();
+  return lang;
+}
 const text = value => language() === 'hi' && Object.hasOwn(hi,value) ? hi[value] : value;
 function bind(node, original) {
   if (!node || !Object.hasOwn(hi, original)) return;
@@ -1040,10 +1220,14 @@ function apply() {
     row.node.data = (row.before || '') + text(row.original) + (row.after || '');
   }
 }
-window.MentorLocale = { text, label:createLabel, apply, language, bind, scan, attribute, supported:Object.keys(hi) };
+window.MentorLocale = { text, label:createLabel, apply, language, bind, scan, attribute, setLanguage, normalizeLanguage, supported:Object.keys(hi) };
 window.MG = window.MG || {};
 window.MG.launchText = text;
 function start() {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved != null) setLanguage(saved);
+  } catch {}
   const standalone = document.body.classList.contains('public-info');
   const module = document.body.hasAttribute('data-mentor-language-document');
   const title = document.title;
@@ -1070,8 +1254,7 @@ function start() {
     control.className = 'public-language';
     control.textContent = 'English / हिन्दी';
     control.addEventListener('click', () => {
-      localStorage.setItem('mentor_lang',language() === 'hi' ? 'en' : 'hi');
-      sync();
+      setLanguage(language() === 'hi' ? 'en' : 'hi');
     });
     header?.append(control);
   }

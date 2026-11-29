@@ -42,7 +42,7 @@ MG.refreshTrackRateLabels = function() {
       var id = el.getAttribute('data-catalog-rate') || 'career_ai';
       var tr = MG.TRACKS[id] || MG.TRACKS.career_ai;
       el.textContent = MG.requireVerifiedPricing && !MG.liveTrackSettings?.has(id) ? local('See live price') :
-        '₹' + Number(tr.hourlyRate).toLocaleString('en-IN') + ' / ' + local('hour');
+        '₹' + Math.round(Number(tr.hourlyRate) / 4).toLocaleString('en-IN') + ' / ' + local('15 min');
     });
   } catch (e) {}
 }
@@ -287,6 +287,15 @@ async function runCheckout(user, product, options) {
     : open();
 }
 
+function confirmPayableAmount(amount, previous) {
+  const rupees = '₹' + amount.toLocaleString('en-IN');
+  const english = previous == null ? 'Your total is ' + rupees + '. Continue to Razorpay?' :
+    'The price changed to ' + rupees + '. Continue to Razorpay?';
+  const hindi = (previous == null ? 'कुल देय राशि ' : 'बदली हुई देय राशि ') + rupees + ' है। Razorpay पर जारी रखें?';
+  const refund = 'Eligible refund requests within 7 days. Terms apply.';
+  return window.confirm((MG.L?.(hindi,english) || english) + '\n' + (MG.launchText?.(refund) || refund));
+}
+
 async function checkoutOnce(user, product, options) {
   if (checkoutActive) return { status: 'busy' };
   checkoutActive = true;
@@ -325,7 +334,7 @@ async function checkoutOnce(user, product, options) {
     }
     if (options.amount != null && order.amount !== options.amount * 100) {
       options.onPrice?.(order.amount / 100);
-      if (!window.confirm('The price changed to ₹' + (order.amount / 100).toLocaleString('en-IN') + '. Continue to Razorpay?')) return { status: 'price_declined' };
+      if (!confirmPayableAmount(order.amount / 100,options.amount)) return { status: 'price_declined' };
     }
     progress('Opening Razorpay…');
     await loadRazorpay();
@@ -530,7 +539,7 @@ MG.startSecureRazorpayBooking = async function(input, options = {}) {
     if (input.amount !== booking.amount) {
       options.onPrice?.(booking.amount, booking);
       if (!reconcileOnly &&
-          !window.confirm('The price changed to ₹' + booking.amount.toLocaleString('en-IN') + '. Continue to Razorpay?')) return { status: 'price_declined' };
+          !confirmPayableAmount(booking.amount,input.amount)) return { status: 'price_declined' };
     }
     const description = (MG.TRACKS[track]?.name || track) + ' · ' + MG.formatBookingDuration(hours);
     const result = await MG.launchSecureCheckout(booking.bookingId, { ...options, user, description, amount: booking.amount,
