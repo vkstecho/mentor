@@ -280,12 +280,12 @@ MG.bindEvents = function() {
     if (showCode) {
       if (code) code.classList.remove('hidden');
       MG.$('#loginTitle').textContent = (MG.t ? MG.t('otpTitle') : 'Enter OTP');
-      MG.$('#loginSub').textContent = 'OTP sent to +91 ' + _pendingMobile;
+      loginCopy(MG.$('#loginSub'), 'OTP sent to', ' +91 ' + _pendingMobile);
       setTimeout(function () { MG.$('#otpInput') && MG.$('#otpInput').focus(); }, 100);
     } else {
       if (phone) phone.classList.remove('hidden');
       MG.$('#loginTitle').textContent = (MG.t ? MG.t('loginTitle') : 'Login with Mobile OTP');
-      MG.$('#loginSub').textContent = 'Enter mobile number to continue';
+      loginCopy(MG.$('#loginSub'), 'Enter mobile number to continue');
     }
   };
 
@@ -320,7 +320,7 @@ MG.bindEvents = function() {
     var s = MG.$('#otpStepSetup');
     if (s) s.classList.remove('hidden');
     MG.$('#loginTitle').textContent = (MG.t ? MG.t('rememberDevice') : 'Remember this device');
-    MG.$('#loginSub').textContent = 'Optional local unlock while your Firebase session is active';
+    loginCopy(MG.$('#loginSub'), 'Optional local unlock while your Firebase session is active');
     var fpBtn = MG.$('#setupFingerprintBtn');
     if (fpBtn) {
       fpBtn.style.display = MG.supportsWebAuthn() ? '' : 'none';
@@ -336,10 +336,16 @@ MG.bindEvents = function() {
   const loginButtons = ['#mobileSubmit', '#upgradeGuestBtn', '#otpVerifyBtn', '#otpResendBtn', '#otpChangeNumBtn',
     '#continueExistingPhoneAccountBtn', '#quickPasswordBtn', '#quickFingerprintBtn', '#quickUseOtpBtn', '#quickChangeNumBtn'];
 
+  function loginCopy(node, label, suffix = '') {
+    if (!node) return;
+    if (window.MentorLocale) node.replaceChildren(window.MentorLocale.label(label), suffix);
+    else node.textContent = label + suffix;
+  }
+
   function loginError(selector, message) {
     const node = MG.$(selector);
     if (!node) return;
-    node.textContent = message || '';
+    loginCopy(node, message || '');
     node.classList.toggle('hidden', !message);
   }
 
@@ -389,7 +395,7 @@ MG.bindEvents = function() {
     MG.$('#otpInput').value = '';
     codeError('');
     MG.showOtpStep(true);
-    if (message) MG.$('#loginSub').textContent = message;
+    if (message) loginCopy(MG.$('#loginSub'), message);
   }
 
   async function sendCode(mobile, mode = 'sign-in', message = '') {

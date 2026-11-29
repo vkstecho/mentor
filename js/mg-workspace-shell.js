@@ -90,8 +90,9 @@ function openPanel(kind, title, subtitle = '') {
   const body = id('mentorWorkspaceBody');
   body.className = 'mw-panel-body' + (kind === 'chat' ? ' mw-chat-body' : '');
   body.replaceChildren();
-  if (!dialog.open) dialog.showModal();
-  document.body.classList.add('mw-modal-open');
+  const inline = MG.showMentorRoutePanel?.(dialog);
+  if (inline === undefined && !dialog.open) dialog.showModal();
+  if (!inline) document.body.classList.add('mw-modal-open');
   id('mentorWorkspaceClose')?.focus();
   return body;
 }
@@ -182,7 +183,7 @@ function navigation() {
   const items = admin
     ? [['Dashboard','grip',() => scroll('mentorDashboard')],['Bookings','calendar-check',() => MG.openSessionBooking()],
       ['Chats','comments',() => MG.navigate ? MG.navigate({ view:'chats' }) : MG.openWorkspaceChats()],
-      ['Payments','receipt',() => MG.navigate ? MG.navigate({ view:'payments' }) : MG.openPaymentLedger()],['Manage','sliders',manage]]
+      ['Payments','receipt',() => MG.navigate ? MG.navigate({ view:'payments' }) : MG.openPaymentLedger()],['Manage','sliders',() => MG.navigate ? MG.navigate({ view:'profile' }) : manage()]]
     : [['Home','house',() => scroll('mentorDashboard')],['Explore','compass',() => scroll('categoryPicker')],
       ['My Sessions','calendar-check',() => MG.openSessionBooking()],
       ['Chats','comments',() => MG.navigate ? MG.navigate({ view:'chats' }) : MG.openWorkspaceChats()],
@@ -213,16 +214,26 @@ function manage() {
   const admin = state.owner?.admin;
   const body = openPanel('manage', admin ? 'Manage workspace' : 'Profile & settings', 'Account and application preferences');
   if (!body) return;
-  const connect = (text, target) => button(text, () => { MG.closeWorkspacePanel(); id(target)?.click(); });
-  const actions = [connect('Profile', 'profileAvatarBtn'), connect('Language', 'mentorLangBtn'),
-    connect('Light / dark theme', 'themeToggle'), connect('Sign out', 'siteLogoutBtn')];
+  const connect = (text, target) => button(text, () => {
+    if (!currentPanel()?.hasAttribute('data-mentor-inline')) MG.closeWorkspacePanel();
+    id(target)?.click();
+  });
+  const actions = [connect('Edit profile', 'profileAvatarBtn'),
+    connect('Language', 'mentorLangBtn'), connect('Light / dark theme', 'themeToggle'), connect('Sign out', 'siteLogoutBtn')];
   if (admin) actions.unshift(connect('Rates & Availability', 'pricingAdminBtn'), button('View a student', () => MG.openStudentWorkspacePreview()));
-  else actions.unshift(button('Payments & receipts', () => MG.openPaymentLedger()), button('Learning and subscriptions', () => {
-    MG.closeWorkspacePanel();
-    scroll('categoryPicker');
-  }));
+  else actions.unshift(button('Payments & receipts', () => MG.navigate ? MG.navigate({ view:'payments' }) : MG.openPaymentLedger()),
+    button('Explore learning', () => MG.navigate ? MG.navigate({ view:'explore' }) : scroll('categoryPicker')));
   body.append(node('div', null, 'mw-actions'));
   body.firstChild.append(...actions);
+  for (const sourceId of ['vksEcosystem','mentorLegalLinks']) {
+    const source = id(sourceId);
+    if (!source) continue;
+    const links = source.cloneNode(true);
+    links.removeAttribute('id');
+    links.classList.remove('hidden');
+    body.append(links);
+    window.MentorLocale?.scan(links);
+  }
 }
 MG.openWorkspaceSettings = manage;
 
@@ -261,7 +272,7 @@ function dashboard() {
   const actions = node('div', null, 'mw-actions');
   if (admin) actions.append(button('Review bookings', () => MG.openSessionBooking(), 'mw-button mw-primary'),
     button('Manage availability', () => id('pricingAdminBtn')?.click(), 'mw-button mw-on-hero'));
-  else actions.append(button(label('Fast Booking'), fast, 'mw-button mw-primary'), button('Explore learning', () => scroll('categoryPicker'), 'mw-button mw-on-hero'));
+  else actions.append(button(label('Fast Booking'), fast, 'mw-button mw-primary'), button('Explore learning', () => MG.navigate ? MG.navigate({ view:'explore' }) : scroll('categoryPicker'), 'mw-button mw-on-hero'));
   hero.append(text, actions);
   host.replaceChildren(hero);
 
@@ -330,7 +341,10 @@ function dashboard() {
       button(admin ? 'Manage availability' : 'Find an appointment', admin ? () => id('pricingAdminBtn')?.click() : fast));
   }
   host.append(next);
-  if (!admin) host.append(grid);
+  if (!admin) {
+    host.append(grid);
+    if (state.dashboardReady && !MG.state.viewingAs) MG.renderLearningHome?.(host,state);
+  }
 }
 
 async function refreshDashboard() {
@@ -420,10 +434,11 @@ MG.startWorkspace = async function(force = false) {
   if (version !== start) return;
   void call('getWorkspaceChatInbox').catch(error => { if (version === start) state.chatError = error; });
   await refreshDashboard();
+  MG.renderCatalog?.();
 };
 
 MG.workspaceUi = { id,node,copy,button,clock,time,day,money,state,bridge,call,watch,matches,message,errorPanel,skeleton,openPanel,onClose,
-  refreshDashboard,interval,unreadChats };
+  refreshDashboard,renderDashboard:dashboard,interval,unreadChats };
 document.addEventListener('DOMContentLoaded', () => {
   const dialog = currentPanel();
   if (!dialog) return;
@@ -441,12 +456,13 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('pagehide', reset);
   window.addEventListener('pageshow', () => { if (!id('app')?.classList.contains('hidden')) void MG.startWorkspace().catch(() => {}); });
   new MutationObserver(navigation).observe(document.documentElement, { attributes:true, attributeFilter:['lang'] });
+  document.addEventListener('mentor-language-changed', dashboard);
   const overlays = ['bookingModal','pricingAdminModal','historyModal','mentorSessionsDialog','mentorWorkspaceDialog'].map(id).filter(Boolean);
   const overlayObserver = new MutationObserver(() => {
     document.body.classList.toggle('mw-modal-open', overlays.some(element => element.tagName === 'DIALOG'
-      ? element.open : !element.classList.contains('hidden') && element.style.display !== 'none'));
+      ? element.open && !element.hasAttribute('data-mentor-inline') : !element.classList.contains('hidden') && element.style.display !== 'none'));
   });
-  overlays.forEach(element => overlayObserver.observe(element, { attributes:true, attributeFilter:['class','style','open'] }));
+  overlays.forEach(element => overlayObserver.observe(element, { attributes:true, attributeFilter:['class','style','open','data-mentor-inline'] }));
   document.body.classList.add('mw-layout');
   navigation();
 });

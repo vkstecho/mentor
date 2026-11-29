@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v25-launch';
+const CACHE = 'mentor-pwa-v26-learning';
 const PRECACHE = [
   './',
   './mentor.html',
@@ -37,6 +37,8 @@ const PRECACHE = [
   './js/mg-i18n.js',
   './js/mg-launch-text.js',
   './js/mg-topic-copy.js',
+  './js/mg-attribution.js',
+  './js/mg-learning.js',
   './js/mg-router.js',
   './js/public-catalog.js',
   './js/firebase-config-guard.js',

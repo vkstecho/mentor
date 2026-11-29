@@ -3,19 +3,33 @@
 const { node, copy, button, state, day, time, call, watch, bridge, message, openPanel, onClose, interval } = ui;
 const label = value => MG.launchText?.(value) || value;
 const historySize = 35;
-let inboxHost;
+let inboxHost, chatFilters, requestedChat;
+let chatMode = 'active';
+const isArchived = row => row.lifecycle === 'completed' || row.session?.status === 'completed' || !!state.inbox[row.id]?.closed;
 
 function inbox() {
   if (!inboxHost?.isConnected || state.tab !== 'chats') return;
-  if (state.chatError) {
+  const eligible = state.bookings.filter(row => row.paymentStatus === 'paid' && row.paymentFinalizedAt &&
+    ['pending','approved'].includes(row.status));
+  if (state.chatError && !eligible.length) {
     ui.errorPanel(inboxHost, state.chatError, () => MG.startWorkspace(true));
     return;
   }
-  const rows = state.bookings.filter(row => row.paymentStatus === 'paid' && row.paymentFinalizedAt &&
-    ['pending','approved'].includes(row.status) && row.session?.status !== 'completed' && !state.inbox[row.id]?.closed);
+  if (requestedChat) {
+    const selected = eligible.find(row => row.id === requestedChat);
+    if (selected) {
+      requestedChat = '';
+      chatMode = isArchived(selected) ? 'archived' : 'active';
+      void MG.openBookingChat(selected);
+      return;
+    }
+  }
+  const archived = chatMode === 'archived';
+  for (const control of chatFilters?.children || []) control.setAttribute('aria-pressed', String(control.dataset.mode === chatMode));
+  const rows = eligible.filter(row => isArchived(row) === archived);
   rows.sort((a,b) => (state.inbox[b.id]?.at || b.createdAt || 0) - (state.inbox[a.id]?.at || a.createdAt || 0));
   if (!rows.length) {
-    inboxHost.replaceChildren(copy(node('p', null, 'mw-empty'), state.dashboardReady ? 'No active booking chats. Completed conversations are in My Sessions.' : 'Loading conversations…'));
+    inboxHost.replaceChildren(copy(node('p', null, 'mw-empty'), state.dashboardReady ? (archived ? 'No archived booking chats.' : 'No active booking chats.') : 'Loading conversations…'));
     return;
   }
   inboxHost.replaceChildren(...rows.map(row => {
@@ -23,25 +37,37 @@ function inbox() {
     const entry = button(null, () => MG.openBookingChat(row), 'mw-line mw-chat-entry');
     const name = state.owner.admin ? row.studentName || 'Student' : 'Mentor';
     const detail = node('div');
-    detail.append(node('strong', name + ' · ' + row.topic), node('p', item?.last?.body || 'Start the conversation'),
-      node('small', interval(row) + ' · ' + (row.session?.status === 'completed' ? 'Completed' : row.status === 'approved' ? 'Confirmed' : 'Awaiting approval')));
+    detail.append(node('strong', name + ' · ' + row.topic), node('p', item?.last?.body || label(archived ? 'Read-only history' : 'Start the conversation')),
+      node('small', interval(row) + ' · ' + label(archived ? 'Completed' : row.status === 'approved' ? 'Confirmed' : 'Awaiting approval')));
     entry.append(detail);
     if (item?.last) entry.append(node('small', time(item.at)));
-    if (item?.unread) entry.append(node('b', String(item.unread), 'mw-chip'));
+    if (!archived && item?.unread) entry.append(node('b', String(item.unread), 'mw-chip'));
     return entry;
   }));
 }
 MG.refreshWorkspaceChatInbox = inbox;
-MG.openWorkspaceChats = () => {
+MG.openWorkspaceChats = (bookingId = '', mode = 'active') => {
   const host = openPanel('chats', 'Chats', 'Verified bookings');
   if (!host) return;
+  requestedChat = typeof bookingId === 'string' ? bookingId : '';
+  chatMode = mode;
+  chatFilters = node('div', null, 'mw-actions mw-chat-filters');
+  for (const [value,title] of [['active','Active chats'],['archived','Archived chats']]) {
+    const control = button(title, () => { chatMode = value; requestedChat = ''; inbox(); });
+    control.dataset.mode = value;
+    chatFilters.append(control);
+  }
   inboxHost = node('div');
-  host.append(inboxHost);
+  host.append(chatFilters,inboxHost);
   inbox();
 };
 
 MG.openBookingChat = async function(row) {
   if (!state.owner || MG.state.viewingAs) return;
+  if (MG.navigate && MG.currentMentorRoute?.().view !== 'chats') {
+    MG.navigate({ view:'chats', booking:row.id });
+    return;
+  }
   const owner = state.owner;
   const partner = owner.admin ? row.studentName || 'Student' : 'Mentor';
   const host = openPanel('chat', partner, [row.topic, interval(row)].filter(Boolean).join(' · '));
@@ -72,7 +98,8 @@ MG.openBookingChat = async function(row) {
   const loadOlder = button('Load older messages', more);
   const newest = button('New messages ↓', goLatest, 'mw-button mw-primary');
   newest.hidden = true;
-  bar.append(button('All chats', MG.openWorkspaceChats), loadOlder, connection, archive, newest);
+  bar.append(button('All chats', () => MG.navigate && MG.currentMentorRoute?.().booking
+    ? MG.navigate({ view:'chats' }, true) : MG.openWorkspaceChats('', readOnly ? 'archived' : 'active')), loadOlder, connection, archive, newest);
   const list = node('div', null, 'mw-chat-list');
   list.setAttribute('role','log');
   const form = node('form', null, 'mw-compose');

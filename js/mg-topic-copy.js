@@ -40,6 +40,12 @@ const trackCopy = {
 const copy = (topic,index, fallback) => trackCopy[topic.id]?.[index + (window.MentorLocale?.language() === 'hi' ? 3 : 0)] || fallback;
 MG.topicTitle = topic => copy(topic,1,topic.title);
 MG.topicSummary = topic => copy(topic,2,topic.hook);
-MG.topicGroup = topic => copy(topic,0,'');
+const packagingGroups = {
+  pack_capacity:'Production calculations', pack_yield:'Production calculations',
+  pack_metalliser:'Process knowledge', pack_5s_manpower:'Operational management',
+  pack_cost_troubleshoot:'Costing and troubleshooting'
+};
+MG.topicGroup = topic => packagingGroups[topic.id]
+  ? MG.launchText?.(packagingGroups[topic.id]) || packagingGroups[topic.id] : copy(topic,0,'');
 MG.topicForNewBooking = id => !hold.has(id);
 })(window.MG = window.MG || {});

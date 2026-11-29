@@ -16,12 +16,14 @@ const copy = (node, value) => {
   else node.textContent = value;
   return node;
 };
+const local = value => MG.launchText?.(value) || value;
+const localeEl = (tag, label, classes) => copy(el(tag, null, classes), label);
 const pad = 'px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm';
 const cardClass = 'rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-3 space-y-2';
 const money = value => '₹' + Number(value || 0).toLocaleString('en-IN');
 MG.formatSessionIst = value => value ? ist.format(new Date(value)) + ' IST' : 'Awaiting schedule';
 MG.sessionStartUtc = (date, time) => Date.parse(date + 'T' + time + ':00+05:30');
-const trackLabel = row => MG.TRACKS?.[row.track]?.name || row.track || 'Guidance';
+const trackLabel = row => local(MG.TRACKS?.[row.track]?.name || row.track || 'Guidance');
 
 async function identity() {
   if (MG.state.viewingAs || !window.MentorFB?.waitForAuth) return null;
@@ -39,7 +41,7 @@ function call(name, payload) {
 const params = row => ({ bookingId: row.id, ...(scope.admin ? { asAdmin: true, uid: row.uid } : {}) });
 
 function announce(message) {
-  status.textContent = message;
+  copy(status, message);
 }
 
 function action(host, label, handler, classes = pad) {
@@ -146,7 +148,7 @@ function renderRescheduling(card, row) {
   } else if (scope.admin) {
     const details = el('details', null, 'mt-2');
     const slots = el('div');
-    details.append(el('summary', 'Request rescheduling', 'cursor-pointer font-semibold text-sm'), slots);
+    details.append(localeEl('summary', 'Request rescheduling', 'cursor-pointer font-semibold text-sm'), slots);
     const picker = MG.createAppointmentPicker(slots, () => Number(row.hours), { bookingId: row.id });
     details.addEventListener('toggle', () => { if (details.open) picker.refresh(); });
     action(details, 'Propose replacement', async () => {
@@ -161,7 +163,7 @@ function renderRescheduling(card, row) {
   const history = row.appointment?.history || [];
   if (history.length) {
     const details = el('details');
-    details.appendChild(el('summary', 'Appointment history', 'cursor-pointer font-semibold text-sm'));
+    details.appendChild(localeEl('summary', 'Appointment history', 'cursor-pointer font-semibold text-sm'));
     history.forEach(entry => details.appendChild(el('p',
       (entry.from ? MG.formatAppointment(entry.from, entry.fromEnd) + ' → ' : '') + MG.formatAppointment(entry.to, entry.toEnd) +
       ' · ' + (entry.response === 'accept' ? 'Accepted' : 'Declined'), 'text-sm')));
@@ -170,9 +172,9 @@ function renderRescheduling(card, row) {
 }
 
 async function conversation(host, row) {
-  host.replaceChildren(el('h4', 'Booking chat', 'font-semibold'));
+  host.replaceChildren(localeEl('h4', 'Booking chat', 'font-semibold'));
   const messages = await call('getBookingConversation', params(row));
-  if (!messages.length) host.appendChild(el('p', 'No messages yet. Coordinate a suitable time here.', 'text-sm'));
+  if (!messages.length) host.appendChild(localeEl('p', 'No messages yet. Coordinate a suitable time here.', 'text-sm'));
   const list = el('ul', null, 'space-y-2 max-h-64 overflow-y-auto');
   messages.forEach(message => {
     const item = el('li', null, 'rounded-lg bg-slate-100 dark:bg-slate-800 p-2');
@@ -210,8 +212,8 @@ function category(row) {
 
 async function learningResources(host, row) {
   const items = await call('listBookingResources', params(row));
-  host.replaceChildren(el('h4', 'Learning resources', 'font-semibold'));
-  if (!items.length) host.appendChild(el('p', 'The Mentor has not shared resources for this booking yet.', 'text-sm'));
+  host.replaceChildren(localeEl('h4', 'Learning resources', 'font-semibold'));
+  if (!items.length) host.appendChild(localeEl('p', 'The Mentor has not shared resources for this booking yet.', 'text-sm'));
   for (const item of items) {
     let url;
     try { url = new URL(item.url); } catch { continue; }
@@ -240,7 +242,7 @@ async function learningResources(host, row) {
   const note = field(form, 'Note (optional)', 'textarea', 'resource-note');
   note.maxLength = 700;
   const resourceId = crypto.randomUUID();
-  form.appendChild(el('p', 'Share only resources and recordings you have permission to share.', 'text-xs'));
+  form.appendChild(localeEl('p', 'Share only resources and recordings you have permission to share.', 'text-xs'));
   action(form, 'Publish resource', async () => {
     await call('publishBookingResource', { ...params(row), resourceId, title:title.value.trim(), url:url.value.trim(),
       kind:kind.value, note:note.value.trim() });
@@ -256,7 +258,7 @@ function renderOutcome(host, row) {
   const notes = field(host, 'Outcome notes (optional)', 'textarea', 'outcome-notes');
   notes.maxLength = 700;
   action(host, 'Confirm delivered session', async () => {
-    if (!window.confirm('Confirm that the session was delivered. This closes the booking chat.')) return;
+    if (!window.confirm(local('Confirm that the session was delivered. This closes the booking chat.'))) return;
     await call('manageBookingSession', { ...params(row), operation:'complete', confirmed:true, notes:notes.value });
     await openPanel('bookings', row.id);
     announce('Session completed. The conversation is read-only.');
@@ -268,7 +270,7 @@ function renderOutcome(host, row) {
     reason.appendChild(option);
   }
   action(host, 'Save for review', async () => {
-    if (!window.confirm('Record this outcome for review? The payment will not change.')) return;
+    if (!window.confirm(local('Record this outcome for review? The payment will not change.'))) return;
     await call('manageBookingSession', { ...params(row), operation:'review_outcome', confirmed:true, reason:reason.value, notes:notes.value });
     await openPanel('bookings', row.id);
     announce('Outcome recorded for rescheduling or refund review.');
@@ -306,13 +308,13 @@ function renderBooking(row) {
     card.appendChild(el('p', scope.admin ? 'Payment verified. Propose a replacement or use the refund workflow.'
       : 'Payment verified. Contact the Mentor to arrange another time or discuss a refund.', 'font-semibold text-sm'));
   } else if (appointmentStatus === 'expired') {
-    card.appendChild(el('p', 'Slot hold expired. Choose a new appointment in Fast Booking or the topic booking form.', 'text-sm'));
+    card.appendChild(localeEl('p', 'Slot hold expired. Choose a new appointment in Fast Booking or the topic booking form.', 'text-sm'));
   } else if (appointmentStatus === 'held') {
     card.appendChild(el('p', 'Slot reserved until ' + MG.formatSessionIst(row.appointment.expiresAt) + ' · awaiting payment.', 'text-sm'));
   } else if (appointmentStatus === 'booked' && eligible && row.status === 'pending') {
-    card.appendChild(el('p', 'Appointment reserved · awaiting Mentor confirmation.', 'text-sm'));
+    card.appendChild(localeEl('p', 'Appointment reserved · awaiting Mentor confirmation.', 'text-sm'));
   } else if (!appointment?.startsAt && eligible && !scope.admin) {
-    card.appendChild(el('p', 'Your payment is verified. The Mentor will confirm your session date and time.', 'text-sm'));
+    card.appendChild(localeEl('p', 'Your payment is verified. The Mentor will confirm your session date and time.', 'text-sm'));
   }
   const buttons = el('div', null, 'flex flex-wrap gap-2');
   card.appendChild(buttons);
@@ -335,7 +337,7 @@ function renderBooking(row) {
     });
     if (row.status === 'pending' && row.paymentStatus === 'unpaid' && ['held', 'expired'].includes(appointmentStatus)) {
       action(buttons, 'Reject unpaid booking', async () => {
-        if (!window.confirm('Reject this unpaid booking and release the slot?')) return;
+        if (!window.confirm(local('Reject this unpaid booking and release the slot?'))) return;
         await call('rejectBooking', { uid: row.uid, bookingId: row.id });
         await openPanel('bookings', row.id);
       });
@@ -354,10 +356,10 @@ function renderBooking(row) {
       await call('markBookingConfirmationRead', { ...params(row), version: row.confirmation.version });
       await openPanel('bookings', row.id);
     });
-    if (row.confirmation?.unread && eligible) card.prepend(el('p', 'New Mentor confirmation', 'text-xs font-bold'));
+    if (row.confirmation?.unread && eligible) card.prepend(localeEl('p', 'New Mentor confirmation', 'text-xs font-bold'));
     const resumable = (appointmentStatus === 'payment_pending' && row.appointment.startsAt > Date.now()) ||
       appointmentStatus === 'held' || (!row.appointment && row.existingPaymentOrder);
-    const check = ['verification_pending', 'support_required', 'processing', 'payment_failed'].includes(row.paymentState) ||
+    const check = ['verification_pending', 'support_required', 'processing', 'needs_payment_check', 'payment_failed'].includes(row.paymentState) ||
       (row.status === 'pending' && row.existingPaymentOrder && !eligible);
     const recover = async reconcileOnly => {
       await MG.launchSecureCheckout(row.id, { reconcileOnly, amount:row.amount, appointment:row.appointment,
@@ -365,14 +367,14 @@ function renderBooking(row) {
       await openPanel('bookings', row.id);
     };
     if (check) action(buttons, 'Check payment status', () => recover(true));
-    if (resumable && row.status === 'pending' && ['unpaid','payment_failed','processing'].includes(row.paymentState)) {
+    if (resumable && row.status === 'pending' && ['unpaid','payment_failed'].includes(row.paymentState)) {
       action(buttons, 'Retry this booking', () => recover(false));
     }
     if (eligible) {
       if (row.appointment?.proposal || row.appointment?.history?.length) renderRescheduling(card, row);
       action(buttons, 'View payment receipt', async () => {
         const receipt = await call('getBookingPaymentReceipt', params(row));
-        extra.replaceChildren(el('h4', 'Verified payment receipt', 'font-semibold'),
+        extra.replaceChildren(localeEl('h4', 'Verified payment receipt', 'font-semibold'),
           el('p', money(receipt.amount / 100) + ' ' + receipt.currency + ' · ' + MG.formatSessionIst(receipt.capturedAt), 'text-sm'),
           el('p', 'Booking ' + receipt.bookingId + ' · Payment ' + receipt.paymentId + ' · Order ' + receipt.orderId, 'text-xs break-all'));
       });
@@ -414,7 +416,7 @@ function render() {
   if (scope.admin) action(controls, 'Paid booking notifications', () => openPanel('notifications'));
   action(controls, 'Refresh', () => openPanel(tab, activeId));
   if (tab === 'notifications' && scope.admin) {
-    if (!dashboard.notifications.length) content.appendChild(el('p', 'No paid booking notifications.'));
+    if (!dashboard.notifications.length) content.appendChild(localeEl('p', 'No paid booking notifications.'));
     dashboard.notifications.forEach(notification => {
       const card = el('article', null, cardClass);
       card.append(el('h3', (notification.unread ? 'Unread · ' : '') + 'New paid booking', 'font-bold'),
@@ -445,13 +447,19 @@ function render() {
   if (!selectedGroup || !rows.some(row => category(row) === selectedGroup)) {
     selectedGroup = groups.find(([id]) => rows.some(row => category(row) === id))?.[0] || groups[0][0];
   }
-  const switches = el('div', null, 'flex flex-wrap gap-2 mb-3');
+  const switches = el('div', null, 'mw-session-filters');
   const search = field(content, 'Find a booking', 'input', 'booking-search', '', 'search');
+  const mobileFilter = localeEl('label','Filter sessions','mw-session-filter-select mw-field');
+  const selectGroup = el('select');
+  mobileFilter.append(selectGroup);
+  content.append(mobileFilter);
+  selectGroup.addEventListener('change', () => { selectedGroup = selectGroup.value; activeId = ''; limit = 12; renderGroup(); });
   const body = el('div');
   content.append(switches, body);
   let limit = 12;
   function renderGroup() {
     body.replaceChildren(copy(el('h3', null, 'font-bold mt-3 mb-2'), groups.find(([id]) => id === selectedGroup)?.[1] || 'Bookings'));
+    selectGroup.value = selectedGroup;
     for (const control of switches.children) control.setAttribute('aria-pressed', String(control.dataset.group === selectedGroup));
     const term = search.value.trim().toLowerCase();
     const matches = rows.filter(row => category(row) === selectedGroup &&
@@ -461,7 +469,7 @@ function render() {
         : (b.createdAt || 0) - (a.createdAt || 0));
     const target = matches.find(row => row.id === activeId);
     if (target) limit = Math.max(limit, matches.indexOf(target) + 1);
-    if (!matches.length) body.appendChild(el('p', 'No bookings here.', 'text-sm opacity-70 mb-3'));
+    if (!matches.length) body.appendChild(localeEl('p', 'No bookings here.', 'text-sm opacity-70 mb-3'));
     matches.slice(0,limit).forEach(row => {
       const card = renderBooking(row);
       body.appendChild(card);
@@ -470,6 +478,12 @@ function render() {
     if (matches.length > limit) action(body, 'Show more bookings', () => { limit += 12; renderGroup(); });
   }
   for (const [group, title] of groups) {
+    const option = localeEl('option',title);
+    option.value = group;
+    const count = ' · ' + rows.filter(row => category(row) === group).length;
+    if (window.MentorLocale) option.append(document.createTextNode(count));
+    else option.textContent += count;
+    selectGroup.append(option);
     const button = action(switches, title, () => {
       activeId = ''; selectedGroup = group; limit = 12; renderGroup();
     });
@@ -516,7 +530,7 @@ async function load(selected = '', countsOnly = false) {
 
 async function openPanel(next = 'bookings', selected = '') {
   MG.closeWorkspacePanel?.();
-  if (!panel.open) panel.showModal();
+  if (MG.showMentorRoutePanel?.(panel) === undefined && !panel.open) panel.showModal();
   if (tab !== next || activeId !== selected) content.replaceChildren();
   tab = next;
   activeId = selected;

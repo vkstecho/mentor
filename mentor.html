@@ -636,6 +636,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
         </div>
 
         <!-- Two premium path cards -->
+        <h1 id="mentorExploreHeading" class="mw-page-heading hidden">Explore learning</h1>
         <div id="categoryPicker" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6">
           <button type="button" id="catBtnPackaging" class="cat-btn text-left p-4 sm:p-5 rounded-2xl border border-orange-200/80 dark:border-orange-800/60 bg-gradient-to-br from-orange-50 via-amber-50/80 to-white dark:from-orange-950/40 dark:via-slate-900 dark:to-slate-900 shadow-sm hover:shadow-md hover:border-orange-400 dark:hover:border-orange-600 transition active:scale-[0.99] group">
             <div class="flex items-start gap-3 mb-2.5">
@@ -737,6 +738,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
           </div>
         </div>
 
+        <div id="mentorLegalLinks">
         <p class="mb-2 text-center text-sm text-slate-600 dark:text-slate-300">VKS Tech is the legal seller for Mentor and an independent professional brand operated by an individual.</p>
         <nav class="mb-4 flex flex-wrap justify-center gap-x-4 text-center text-sm text-slate-600 dark:text-slate-300" aria-label="Business information and policies">
           <a href="business.html" class="inline-flex min-h-11 items-center underline">About Mentor</a>
@@ -746,8 +748,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
           <a href="privacy.html" class="inline-flex min-h-11 items-center underline">Privacy Policy</a>
           <a href="refund-cancellation.html" class="inline-flex min-h-11 items-center underline">Refund and Cancellation Policy</a>
         </nav>
-
-
+        </div>
 
         <!-- Flexible Packaging section (hidden until picked) -->
         <div id="sectionPackaging" class="hidden">
@@ -792,7 +793,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
             <button type="button" class="back-to-cats px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600"><i class="fas fa-arrow-left mr-1"></i> All paths</button>
             <div class="text-right">
               <div class="font-bold text-indigo-700 dark:text-indigo-300">Career &amp; AI Guidance</div>
-              <div class="text-[11px] text-slate-500">15 programs · <span data-track-rate="career_ai">—</span></div>
+              <div class="text-[11px] text-slate-500"><span data-track-rate="career_ai">—</span></div>
             </div>
           </div>
           <div id="topicsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
@@ -870,6 +871,21 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
           </div>
         </div>
       </section>
+      <div id="mentorRoutePanel">  <dialog id="mentorWorkspaceDialog" class="mw-dialog" aria-labelledby="mentorWorkspaceTitle">
+    <div class="mw-panel">
+      <header class="mw-panel-header"><div><h2 id="mentorWorkspaceTitle"></h2><p id="mentorWorkspaceSubtitle"></p></div><button type="button" id="mentorWorkspaceClose" class="mw-button" aria-label="Close">Close</button></header>
+      <div id="mentorWorkspaceBody" class="mw-panel-body"></div>
+    </div>
+  </dialog>
+  <dialog id="mentorSessionsDialog" aria-labelledby="mentorSessionsHeading" class="m-auto w-[calc(100%-2rem)] max-w-3xl max-h-[90vh] rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-5 shadow-xl backdrop:bg-black/60">
+    <div class="flex justify-between items-center gap-3 mb-3">
+      <h2 id="mentorSessionsHeading" class="text-xl font-bold">Mentor Sessions</h2>
+      <button type="button" data-session-close class="rounded-lg border px-3 py-1.5 text-sm">Close</button>
+    </div>
+    <p data-session-status role="status" class="text-sm mb-2 text-slate-600 dark:text-slate-300"></p>
+    <div data-session-content></div>
+  </dialog>
+      </div>
     </main>
   </div>
 
@@ -963,20 +979,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   </div>
 
 <!-- ===== Payment History Modal ===== -->
-  <dialog id="mentorWorkspaceDialog" class="mw-dialog" aria-labelledby="mentorWorkspaceTitle">
-    <div class="mw-panel">
-      <header class="mw-panel-header"><div><h2 id="mentorWorkspaceTitle"></h2><p id="mentorWorkspaceSubtitle"></p></div><button type="button" id="mentorWorkspaceClose" class="mw-button" aria-label="Close">Close</button></header>
-      <div id="mentorWorkspaceBody" class="mw-panel-body"></div>
-    </div>
-  </dialog>
-  <dialog id="mentorSessionsDialog" aria-labelledby="mentorSessionsHeading" class="m-auto w-[calc(100%-2rem)] max-w-3xl max-h-[90vh] rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-5 shadow-xl backdrop:bg-black/60">
-    <div class="flex justify-between items-center gap-3 mb-3">
-      <h2 id="mentorSessionsHeading" class="text-xl font-bold">Mentor Sessions</h2>
-      <button type="button" data-session-close class="rounded-lg border px-3 py-1.5 text-sm">Close</button>
-    </div>
-    <p data-session-status role="status" class="text-sm mb-2 text-slate-600 dark:text-slate-300"></p>
-    <div data-session-content></div>
-  </dialog>
+
   <div id="historyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between shrink-0">
@@ -1044,6 +1047,8 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <script>window.MG.requireVerifiedPricing = true;</script>
   <script src="js/mg-launch-text.js"></script>
   <script src="js/mg-topic-copy.js"></script>
+  <script src="js/mg-attribution.js"></script>
+  <script src="js/mg-learning.js"></script>
   <script src="js/mg-router.js"></script>
   <script src="js/mg-app.js"></script>
   <script>

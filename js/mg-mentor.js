@@ -7,7 +7,7 @@
 MG.bookingPaymentLabel = function(booking) {
   const state = booking.paymentState || (booking.paymentStatus === 'paid' && !booking.paymentFinalizedAt
     ? 'verification_pending' : booking.paymentStatus || 'unpaid');
-  return { unpaid: 'Unpaid', processing: 'Payment processing', verification_pending: 'Verification pending',
+  return { unpaid: 'Unpaid', processing: 'Awaiting provider status', needs_payment_check: 'Payment status needs checking', verification_pending: 'Verification pending',
     paid: 'Payment verified', refunded: 'Refunded', payment_failed: 'Payment failed', support_required: 'Requires support' }[state] || 'Verification pending';
 };
 

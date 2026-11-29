@@ -33,7 +33,7 @@ function urlFor(route) {
   if (route.view !== 'home') url.searchParams.set('view', route.view);
   if (['track','topic','book'].includes(route.view)) url.searchParams.set('track', route.track);
   if (route.topic && ['topic','book'].includes(route.view)) url.searchParams.set('topic', route.topic);
-  if (route.view === 'sessions' && route.booking) url.searchParams.set('booking', route.booking);
+  if (['sessions','chats'].includes(route.view) && route.booking) url.searchParams.set('booking', route.booking);
   return url;
 }
 
@@ -79,8 +79,45 @@ function topicPreview(topic) {
   const scope = document.createElement('p');
   const description = 'Use 15 minutes for one question, 30 minutes for one focused task, or 1 hour for detailed practice. The 3- and 5-hour packages use one continuous appointment.';
   scope.textContent = MG.launchText?.(description) || description;
-  area.replaceChildren(heading, summary, scope, back);
-  if (MG.topicForNewBooking?.(topic.id) !== false) area.insertBefore(book, back);
+  const information = document.createElement('dl');
+  information.className = 'mw-topic-information';
+  function detail(key, value) {
+    const label = document.createElement('dt');
+    label.append(window.MentorLocale?.label(key) || key);
+    const description = document.createElement('dd');
+    description.append(value);
+    information.append(label,description);
+  }
+  const text = key => window.MentorLocale?.label(key) || key;
+  detail('What you will practise',summary);
+  detail('Who it is for',text(topic.track === 'packaging' ? 'Operators, supervisors and production teams' : 'Students and professionals practising everyday work skills'));
+  detail('Before the session',text('Bring one question or a sample with confidential details removed.'));
+  const free = MG.topicLearningModule?.(topic.id);
+  const freeLink = free && MG.learningModuleLink?.(free);
+  const other = document.createElement('a');
+  const freeUrl = new URL('index.html#free', location.href);
+  for (const [key,value] of new URLSearchParams(location.search)) if (/^utm_(source|medium|campaign|term|content|id)$/.test(key) && value.length <= 120) freeUrl.searchParams.set(key,value);
+  other.href = freeUrl.href;
+  other.append(text('Browse free learning resources'));
+  detail('Available resources',freeLink || other);
+  detail('Session duration',scope);
+  const rate = MG._topicHourlyRate?.(topic);
+  const price = document.createElement('span');
+  if (rate) price.append(text('15-minute starting price'), ' · ₹' + Math.round(rate / 4).toLocaleString('en-IN'));
+  else price.append(text('See live pricing'));
+  const pricing = document.createElement('a');
+  pricing.href = 'business.html#pricing';
+  pricing.append(text('Compare all session prices'));
+  price.append(' · ',pricing);
+  detail('Session pricing',price);
+  area.replaceChildren(heading, information, back);
+  const actions = document.createElement('div');
+  actions.className = 'mw-actions';
+  if (MG.topicForNewBooking?.(topic.id) !== false) actions.append(book);
+  const saved = MG.learningSaveButton?.(topic);
+  if (saved) actions.append(saved);
+  actions.append(back);
+  area.append(actions);
   area.classList.remove('hidden');
 }
 
@@ -110,18 +147,21 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
     if (previous?.view === 'topic' && MG.state.currentTopicId && (route.view !== 'topic' || route.topic !== previous.topic)) {
       MG.backToCatalog();
     }
+    byId('app').dataset.mentorView = route.view;
     const section = ['track','topic'].includes(route.view) ? category(route.track) : null;
     MG.renderCategory(section);
-    hide('mentorDashboard', !['home','sessions','chats','profile','payments'].includes(route.view));
+    hide('mentorDashboard', route.view !== 'home');
+    hide('catalogView', !['home','explore','track','topic','book'].includes(route.view));
     hide('mentorLearningOverview', route.view !== 'home');
+    hide('mentorExploreHeading', route.view !== 'explore');
+    hide('categoryPicker', route.view !== 'explore');
+    hide('catalogIntro', true);
+    hide('vksEcosystem', true);
+    hide('vksYoutubeShowcase', true);
     hide('mentorTopicDetail', true);
     hide('fastBookingCard', route.view !== 'book');
     if (route.view === 'book') {
-      hide('categoryPicker', true);
-      hide('catalogIntro', true);
-      hide('vksEcosystem', true);
-      hide('vksYoutubeShowcase', true);
-      hide('mentorTestimonials', true);
+      if (previous?.view !== 'book') window.MentorFunnel?.record('booking_start');
       MG.showBookingRoute?.(route);
       if (focus) position('fastBookingCard', token);
     } else if (route.view === 'track') {
@@ -138,11 +178,11 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
         if (focus) position('mentorTopicDetail', token);
       }
     } else if (route.view === 'explore') {
-      if (focus) position('categoryPicker', token);
+      if (focus) position('mentorExploreHeading', token);
     } else if (route.view === 'sessions') {
       void MG.openSessionBooking?.(route.booking)?.catch(() => {});
     } else if (route.view === 'chats') {
-      MG.openWorkspaceChats?.();
+      MG.openWorkspaceChats?.(route.booking);
     } else if (route.view === 'profile') {
       if (MG.openWorkspaceSettings) MG.openWorkspaceSettings();
       else if (!byId('profileModal')) MG.openProfileModal?.();
@@ -178,8 +218,19 @@ MG.signedInMentorRoute = () => {
 };
 MG.renderMentorRoute = options => apply(read(), options);
 MG.isRenderingMentorRoute = () => rendering;
+MG.showMentorRoutePanel = dialog => {
+  const inline = Boolean(shown && panelId(shown.view) === dialog.id && byId('mentorRoutePanel'));
+  if (dialog.open && dialog.hasAttribute('data-mentor-inline') !== inline) dialog.close();
+  dialog.toggleAttribute('data-mentor-inline', inline);
+  if (!dialog.open) {
+    if (inline) dialog.show();
+    else dialog.showModal();
+  }
+  return inline;
+};
 MG.closeMentorRoute = view => {
   if (rendering || shown?.view !== view || read().view !== view) return;
+  if (view === 'profile' && byId('mentorWorkspaceDialog')?.open) return;
   if (history.state?.mentorReturn) history.back();
   else MG.navigate({ view:'home' }, true);
 };
@@ -189,6 +240,9 @@ document.addEventListener('close', event => {
   if (view === 'profile' && byId('profileModal')) return;
   if (view && event.target.id === panelId(view) && !event.target.open) MG.closeMentorRoute(view);
 }, true);
+document.addEventListener('mentor-rates-updated', () => {
+  if (shown?.view === 'topic' && !MG.state.currentTopicId) apply(read(), { focus:false });
+});
 document.addEventListener('mentor-language-changed', () => {
   if (shown) MG.renderCatalog?.();
   if (shown?.view === 'topic' && !MG.state.currentTopicId) apply(read(), { focus:false });

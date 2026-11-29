@@ -392,6 +392,7 @@ MG._buildTopicCard = function(topic, activeData) {
   card.dataset.id = topic.id;
   card.dataset.track = topic.track || 'career_ai';
 
+  const local = key => MG.launchText?.(key) || key;
   const rate = MG._topicHourlyRate(topic);
   const iconsHtml = (topic.icons || []).map(ic => {
     const title = (typeof ic === 'object' && ic.title) ? ic.title : '';
@@ -410,29 +411,22 @@ MG._buildTopicCard = function(topic, activeData) {
     <div class="card-banner" style="background:${topic.gradient}">
       ${iconsHtml}
       <span class="status-badge ${unlocked ? 'status-unlocked' : 'status-locked'}" ${unlocked ? '' : 'data-catalog-rate="' + (topic.track || 'career_ai') + '"'}>
-        ${unlocked ? '✓ Unlocked' : rate ? '₹' + rate.toLocaleString('en-IN') + '/Hr' : 'See live price'}
+        ${unlocked ? local('✓ Unlocked') : rate ? '₹' + rate.toLocaleString('en-IN') + ' / ' + local('hour') : local('See live price')}
       </span>
     </div>
     <div class="card-body">
       <p class="text-xs text-slate-500 dark:text-slate-400">${MG.esc(MG.topicGroup?.(topic) || '')}</p>
       <h3 class="font-bold text-sm sm:text-[15px] leading-snug mb-1.5">${MG.esc(MG.topicTitle?.(topic) || topic.title)}</h3>
       <p class="text-xs text-slate-500 dark:text-slate-400 mb-2.5">${MG.esc(MG.topicSummary?.(topic) || topic.hook)}</p>
-      <div class="flex flex-wrap gap-0.5 mb-3">
-        ${(topic.tags || []).slice(0, 5).map(t => `<span class="tag">${t}</span>`).join('')}
-        ${(topic.tags || []).length > 5 ? `<span class="tag">+${topic.tags.length - 5}</span>` : ''}
-      </div>
       <div class="flex gap-2">
         ${unlocked
           ? `<button class="flex-1 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold enter-ws-btn">
-               <i class="fas fa-door-open mr-1"></i> Enter Workspace
+               <i class="fas fa-door-open mr-1"></i> ${local('Enter Workspace')}
              </button>`
           : `<button class="flex-1 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold book-btn">
                <i class="fas fa-calendar-check mr-1"></i> ${MG.t ? MG.t("bookPaid") : "Book paid 1:1"}
              </button>`
         }
-        <button class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 text-xs font-medium book-btn hover:bg-slate-50 dark:hover:bg-slate-700" title="${MG.t ? MG.t('bookMore') : 'Book more hours'}">
-          <i class="fas fa-plus"></i>
-        </button>
       </div>
       ${MG.navigate ? '<button type="button" class="topic-detail-btn text-sm underline">' + (MG.launchText?.('Topic details') || 'Topic details') + '</button>' : ''}
     </div>
@@ -446,6 +440,8 @@ MG._buildTopicCard = function(topic, activeData) {
       else MG.openBooking(topic.id);
     });
   });
+  const bookmark = MG.learningSaveButton?.(topic);
+  if (bookmark) card.querySelector('.card-body')?.append(bookmark);
   const enterBtn = card.querySelector('.enter-ws-btn');
   card.querySelector('.topic-detail-btn')?.addEventListener('click', event => {
     event.stopPropagation();
@@ -468,23 +464,19 @@ MG.renderCatalog = function() {
   const gridPack = document.getElementById('topicsGridPackaging');
   const activeData = MG.state.data || { unlocked: {} };
 
-  if (gridCareer) gridCareer.innerHTML = '';
-  if (gridPack) gridPack.innerHTML = '';
-
-  (MG.TOPICS || []).forEach(topic => {
-    if (MG.topicForNewBooking?.(topic.id) === false && !activeData.unlocked?.[topic.id]) return;
-    const track = topic.track || 'career_ai';
-    const card = MG._buildTopicCard(topic, activeData);
-    if (track === 'packaging') {
-      if (gridPack) gridPack.appendChild(card);
-    } else {
-      if (gridCareer) gridCareer.appendChild(card);
+  if (MG.renderLearningCatalogue) {
+    MG.renderLearningCatalogue(gridCareer,'career_ai',activeData);
+    MG.renderLearningCatalogue(gridPack,'packaging',activeData);
+  } else {
+    for (const grid of [gridCareer,gridPack]) grid?.replaceChildren();
+    for (const topic of MG.TOPICS || []) {
+      if (MG.topicForNewBooking?.(topic.id) === false && !activeData.unlocked?.[topic.id]) continue;
+      const grid = topic.track === 'packaging' ? gridPack : gridCareer;
+      grid?.append(MG._buildTopicCard(topic,activeData));
     }
-  });
+  }
   try { MG.renderFreePackSection(); } catch (e) {}
   try { MG.initCategoryNav(); } catch (e2) {}
-  try { MG.loadMentorTestimonials(); } catch (e3) {}
-  try { MG.loadYoutubeShowcase(); } catch (e4) {}
   try { MG.initFastBooking(); } catch (e5) {}
 }
 

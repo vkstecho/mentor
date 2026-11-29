@@ -301,6 +301,7 @@ body{font-feature-settings:"ss01" on,"cv11" on}
 .hero-copy{max-width:590px}
 .hero p.hero-payment{font-size:.875rem;color:#e7efff;margin:14px 0 0;opacity:1}
 .hero .btn-orange{background:#a53a0b}
+.hero .section-kicker{color:#bed1ff}
 .hero .btn-pricing{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.4)}
 .landing-public-links{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center}
 .landing-public-links a{display:inline-flex;align-items:center;min-height:44px;color:#dde7f5;text-decoration:underline;text-underline-offset:3px}
@@ -390,12 +391,13 @@ footer{border-top:1px solid rgba(255,255,255,.08)}
     <section class="hero">
       <div class="wrap hero-layout">
         <div>
-          <h1>Professional Education, Online Mentoring &amp; Skill Development</h1>
+          <p class="section-kicker">Professional Education, Online Mentoring &amp; Skill Development</p>
+          <h1>Learn practical skills. Solve real workplace problems.</h1>
           <p class="hero-copy">Mentor by VKS Tech provides personalized online learning sessions for students and working professionals in artificial intelligence, Microsoft Excel, career development, workplace productivity and flexible packaging technology.</p>
           <p>Choose your learning topic, session duration and an available appointment time, complete payment securely and attend your scheduled online learning session.</p>
           <div class="hero-actions" id="landingHeroActions">
-            <a class="btn btn-orange" href="mentor.html?fastbook=1">Book a session</a>
-            <a class="btn btn-ghost btn-pricing" href="#tracks">Explore topics and free learning</a>
+            <a class="btn btn-orange" href="#free">Start Free Learning</a>
+            <a class="btn btn-ghost btn-pricing" href="mentor.html?view=book">Book a 1-to-1 Session</a>
           </div>
           <p class="hero-payment">Razorpay payment collection is exclusively for eligible online mentoring, professional education, skill development sessions and educational learning subscriptions.</p>
         </div>
@@ -409,7 +411,7 @@ footer{border-top:1px solid rgba(255,255,255,.08)}
           <div class="preview-path">
             <div class="preview-path-head"><strong>New Metallizer Operator</strong><span class="preview-tag">LEARNING PATH</span></div>
             <p>Process basics · Cost awareness · Plant Excel</p>
-            <div class="preview-bar"><span></span></div>
+
           </div>
           <div class="preview-bottom">
             <div class="preview-tile"><b>Free modules</b><span>Learn at your own pace</span></div>
@@ -483,26 +485,27 @@ footer{border-top:1px solid rgba(255,255,255,.08)}
 
     <section id="platform">
       <div class="wrap">
-        <div class="section-kicker">More than a video course</div>
-        <h2>A learning workspace that supports the journey</h2>
-        <p class="lead">The app combines self-paced learning with a place to continue the conversation when you need individual guidance.</p>
+        <h2>What you get with a free learning account</h2>
+        <p class="lead">Save eligible module progress, keep your own learning workspace, and find your bookings and receipts if you book a paid session.</p>
         <div class="feature-grid">
           <article class="feature"><div class="ficon">🧩</div><h3>Structured learning paths</h3><p>Follow sequenced paths for New Metallizer Operators, Shift In-charges and Process Engineers.</p></article>
           <article class="feature"><div class="ficon">📈</div><h3>Progress tracking</h3><p>Track module and path completion and access digital completion certificates.</p></article>
-          <article class="feature"><div class="ficon">💬</div><h3>Topic-based doubt chat</h3><p>Continue questions with the mentor in the relevant learning workspace.</p></article>
-          <article class="feature"><div class="ficon">▶</div><h3>Session recordings</h3><p>Revisit recordings shared for your unlocked mentorship topics.</p></article>
+          <article class="feature"><div class="ficon">💬</div><h3>Booking chat</h3><p>Ask session questions in the chat for an active, verified booking.</p></article>
+          <article class="feature"><div class="ficon">▶</div><h3>Learning resources</h3><p>Find the links your mentor shares with you, including after a completed session.</p></article>
           <article class="feature"><div class="ficon">📱</div><h3>Installable app experience</h3><p>Use the mobile-friendly PWA and add Mentor to a supported device's home screen.</p></article>
           <article class="feature"><div class="ficon">🌐</div><h3>Language options</h3><p>Choose from the language options available in the app to make learning more accessible.</p></article>
         </div>
+        <p class="landing-account"><a class="btn btn-primary" href="mentor.html?view=profile">Create a free learning account</a></p>
       </div>
     </section>
 
     <section class="bg" id="mentor-profile">
       <div class="wrap">
-        <h2>Your Mentor</h2>
+        <h2>Meet Your Mentor</h2>
         <p class="lead">Founder &amp; Independent Professional — VKS Tech</p>
         <p>Bring one practical question, a sample without confidential details, or a skill you would like to practise. Use the session to work through it with guidance.</p>
-        <a class="text-link" href="business.html#contact">Ask before booking</a>
+        <div class="hero-actions"><a class="btn btn-primary" href="https://www.linkedin.com/in/vkstech" target="_blank" rel="noopener noreferrer">View LinkedIn profile</a>
+          <a class="btn btn-ghost" href="business.html#contact">Ask before booking</a></div>
       </div>
     </section>
 
@@ -534,8 +537,7 @@ footer{border-top:1px solid rgba(255,255,255,.08)}
           <a class="card" href="modules/kpi_dashboard.html"><h3>KPI Dashboard</h3><p>Plant indicators and performance basics</p><span class="text-link">Open module →</span></a>
         </div>
         <div style="margin-top:22px;display:flex;flex-wrap:wrap;gap:16px;align-items:center">
-          <a class="text-link" href="mentor.html">See all learning paths and modules inside Mentor →</a>
-          <a class="text-link" style="color:#dc2626" href="https://www.youtube.com/@vkstechpro" target="_blank" rel="noopener">▶ Watch free videos on VKS Tech (@vkstechpro) →</a>
+          <a class="text-link" href="mentor.html?view=explore">Explore all learning paths and modules →</a>
         </div>
       </div>
     </section>
@@ -610,6 +612,7 @@ footer{border-top:1px solid rgba(255,255,255,.08)}
   </footer>
   <script src="firebase.config.js"></script>
   <script src="js/firebase-config-guard.js"></script>
+  <script defer src="js/mg-attribution.js"></script>
   <script defer src="js/mg-launch-text.js"></script>
   <script defer src="js/public-catalog.js"></script>
   <script>

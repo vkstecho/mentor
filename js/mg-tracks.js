@@ -29,19 +29,20 @@ MG.loadTrackSettings = async function() {
 }
 
 MG.refreshTrackRateLabels = function() {
+  const local = key => MG.launchText?.(key) || key;
   try {
     document.querySelectorAll('[data-track-rate]').forEach(function (el) {
       var id = el.getAttribute('data-track-rate');
       var tr = MG.TRACKS[id];
-      if (tr) el.textContent = MG.requireVerifiedPricing && !MG.liveTrackSettings?.has(id) ? 'See live price' :
-        '₹' + Number(tr.hourlyRate).toLocaleString('en-IN') + ' / hour';
+      if (tr) el.textContent = MG.requireVerifiedPricing && !MG.liveTrackSettings?.has(id) ? local('See live price') :
+        '₹' + Number(tr.hourlyRate).toLocaleString('en-IN') + ' / ' + local('hour');
     });
     // catalog price badges
     document.querySelectorAll('[data-catalog-rate]').forEach(function (el) {
       var id = el.getAttribute('data-catalog-rate') || 'career_ai';
       var tr = MG.TRACKS[id] || MG.TRACKS.career_ai;
-      el.textContent = MG.requireVerifiedPricing && !MG.liveTrackSettings?.has(id) ? 'See live price' :
-        '₹' + Number(tr.hourlyRate).toLocaleString('en-IN') + '/Hr';
+      el.textContent = MG.requireVerifiedPricing && !MG.liveTrackSettings?.has(id) ? local('See live price') :
+        '₹' + Number(tr.hourlyRate).toLocaleString('en-IN') + ' / ' + local('hour');
     });
   } catch (e) {}
 }
@@ -312,7 +313,12 @@ async function checkoutOnce(user, product, options) {
     }
     if (order?.status === 'support_required') paymentVerificationMarker(product.idempotencyKey, true);
     if (['verification_pending', 'support_required'].includes(order?.status)) return order;
-    if (reconcileOnly && order?.status === 'unpaid' && !paymentVerificationMarker(product.idempotencyKey)) return order;
+    if (reconcileOnly && order?.status === 'unpaid') {
+      if (order.clearedFailedVerification === true) paymentVerificationMarker(product.idempotencyKey, false);
+      if (!paymentVerificationMarker(product.idempotencyKey)) {
+        return order.paymentState === 'payment_failed' ? { ...order, status:'payment_failed' } : order;
+      }
+    }
     if (reconcileOnly) return { status: 'verification_pending', reference };
     if (!order?.orderId || !order.keyId || !Number.isSafeInteger(order.amount) || order.amount < 100 || order.currency !== 'INR') {
       throw checkoutError('Payment service is temporarily unavailable.');
@@ -359,6 +365,9 @@ async function checkoutOnce(user, product, options) {
       if (['paid','refunded','verification_pending','support_required'].includes(settled?.status)) {
         return { ...checkoutResult, ...settled };
       }
+      if (settled?.status === 'unpaid' && settled.paymentState === 'payment_failed') {
+        return { ...checkoutResult, status:'payment_failed', orderId:settled.orderId };
+      }
     } catch {
       return { ...checkoutResult, status:'verification_pending' };
     }
@@ -370,6 +379,7 @@ async function checkoutOnce(user, product, options) {
 
 async function reportCheckout(result, user, reference, onPaid, subscription) {
   if (result.status === 'paid') {
+    if (!subscription && result.paymentId) window.MentorFunnel?.record('verified_payment_capture', result.paymentId);
     onPaid?.();
     MG.showToast(subscription ? 'Subscription payment verified. Access has been extended.' : 'Payment verified. Your booking is awaiting Mentor confirmation.');
     if (window.MentorFB.auth.currentUser?.uid !== user.uid || MG.state.viewingAs) return;
