@@ -54,7 +54,8 @@
 .av-dates button { flex: 0 0 auto; min-width: 4.1rem; font-size: .75rem; }
 .av-groups { display: grid; gap: .5rem; }
 .av-group { min-width: 0; padding: .45rem .5rem; border-radius: .55rem; border: 1px solid var(--av-line); }
-.av-group h5 { font-size: .82rem; font-weight: 700; margin: 0 0 .35rem; }
+.av-group-title { font-size: .82rem; font-weight: 700; cursor: pointer; padding-block: .2rem; }
+.av-group[open] .av-group-title { margin-bottom: .35rem; }
 .av-time-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .28rem; max-height: 6.85rem; overflow-y: auto; padding: 2px; }
 .av-time-grid button { font-size: .75rem; white-space: nowrap; }
 .av-live { min-height: 1em; font-size: .82rem; }

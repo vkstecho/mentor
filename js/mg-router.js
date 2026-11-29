@@ -1,0 +1,196 @@
+(function (MG) {
+'use strict';
+const routes = new Set(['home', 'explore', 'track', 'topic', 'book', 'sessions', 'chats', 'profile', 'payments']);
+const routeKeys = ['view', 'track', 'topic', 'book', 'fastbook', 'booking'];
+const byId = id => document.getElementById(id);
+const hide = (id, hidden) => byId(id)?.classList.toggle('hidden', hidden);
+const track = value => value === 'packaging' ? value : ['career', 'career_ai'].includes(value) ? 'career_ai' : '';
+let shown = null;
+let rendering = false;
+let generation = 0;
+
+function normalize(input) {
+  const topic = MG.TOPICS?.find(item => item.id === input.topic);
+  const view = input.view === 'book' && topic && MG.topicForNewBooking?.(topic.id) === false
+    ? 'topic' : routes.has(input.view) ? input.view : 'home';
+  return { view: view === 'topic' && !topic ? 'track' : view,
+    track: topic?.track || track(input.track) || 'career_ai',
+    topic: topic?.id || '',
+    booking: /^[A-Za-z0-9_-]{1,100}$/.test(input.booking || '') ? input.booking : '' };
+}
+
+function read() {
+  const params = new URLSearchParams(location.search);
+  const topic = params.get('topic');
+  const view = params.get('view') || (params.has('fastbook') || params.has('book') ? 'book'
+    : topic ? 'topic' : track(params.get('track')) ? 'track' : 'home');
+  return normalize({ view, topic, track:params.get('track'), booking:params.get('booking') });
+}
+
+function urlFor(route) {
+  const url = new URL(location.href);
+  for (const key of routeKeys) url.searchParams.delete(key);
+  if (route.view !== 'home') url.searchParams.set('view', route.view);
+  if (['track','topic','book'].includes(route.view)) url.searchParams.set('track', route.track);
+  if (route.topic && ['topic','book'].includes(route.view)) url.searchParams.set('topic', route.topic);
+  if (route.view === 'sessions' && route.booking) url.searchParams.set('booking', route.booking);
+  return url;
+}
+
+function position(id, token) {
+  requestAnimationFrame(() => {
+    const target = byId(id);
+    if (token !== generation || !target?.getClientRects().length) return;
+    target.tabIndex = -1;
+    target.focus({ preventScroll:true });
+    target.scrollIntoView({ block:'start', behavior:'instant' });
+  });
+}
+
+const catalogueTrack = value => value === 'packaging' ? 'sectionPackaging' : 'sectionCareer';
+const category = value => value === 'packaging' ? 'packaging' : 'career';
+const panelId = view => ({ sessions:'mentorSessionsDialog', chats:'mentorWorkspaceDialog',
+  payments:'mentorWorkspaceDialog', profile:MG.openWorkspaceSettings ? 'mentorWorkspaceDialog' : 'profileModal' })[view];
+const publicView = view => ['track','topic','explore'].includes(view);
+let signedOut = false;
+
+function topicPreview(topic) {
+  let area = byId('mentorTopicDetail');
+  if (!area) {
+    area = document.createElement('article');
+    area.className = 'mw-card space-y-3';
+    area.id = 'mentorTopicDetail';
+    byId('catalogView')?.append(area);
+  }
+  const heading = document.createElement('h2');
+  heading.textContent = MG.topicTitle?.(topic) || topic.title;
+  const summary = document.createElement('p');
+  summary.textContent = MG.topicSummary?.(topic) || topic.hook;
+  const book = document.createElement('button');
+  book.type = 'button';
+  book.className = 'mw-button mw-primary';
+  book.textContent = MG.launchText?.('Book this topic') || 'Book this topic';
+  book.onclick = () => MG.navigate({ view:'book', topic:topic.id });
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'mw-button';
+  back.textContent = MG.launchText?.('Back to topics') || 'Back to topics';
+  back.onclick = () => MG.navigate({ view:'track', track:topic.track });
+  const scope = document.createElement('p');
+  const description = 'Use 15 minutes for one question, 30 minutes for one focused task, or 1 hour for detailed practice. The 3- and 5-hour packages use one continuous appointment.';
+  scope.textContent = MG.launchText?.(description) || description;
+  area.replaceChildren(heading, summary, scope, back);
+  if (MG.topicForNewBooking?.(topic.id) !== false) area.insertBefore(book, back);
+  area.classList.remove('hidden');
+}
+
+function apply(route, { focus = true, retryTopic = false } = {}) {
+  if (signedOut) {
+    if (!publicView(route.view)) { MG.showVerifiedSignIn?.(); return; }
+    hide('mobilePrompt', true);
+    byId('mobilePrompt')?.classList.remove('flex');
+    hide('app', false);
+    document.body.classList.add('mw-public-preview');
+    byId('mentorStartup')?.remove();
+  }
+  if (byId('app')?.classList.contains('hidden')) return;
+  if (retryTopic && route.view !== 'topic') return;
+  const token = ++generation;
+  rendering = true;
+  const previous = shown;
+  shown = route;
+  try {
+    const oldPanel = previous && panelId(previous.view);
+    if (previous?.view === 'profile' && route.view !== 'profile') byId('profileModal')?.remove();
+    if (oldPanel && previous.view !== route.view) {
+      const old = byId(oldPanel);
+      if (oldPanel === 'profileModal') old?.remove();
+      else if (old?.open) old.close();
+    }
+    if (previous?.view === 'topic' && MG.state.currentTopicId && (route.view !== 'topic' || route.topic !== previous.topic)) {
+      MG.backToCatalog();
+    }
+    const section = ['track','topic'].includes(route.view) ? category(route.track) : null;
+    MG.renderCategory(section);
+    hide('mentorDashboard', !['home','sessions','chats','profile','payments'].includes(route.view));
+    hide('mentorLearningOverview', route.view !== 'home');
+    hide('mentorTopicDetail', true);
+    hide('fastBookingCard', route.view !== 'book');
+    if (route.view === 'book') {
+      hide('categoryPicker', true);
+      hide('catalogIntro', true);
+      hide('vksEcosystem', true);
+      hide('vksYoutubeShowcase', true);
+      hide('mentorTestimonials', true);
+      MG.showBookingRoute?.(route);
+      if (focus) position('fastBookingCard', token);
+    } else if (route.view === 'track') {
+      if (focus) position(catalogueTrack(route.track), token);
+    } else if (route.view === 'topic') {
+      const topic = MG.TOPICS?.find(item => item.id === route.topic);
+      if (!topic) return;
+      if (MG.state.isMentor || MG.state.data?.unlocked?.[topic.id]) {
+        if (MG.state.currentTopicId !== topic.id) MG.openWorkspace(topic.id);
+        if (focus) position('wsTopicTitle', token);
+      } else {
+        hide(catalogueTrack(route.track), true);
+        topicPreview(topic);
+        if (focus) position('mentorTopicDetail', token);
+      }
+    } else if (route.view === 'explore') {
+      if (focus) position('categoryPicker', token);
+    } else if (route.view === 'sessions') {
+      void MG.openSessionBooking?.(route.booking)?.catch(() => {});
+    } else if (route.view === 'chats') {
+      MG.openWorkspaceChats?.();
+    } else if (route.view === 'profile') {
+      if (MG.openWorkspaceSettings) MG.openWorkspaceSettings();
+      else if (!byId('profileModal')) MG.openProfileModal?.();
+    } else if (route.view === 'payments') {
+      MG.openPaymentLedger?.();
+    } else if (focus) {
+      position('mentorDashboard', token);
+    }
+    MG.updateActiveRoute?.(route.view);
+  } finally { rendering = false; }
+}
+
+MG.navigate = function(input, replace = false) {
+  const next = normalize(signedOut && input.view === 'home' ? { view:'explore' } : input);
+  const url = urlFor(next);
+  if (url.href !== location.href) {
+    history[replace ? 'replaceState' : 'pushState']({ ...history.state, mentorRoute: true, mentorReturn: !replace && !!panelId(next.view) }, '', url);
+  }
+  apply(next);
+};
+MG.currentMentorRoute = read;
+MG.openPublicMentorRoute = () => {
+  const route = read();
+  if (!publicView(route.view)) return false;
+  signedOut = true;
+  MG.renderCatalog();
+  apply(route);
+  return true;
+};
+MG.signedInMentorRoute = () => {
+  signedOut = false;
+  document.body.classList.remove('mw-public-preview');
+};
+MG.renderMentorRoute = options => apply(read(), options);
+MG.isRenderingMentorRoute = () => rendering;
+MG.closeMentorRoute = view => {
+  if (rendering || shown?.view !== view || read().view !== view) return;
+  if (history.state?.mentorReturn) history.back();
+  else MG.navigate({ view:'home' }, true);
+};
+window.addEventListener('popstate', () => apply(read()));
+document.addEventListener('close', event => {
+  const view = shown?.view;
+  if (view === 'profile' && byId('profileModal')) return;
+  if (view && event.target.id === panelId(view) && !event.target.open) MG.closeMentorRoute(view);
+}, true);
+document.addEventListener('mentor-language-changed', () => {
+  if (shown) MG.renderCatalog?.();
+  if (shown?.view === 'topic' && !MG.state.currentTopicId) apply(read(), { focus:false });
+});
+})(window.MG = window.MG || {});

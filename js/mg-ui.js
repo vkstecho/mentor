@@ -299,7 +299,7 @@ MG.applyTheme = function(theme) {
 MG.showToast = function(msg, duration) {
   const el = MG.$('#toast');
   if (!el) return;
-  el.textContent = msg;
+  el.replaceChildren(window.MentorLocale?.label(msg) || msg);
   // Long errors need more time + ensure visible above bottom browser bars
   if (duration == null) duration = String(msg || '').length > 60 ? 5500 : 2800;
   el.classList.remove('translate-y-16', 'translate-y-24', 'opacity-0');
@@ -326,6 +326,10 @@ MG.youtubeId = function(url) {
 
 // ========== Category navigation (Packaging vs Career & AI) ==========
 MG.showCategory = function(cat) {
+  if (MG.navigate && !MG.isRenderingMentorRoute?.()) return MG.navigate(cat ? { view:'track', track:cat } : { view:'home' });
+  return MG.renderCategory(cat);
+};
+MG.renderCategory = function(cat) {
   var picker = document.getElementById('categoryPicker');
   var secP = document.getElementById('sectionPackaging');
   var secC = document.getElementById('sectionCareer');
@@ -360,7 +364,6 @@ MG.showCategory = function(cat) {
   // Keep catalog intro visible only on home
   var intro = document.getElementById('catalogIntro');
   if (intro) intro.classList.toggle('hidden', !!cat);
-  try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e2) {}
 };
 
 MG.initCategoryNav = function() {
@@ -377,6 +380,7 @@ MG.initCategoryNav = function() {
 
 MG._topicHourlyRate = function(topic) {
   var trackId = (topic && topic.track) || 'career_ai';
+  if (MG.requireVerifiedPricing && !MG.liveTrackSettings?.has(trackId)) return null;
   var tr = (MG.TRACKS && MG.TRACKS[trackId]) || (MG.TRACKS && MG.TRACKS.career_ai) || { hourlyRate: 699 };
   return Number(tr.hourlyRate) || 699;
 };
@@ -405,13 +409,14 @@ MG._buildTopicCard = function(topic, activeData) {
   card.innerHTML = `
     <div class="card-banner" style="background:${topic.gradient}">
       ${iconsHtml}
-      <span class="status-badge ${unlocked ? 'status-unlocked' : 'status-locked'}" data-catalog-rate="${topic.track || 'career_ai'}">
-        ${unlocked ? '✓ Unlocked' : '₹' + rate.toLocaleString('en-IN') + '/Hr'}
+      <span class="status-badge ${unlocked ? 'status-unlocked' : 'status-locked'}" ${unlocked ? '' : 'data-catalog-rate="' + (topic.track || 'career_ai') + '"'}>
+        ${unlocked ? '✓ Unlocked' : rate ? '₹' + rate.toLocaleString('en-IN') + '/Hr' : 'See live price'}
       </span>
     </div>
     <div class="card-body">
-      <h3 class="font-bold text-sm sm:text-[15px] leading-snug mb-1.5">${topic.title}</h3>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mb-2.5 line-clamp-2">${topic.hook}</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400">${MG.esc(MG.topicGroup?.(topic) || '')}</p>
+      <h3 class="font-bold text-sm sm:text-[15px] leading-snug mb-1.5">${MG.esc(MG.topicTitle?.(topic) || topic.title)}</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-2.5">${MG.esc(MG.topicSummary?.(topic) || topic.hook)}</p>
       <div class="flex flex-wrap gap-0.5 mb-3">
         ${(topic.tags || []).slice(0, 5).map(t => `<span class="tag">${t}</span>`).join('')}
         ${(topic.tags || []).length > 5 ? `<span class="tag">+${topic.tags.length - 5}</span>` : ''}
@@ -429,25 +434,31 @@ MG._buildTopicCard = function(topic, activeData) {
           <i class="fas fa-plus"></i>
         </button>
       </div>
+      ${MG.navigate ? '<button type="button" class="topic-detail-btn text-sm underline">' + (MG.launchText?.('Topic details') || 'Topic details') + '</button>' : ''}
     </div>
   `;
 
   card.querySelectorAll('.book-btn').forEach(btn => {
+    if (MG.topicForNewBooking?.(topic.id) === false) { btn.remove(); return; }
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      MG.openBooking(topic.id);
+      if (MG.navigate && MG.SECURE_BOOKINGS_ENABLED) MG.navigate({ view:'book', topic:topic.id });
+      else MG.openBooking(topic.id);
     });
   });
   const enterBtn = card.querySelector('.enter-ws-btn');
+  card.querySelector('.topic-detail-btn')?.addEventListener('click', event => {
+    event.stopPropagation();
+    MG.navigate({ view:'topic', topic:topic.id });
+  });
   if (enterBtn) {
     enterBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       MG.openWorkspace(topic.id);
     });
   }
-  if (unlocked) {
-    card.addEventListener('click', () => MG.openWorkspace(topic.id));
-  }
+  if (MG.navigate) card.addEventListener('click', () => MG.navigate({ view:'topic', topic:topic.id }));
+  else if (unlocked) card.addEventListener('click', () => MG.openWorkspace(topic.id));
   return card;
 };
 
@@ -461,6 +472,7 @@ MG.renderCatalog = function() {
   if (gridPack) gridPack.innerHTML = '';
 
   (MG.TOPICS || []).forEach(topic => {
+    if (MG.topicForNewBooking?.(topic.id) === false && !activeData.unlocked?.[topic.id]) return;
     const track = topic.track || 'career_ai';
     const card = MG._buildTopicCard(topic, activeData);
     if (track === 'packaging') {
@@ -684,14 +696,23 @@ MG.initFastBooking = function () {
   var durSel = document.getElementById('fbDurationSelect');
   var trackSel = document.getElementById('fbTrackSelect');
   var probInput = document.getElementById('fbProblemInput');
+  var noteInput = document.getElementById('fbPrepNote');
   var priceEl = document.getElementById('fbCalculatedPrice');
   var discEl = document.getElementById('fbDiscountNote');
   var payBtn = document.getElementById('fbPayNowBtn');
 
   if (!card || !durSel || !trackSel) return;
-  const picker = MG.createAppointmentPicker?.(document.getElementById('fastAppointmentPicker'), () => Number(durSel.value));
+  let draftKey = '', draftOwner = '', bookingTopic = '';
+  const picker = MG.createAppointmentPicker?.(document.getElementById('fastAppointmentPicker'), () => Number(durSel.value), { onSelection: saveDraft });
+
+  function saveDraft() {
+    if (!draftKey || draftOwner !== window.MentorFB?.auth?.currentUser?.uid) return;
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ track:trackSel.value, duration:durSel.value,
+      problem:probInput?.value || '', note:noteInput?.value || '', slot:picker?.getSelection() || null })); } catch {}
+  }
 
   function calcAmount(trackId, hours) {
+    if (MG.requireVerifiedPricing && !MG.liveTrackSettings?.has(trackId)) return null;
     const track = MG.TRACKS[trackId];
     const hourlyRate = Number(track?.hourlyRate);
     const disc = hours < 1 ? 0 : Number(track?.packageDisc?.[hours]);
@@ -701,34 +722,63 @@ MG.initFastBooking = function () {
   }
 
   function refreshLabels() {
+    const tx = key => MG.launchText?.(key) || key;
     var trackId = trackSel.value || 'career_ai';
     var labels = [
       { val: '0.25', text: '15 Minutes (Quick Doubt)' },
-      { val: '0.5', text: '30 Minutes (Focused Session)' },
-      { val: '1', text: '1 Hour (Deep-Dive)' },
-      { val: '3', text: '3 Hours (Value Pack)' },
+      { val: '0.5', text: '30 Minutes (Focused Problem Solving)' },
+      { val: '1', text: '1 Hour (Deep Learning)' },
+      { val: '3', text: '3 Hours (Intensive Learning)' },
       { val: '5', text: '5 Hours (Mastery Pack)' }
     ];
     Array.from(durSel.options).forEach(function (opt, idx) {
       var info = labels[idx];
       if (!info) return;
       var res = calcAmount(trackId, Number(info.val));
-      opt.textContent = res ? info.text + ' — ₹' + res.amount.toLocaleString('en-IN') : info.text;
+      const title = MG.launchText?.(info.text) || info.text;
+      opt.textContent = res ? title + ' — ₹' + res.amount.toLocaleString('en-IN') : title;
     });
 
     var currentRes = calcAmount(trackId, Number(durSel.value));
     if (priceEl) priceEl.textContent = currentRes ? '₹' + currentRes.amount.toLocaleString('en-IN') : '—';
     if (discEl) {
-      discEl.textContent = !currentRes ? 'Fee confirmed by the server' : currentRes.disc > 0
-        ? 'Estimate · ' + currentRes.disc + '% package discount'
-        : 'Estimate · Base rate ₹' + currentRes.hourlyRate.toLocaleString('en-IN') + '/hr';
+      discEl.textContent = !currentRes ? tx('Live price unavailable. Confirm the server price before paying.') : currentRes.disc > 0
+        ? tx('Estimate') + ' · ' + currentRes.disc + '% ' + tx('package discount')
+        : tx('Estimate') + ' · ' + tx('Base rate') + ' ₹' + currentRes.hourlyRate.toLocaleString('en-IN') + ' / ' + tx('hour');
     }
   }
 
   if (!card._bound) {
     card._bound = true;
+    const refreshVisiblePricing = () => {
+      if (payBtn?.getAttribute('aria-busy') !== 'true') refreshLabels();
+    };
+    document.addEventListener?.('mentor-rates-updated', refreshVisiblePricing);
+    document.addEventListener?.('mentor-language-changed', refreshVisiblePricing);
+    MG.showBookingRoute = route => {
+      const owner = window.MentorFB?.auth?.currentUser?.uid;
+      const key = 'mentor-booking-draft:' + owner + ':' + (route.topic || route.track);
+      if (key !== draftKey) {
+        let saved;
+        if (owner) try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch {}
+        draftKey = owner ? key : '';
+        draftOwner = owner;
+        bookingTopic = route.topic;
+        trackSel.value = ['career_ai','packaging'].includes(saved?.track) ? saved.track : route.track;
+        durSel.value = ['0.25','0.5','1','3','5'].includes(saved?.duration) ? saved.duration : '1';
+        if (probInput) probInput.value = typeof saved?.problem === 'string' ? saved.problem.slice(0,160)
+          : (() => { const topic = MG.TOPICS?.find(item => item.id === route.topic);
+            return topic ? (MG.topicTitle?.(topic) || topic.title).slice(0,160) : ''; })();
+        if (noteInput) noteInput.value = typeof saved?.note === 'string' ? saved.note.slice(0,500) : '';
+        if (picker?.restore) picker.restore(saved?.slot);
+        else picker?.refresh();
+      } else picker?.refresh();
+      refreshLabels();
+      MG.renderCheckoutStatus?.();
+    };
     if (toggleBtn) {
       toggleBtn.addEventListener('click', function () {
+        if (MG.navigate) { MG.navigate({ view:'book' }); return; }
         if (typeof MG.showCategory === 'function') MG.showCategory(null);
         card.classList.toggle('hidden');
         if (!card.classList.contains('hidden')) {
@@ -740,6 +790,11 @@ MG.initFastBooking = function () {
     }
     if (closeBtn) {
       closeBtn.addEventListener('click', function () {
+        if (MG.navigate) {
+          const route = MG.currentMentorRoute();
+          MG.navigate(route.topic ? { view:'topic', topic:route.topic } : { view:'home' });
+          return;
+        }
         card.classList.add('hidden');
       });
     }
@@ -748,9 +803,10 @@ MG.initFastBooking = function () {
       refreshLabels();
       if (payBtn && !payBtn.disabled) payBtn.innerHTML = payLabel;
     }
-    durSel.addEventListener('change', () => { refreshForm(); picker?.refresh(); });
-    trackSel.addEventListener('change', refreshForm);
-    probInput?.addEventListener('input', () => { if (payBtn && !payBtn.disabled) payBtn.innerHTML = payLabel; });
+    durSel.addEventListener('change', () => { refreshForm(); saveDraft(); picker?.refresh(); });
+    trackSel.addEventListener('change', () => { refreshForm(); saveDraft(); });
+    probInput?.addEventListener('input', () => { saveDraft(); if (payBtn && !payBtn.disabled) payBtn.innerHTML = payLabel; });
+    noteInput?.addEventListener('input', saveDraft);
 
     if (payBtn) {
       payBtn.addEventListener('click', async function () {
@@ -763,27 +819,33 @@ MG.initFastBooking = function () {
           if (probInput) probInput.focus();
           return;
         }
-        var topicId = MG.getBookingTopicId(trackId);
+        var topicId = MG.getBookingTopicId(trackId, bookingTopic);
         var res = calcAmount(trackId, hours);
         const appointmentStart = picker?.getSelection();
         if (!appointmentStart) {
           MG.showToast('Select an available appointment before payment.');
           return;
         }
-        const controls = [payBtn, durSel, trackSel, probInput].filter(Boolean);
+        const controls = [payBtn, durSel, trackSel, probInput, noteInput].filter(Boolean);
         controls.forEach(control => { control.disabled = true; });
         picker.busy(true);
         payBtn.setAttribute('aria-busy', 'true');
         let result;
         try {
-          result = await MG.startSecureRazorpayBooking({ track: trackId, topic: problem, topicId, hours, amount: res?.amount, appointmentStart }, {
+          result = await MG.startSecureRazorpayBooking({ track: trackId, topic: problem, topicId, hours, amount: res?.amount,
+            appointmentStart, preparationNote:noteInput?.value }, {
             onProgress: message => { payBtn.textContent = message; },
             onAppointment: appointment => picker.setHold(appointment),
             onPrice(amount, booking) {
               if (priceEl) priceEl.textContent = '₹' + amount.toLocaleString('en-IN');
               if (discEl) discEl.textContent = booking?.discountPct > 0 ? 'Confirmed · ' + booking.discountPct + '% package discount' : 'Confirmed fee';
             },
-            onPaid() { picker.clear(); if (probInput) probInput.value = ''; }
+            onPaid() {
+              picker.clear();
+              if (probInput) probInput.value = '';
+              if (noteInput) noteInput.value = '';
+              if (draftKey) try { sessionStorage.removeItem(draftKey); } catch {}
+            }
           });
         } finally {
           controls.forEach(control => { control.disabled = false; });

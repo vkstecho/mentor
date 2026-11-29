@@ -9,15 +9,21 @@ MG.loadTrackSettings = async function() {
     if (!window.MentorFB || typeof window.MentorFB.get !== 'function') return;
     const remote = await window.MentorFB.get('mentor_settings/tracks');
     if (remote && typeof remote === 'object') {
+      MG.liveTrackSettings = new Set();
       Object.keys(MG.DEFAULT_TRACKS).forEach(function (id) {
         if (remote[id] && typeof remote[id] === 'object') {
           MG.TRACKS[id] = Object.assign({}, MG.DEFAULT_TRACKS[id], remote[id], {
             packageDisc: Object.assign({}, MG.DEFAULT_TRACKS[id].packageDisc, remote[id].packageDisc || {})
           });
+          const rate = Number(remote[id].hourlyRate);
+          if (Number.isInteger(rate) && rate >= 1 && rate <= 1000000 &&
+              [1,3,5].every(h => remote[id].packageDisc && Number.isFinite(Number(remote[id].packageDisc[h])) &&
+                Number(remote[id].packageDisc[h]) >= 0 && Number(remote[id].packageDisc[h]) <= 50)) MG.liveTrackSettings.add(id);
         }
       });
       MG.refreshTrackRateLabels();
       try { if (typeof MG.renderCatalog === 'function') MG.renderCatalog(); } catch (e0) {}
+      document.dispatchEvent(new Event('mentor-rates-updated'));
     }
   } catch (e) { console.warn('[tracks] load', e); }
 }
@@ -27,13 +33,15 @@ MG.refreshTrackRateLabels = function() {
     document.querySelectorAll('[data-track-rate]').forEach(function (el) {
       var id = el.getAttribute('data-track-rate');
       var tr = MG.TRACKS[id];
-      if (tr) el.textContent = '₹' + Number(tr.hourlyRate).toLocaleString('en-IN') + ' / hour';
+      if (tr) el.textContent = MG.requireVerifiedPricing && !MG.liveTrackSettings?.has(id) ? 'See live price' :
+        '₹' + Number(tr.hourlyRate).toLocaleString('en-IN') + ' / hour';
     });
     // catalog price badges
     document.querySelectorAll('[data-catalog-rate]').forEach(function (el) {
       var id = el.getAttribute('data-catalog-rate') || 'career_ai';
       var tr = MG.TRACKS[id] || MG.TRACKS.career_ai;
-      el.textContent = '₹' + Number(tr.hourlyRate).toLocaleString('en-IN') + '/Hr';
+      el.textContent = MG.requireVerifiedPricing && !MG.liveTrackSettings?.has(id) ? 'See live price' :
+        '₹' + Number(tr.hourlyRate).toLocaleString('en-IN') + '/Hr';
     });
   } catch (e) {}
 }
@@ -230,14 +238,24 @@ function openRazorpay(order, user, description, verify) {
       });
       checkout.on('payment.failed', function(event) {
         if (verifying) return;
-        const reason = event?.error?.reason;
+        const error = event?.error || {};
+        const safeCode = value => typeof value === 'string' && /^[a-z][a-z0-9_]{0,79}$/i.test(value) ? value : null;
+        const safeId = (value, prefix) => typeof value === 'string' && value.startsWith(prefix) &&
+          /^[a-z0-9_]{1,100}$/i.test(value) ? value : null;
+        const reason = safeCode(error.reason);
         const messages = {
           payment_declined: 'The payment provider declined this attempt.',
           insufficient_funds: 'The payment provider reported insufficient funds.',
           payment_cancelled: 'The payment provider reported a cancellation.',
+          payment_timed_out: 'Payment authentication timed out.',
           authentication_failed: 'The payment provider could not authenticate this attempt.'
         };
-        resolve({ status: 'payment_failed', hint: Object.hasOwn(messages, reason) ? messages[reason] : null });
+        resolve({ status: 'payment_failed', hint: Object.hasOwn(messages, reason) ? messages[reason] : null,
+          diagnostic: { code:safeCode(error.code), reason, source:safeCode(error.source), step:safeCode(error.step),
+            paymentId:safeId(error.metadata?.payment_id,'pay_'), orderId:safeId(order.orderId,'order_'),
+            stage:'checkout', device: /Android/i.test(navigator.userAgent || '') ? 'android' :
+              /iPhone|iPad/i.test(navigator.userAgent || '') ? 'ios' : 'web',
+            presentation:typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches ? 'standalone' : 'browser' } });
         checkout.close?.();
       });
       checkout.open();
@@ -308,7 +326,8 @@ async function checkoutOnce(user, product, options) {
     if (window.MentorFB.auth.currentUser?.uid !== user.uid || MG.state.viewingAs || MG.state.isMentor) {
       throw checkoutError('Your sign-in changed. Please verify your phone number.', 'functions/unauthenticated');
     }
-    return await openRazorpay(order, user, options.description, async response => {
+    if (product.bookingId) saveCheckoutStatus(user.uid, product.bookingId, { status:'verification_pending', orderId:order.orderId }, options);
+    const checkoutResult = await openRazorpay(order, user, options.description, async response => {
       progress('Verifying payment…');
       paymentVerificationMarker(product.idempotencyKey, true);
       const paymentId = response.razorpay_payment_id;
@@ -334,6 +353,16 @@ async function checkoutOnce(user, product, options) {
       }
       return { status: 'verification_pending', paymentId, reference };
     });
+    if (!['payment_failed', 'cancelled'].includes(checkoutResult.status)) return checkoutResult;
+    try {
+      const settled = await request({ reconcileOnly:true });
+      if (['paid','refunded','verification_pending','support_required'].includes(settled?.status)) {
+        return { ...checkoutResult, ...settled };
+      }
+    } catch {
+      return { ...checkoutResult, status:'verification_pending' };
+    }
+    return checkoutResult;
   } finally {
     checkoutActive = false;
   }
@@ -369,10 +398,77 @@ async function reportCheckout(result, user, reference, onPaid, subscription) {
   }
 }
 
+const checkoutMessages = {
+  paid:'Payment verified. Your booking is awaiting Mentor confirmation.',
+  refunded:'This booking payment has been refunded.',
+  verification_pending:'Payment verification is pending. Check the status before making another attempt.',
+  support_required:'Contact support with your booking reference before trying to pay again.',
+  payment_failed:'Payment did not complete. Check its status or retry this booking with an enabled payment method.',
+  cancelled:'Checkout closed. Check the payment status before retrying.',
+  unpaid:'Payment is not verified. If the selected slot is still available, you can retry this booking.',
+  error:'Checkout could not continue. Check the payment status or open My Sessions to review the slot.'
+};
+const paymentStateKey = uid => 'mentor-checkout-status:' + uid;
+
+function saveCheckoutStatus(uid, bookingId, result, options) {
+  if (!uid || !checkoutMessages[result?.status]) return;
+  const state = { bookingId, status:result.status, hint:result.hint || null, diagnostic:result.diagnostic || null,
+    appointment:result.appointment || options.appointment || null, amount:typeof options.amount === 'number' ? options.amount : null,
+    description:options.description || '', at:Date.now() };
+  try { sessionStorage.setItem(paymentStateKey(uid), JSON.stringify(state)); } catch {}
+  MG.renderCheckoutStatus?.();
+}
+
+MG.renderCheckoutStatus = function() {
+  const host = document.getElementById('secureCheckoutStatus');
+  if (!host) return;
+  const user = window.MentorFB?.auth?.currentUser;
+  let state;
+  if (user && !user.isAnonymous && !MG.state.isMentor && !MG.state.viewingAs) {
+    try { state = JSON.parse(sessionStorage.getItem(paymentStateKey(user.uid)) || 'null'); } catch {}
+  }
+  host.replaceChildren();
+  host.classList.toggle('hidden', !state || !checkoutMessages[state.status]);
+  if (!state || !checkoutMessages[state.status]) return;
+  const text = value => MG.launchText?.(value) || value;
+  const line = document.createElement('p');
+  line.textContent = [state.hint && text(state.hint), text(checkoutMessages[state.status])].filter(Boolean).join(' ');
+  const reference = document.createElement('p');
+  reference.className = 'text-xs break-all';
+  reference.textContent = text('Booking reference') + ' · ' + state.bookingId;
+  host.append(line, reference);
+  if (state.appointment?.startsAt && state.appointment?.endsAt) {
+    const appointment = document.createElement('p');
+    appointment.textContent = MG.formatAppointment(state.appointment.startsAt, state.appointment.endsAt);
+    host.append(appointment);
+  }
+  const button = (label, action) => {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = 'mw-button';
+    node.textContent = text(label);
+    node.addEventListener('click', async () => {
+      node.disabled = true;
+      try { await action(); } finally { node.disabled = false; }
+    });
+    host.append(node);
+  };
+  button('Open My Sessions', () => MG.openSessionBooking?.(state.bookingId));
+  if (['paid','refunded'].includes(state.status)) return;
+  const options = { amount:state.amount, description:state.description, appointment:state.appointment };
+  button('Check payment status', () => MG.launchSecureCheckout(state.bookingId, { ...options, reconcileOnly:true }));
+  if (['cancelled','payment_failed','unpaid','error'].includes(state.status) &&
+      (!state.appointment?.startsAt || state.appointment.startsAt > Date.now())) {
+    button('Retry this booking', () => MG.launchSecureCheckout(state.bookingId, options));
+  }
+};
+
 MG.launchSecureCheckout = async function(bookingId, options = {}) {
+  let user;
   try {
-    const user = options.user || await bookingStudent();
+    user = options.user || await bookingStudent();
     const result = await runCheckout(user, { productType: 'booking', bookingId, idempotencyKey: 'booking_' + bookingId }, options);
+    if (window.MentorFB?.auth?.currentUser?.uid === user.uid) saveCheckoutStatus(user.uid, bookingId, result, options);
     await reportCheckout(result, user, bookingId, options.onPaid, false);
     return result;
   } catch (error) {
@@ -380,9 +476,11 @@ MG.launchSecureCheckout = async function(bookingId, options = {}) {
       console.warn('[Mentor payment] reconciliation', error?.code || 'unavailable');
       if (paymentAuthErrors.includes(error?.code)) MG.showVerifiedSignIn?.(MG.state.mobile);
       MG.showToast('Payment verification is pending. Please do not pay again. Booking reference: ' + bookingId);
+      if (user && window.MentorFB?.auth?.currentUser?.uid === user.uid) saveCheckoutStatus(user.uid, bookingId, { status:'verification_pending' }, options);
       return { status: 'verification_pending' };
     }
     showPaymentError('order or checkout', error, 'Payment service is temporarily unavailable. You can retry booking ' + bookingId + '.');
+    if (user && window.MentorFB?.auth?.currentUser?.uid === user.uid) saveCheckoutStatus(user.uid, bookingId, { status:'error' }, options);
     return { status: 'error' };
   }
 };
@@ -392,7 +490,8 @@ MG.startSecureRazorpayBooking = async function(input, options = {}) {
   const { track, topicId, hours, appointmentStart } = input;
   const topic = typeof input.topic === 'string' ? input.topic.trim() : '';
   const slotPreference = input.slotPreference || '';
-  if (!topic || topic.length > 160 || slotPreference.length > 100 || !['career_ai', 'packaging'].includes(track) ||
+  const preparationNote = typeof input.preparationNote === 'string' ? input.preparationNote.trim() : '';
+  if (!topic || topic.length > 160 || preparationNote.length > 500 || slotPreference.length > 100 || !['career_ai', 'packaging'].includes(track) ||
       !bookingHours.includes(hours) || !topicId || MG.getBookingTopicId(track, topicId) !== topicId) {
     MG.showToast('Choose a valid session and enter a problem description of up to 160 characters.');
     return { status: 'error' };
@@ -405,7 +504,7 @@ MG.startSecureRazorpayBooking = async function(input, options = {}) {
   try {
     options.onProgress?.('Preparing booking…');
     const user = await bookingStudent();
-    const details = { track, topic, topicId, slotPreference, hours, appointmentStart };
+    const details = { track, topic, topicId, slotPreference, hours, appointmentStart, ...(preparationNote ? { preparationNote } : {}) };
     const attempt = await getPaymentAttempt(user.uid, details);
     const booking = await callPayment(user, 'createBooking', { ...details, attemptId: attempt.id });
     if (!booking?.ok || !booking.bookingId || !Number.isSafeInteger(booking.amount) || booking.amount < 1 || booking.currency !== 'INR') {
@@ -424,7 +523,8 @@ MG.startSecureRazorpayBooking = async function(input, options = {}) {
           !window.confirm('The price changed to ₹' + booking.amount.toLocaleString('en-IN') + '. Continue to Razorpay?')) return { status: 'price_declined' };
     }
     const description = (MG.TRACKS[track]?.name || track) + ' · ' + MG.formatBookingDuration(hours);
-    const result = await MG.launchSecureCheckout(booking.bookingId, { ...options, user, description, amount: booking.amount, onPaid, reconcileOnly,
+    const result = await MG.launchSecureCheckout(booking.bookingId, { ...options, user, description, amount: booking.amount,
+      appointment: booking.appointment, onPaid, reconcileOnly,
       onOrderProtected: () => options.onAppointment?.(booking.appointment && { ...booking.appointment, status: 'payment_pending' }) });
     if (result.status === 'refunded') attempt.clear();
     return result;

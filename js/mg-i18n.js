@@ -1116,7 +1116,7 @@
   MG.applyLang = function () {
     MG.lang = getLang();
     MG.country = getCountry();
-    document.documentElement.setAttribute('lang', uiLang() === 'hi' ? 'hi' : 'en');
+    document.documentElement.setAttribute('lang', uiLang());
     var t = MG.t;
 
     // Login screen (EN/HI)
@@ -1346,7 +1346,7 @@
     modal.innerHTML =
       '<div class="bg-slate-50 dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg p-5 border border-slate-200 dark:border-slate-600 max-h-[90vh] overflow-y-auto">' +
       '<div class="text-lg font-bold text-slate-900 dark:text-white mb-1">🌐 ' + t('langTitle') + '</div>' +
-      '<div class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">' + t('langHint') + '</div>' +
+      '<div class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">' + MG.L('अपना क्षेत्र और भाषा चुनें। कुछ स्क्रीन अंग्रेज़ी में हो सकती हैं।','Choose your region and language. Some screens may still use English.') + '</div>' +
       '<div class="text-xs font-bold text-slate-600 mb-2">' + t('country') + '</div>' +
       '<div class="grid grid-cols-3 gap-2 mb-4" id="mentorCountryGrid">' + cHtml + '</div>' +
       '<div class="text-xs font-bold text-slate-600 mb-2">' + t('languageSection') + '</div>' +

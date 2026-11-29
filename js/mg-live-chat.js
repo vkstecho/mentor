@@ -1,6 +1,7 @@
 (function (MG, ui) {
 'use strict';
-const { node, button, state, day, time, call, watch, bridge, message, openPanel, onClose, interval } = ui;
+const { node, copy, button, state, day, time, call, watch, bridge, message, openPanel, onClose, interval } = ui;
+const label = value => MG.launchText?.(value) || value;
 const historySize = 35;
 let inboxHost;
 
@@ -10,10 +11,11 @@ function inbox() {
     ui.errorPanel(inboxHost, state.chatError, () => MG.startWorkspace(true));
     return;
   }
-  const rows = state.bookings.filter(row => row.paymentStatus === 'paid' && row.paymentFinalizedAt && ['pending','approved'].includes(row.status));
+  const rows = state.bookings.filter(row => row.paymentStatus === 'paid' && row.paymentFinalizedAt &&
+    ['pending','approved'].includes(row.status) && row.session?.status !== 'completed' && !state.inbox[row.id]?.closed);
   rows.sort((a,b) => (state.inbox[b.id]?.at || b.createdAt || 0) - (state.inbox[a.id]?.at || a.createdAt || 0));
   if (!rows.length) {
-    inboxHost.replaceChildren(node('p', state.dashboardReady ? 'Booking chat is available after payment verification.' : 'Loading conversations…', 'mw-empty'));
+    inboxHost.replaceChildren(copy(node('p', null, 'mw-empty'), state.dashboardReady ? 'No active booking chats. Completed conversations are in My Sessions.' : 'Loading conversations…'));
     return;
   }
   inboxHost.replaceChildren(...rows.map(row => {
@@ -48,44 +50,53 @@ MG.openBookingChat = async function(row) {
   const path = 'mentor_v3/bookingMessages/' + row.id;
   const role = owner.admin ? 'mentor' : 'student';
   let closed = false, initial = true, metadata = {}, lastMark = '', history = {}, live = {}, latestPrevious = '';
+  let readOnly = row.session?.status === 'completed' || !!state.inbox[row.id]?.closed;
   const pending = new Map(), stops = [];
   const handleVisibility = () => markVisible();
   onClose(() => {
     closed = true;
     stops.forEach(stop => stop());
     document.removeEventListener('visibilitychange', handleVisibility);
+    document.removeEventListener('mentor-language-changed', updateInputLabels);
   });
   host.append(ui.skeleton());
-  try { await call('openBookingChat', params); }
+  try { readOnly ||= !!(await call('openBookingChat', params)).closedAt; }
   catch (error) { if (!closed) ui.errorPanel(host, error, () => MG.openBookingChat(row)); return; }
   if (closed || !ui.matches(owner)) return;
   host.replaceChildren();
   const bar = node('div', null, 'mw-chat-tools');
-  const connection = node('span', 'Connecting…', 'mw-muted');
+  const connection = copy(node('span', null, 'mw-muted'), 'Connecting…');
+  const archive = copy(node('span', null, 'mw-muted'), 'Completed conversation · read-only');
+  archive.hidden = !readOnly;
   connection.setAttribute('role', 'status');
   const loadOlder = button('Load older messages', more);
   const newest = button('New messages ↓', goLatest, 'mw-button mw-primary');
   newest.hidden = true;
-  bar.append(button('All chats', MG.openWorkspaceChats), loadOlder, connection, newest);
+  bar.append(button('All chats', MG.openWorkspaceChats), loadOlder, connection, archive, newest);
   const list = node('div', null, 'mw-chat-list');
   list.setAttribute('role','log');
-  list.setAttribute('aria-label', 'Booking messages');
   const form = node('form', null, 'mw-compose');
   const input = node('textarea');
   input.maxLength = 1000;
   input.rows = 2;
-  input.placeholder = 'Write a message…';
-  input.setAttribute('aria-label', 'Message about this booking');
-  const send = node('button', 'Send', 'mw-button mw-primary');
+  const send = copy(node('button', null, 'mw-button mw-primary'), 'Send');
   send.type = 'submit';
   form.append(input, send);
-  host.append(bar, list, form);
+  host.append(bar, list);
+  if (!readOnly) host.append(form);
+  function updateInputLabels() {
+    list.setAttribute('aria-label', label('Booking messages'));
+    input.placeholder = label('Write a message…');
+    input.setAttribute('aria-label', label('Message about this booking'));
+  }
+  updateInputLabels();
+  document.addEventListener('mentor-language-changed', updateInputLabels);
   list.addEventListener('scroll', markVisible, { passive:true });
   document.addEventListener('visibilitychange', handleVisibility);
   form.addEventListener('submit', event => {
     event.preventDefault();
     const body = input.value.trim();
-    if (!body) return;
+    if (!body || readOnly) return;
     const clientId = crypto.randomUUID();
     input.value = '';
     submit(clientId, body);
@@ -100,7 +111,7 @@ MG.openBookingChat = async function(row) {
   function atBottom() { return list.scrollHeight - list.scrollTop - list.clientHeight < 48; }
   function goLatest() { list.scrollTop = list.scrollHeight; newest.hidden = true; markVisible(); }
   function markVisible() {
-    if (closed || document.hidden || !atBottom()) return;
+    if (closed || readOnly || document.hidden || !atBottom()) return;
     const last = chronology().findLast(item => item.sender !== role);
     if (!last || last.id === lastMark || last.ordinal <= (metadata.seen?.[role] || 0)) return;
     lastMark = last.id;
@@ -127,7 +138,7 @@ MG.openBookingChat = async function(row) {
       bubble.append(copy);
       elements.push(bubble);
     }
-    if (!rows.length && !pending.size) elements.push(node('p', 'Start the conversation about this booking.', 'mw-empty'));
+    if (!rows.length && !pending.size) elements.push(copy(node('p', null, 'mw-empty'), readOnly ? 'No messages were exchanged.' : 'Start the conversation about this booking.'));
     for (const [clientId, item] of pending) {
       if (item.id && live[item.id]) { pending.delete(clientId); continue; }
       const bubble = node('article', null, 'mw-bubble mw-outgoing');
@@ -161,15 +172,16 @@ MG.openBookingChat = async function(row) {
     finally { loadOlder.disabled = false; }
   }
   async function submit(clientId, body) {
+    if (readOnly) return;
     pending.set(clientId, { body });
     render();
     goLatest();
     try {
       const result = await call('sendBookingMessage', { ...params, clientId, body });
-      if (closed) return;
+      if (closed || readOnly) return;
       if (live[result.id]) pending.delete(clientId);
       else pending.set(clientId, { body, id: result.id });
-    } catch { if (!closed) pending.set(clientId, { body, failed:true }); }
+    } catch { if (!closed && !readOnly) pending.set(clientId, { body, failed:true }); }
     render();
   }
   function failed(error) { if (!closed) connection.textContent = message(error); }
@@ -181,7 +193,17 @@ MG.openBookingChat = async function(row) {
     if (!Object.keys(history).length) loadOlder.hidden = Object.keys(values).length < historySize;
     render();
   }, failed));
-  stops.push(watch(path + '/state', {}, next => { if (!closed) { metadata = next || {}; render(); } }, failed));
-  stops.push(watch('.info/connected', {}, online => { if (!closed) connection.textContent = online ? 'Connected' : 'Reconnecting…'; }, failed));
+  stops.push(watch(path + '/state', {}, next => {
+    if (closed) return;
+    metadata = next || {};
+    if (metadata.closedAt && !readOnly) {
+      readOnly = true;
+      pending.clear();
+      form.remove();
+      archive.hidden = false;
+    }
+    render();
+  }, failed));
+  stops.push(watch('.info/connected', {}, online => { if (!closed) copy(connection, online ? 'Connected' : 'Reconnecting…'); }, failed));
 };
 })(window.MG, window.MG.workspaceUi);

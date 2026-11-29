@@ -102,7 +102,8 @@
         async callSecure(name, payload, expectedUid) {
           const allowed = ["getMyStudentRecord", "getMyV3Profile", "updateMyProfile", "createBooking", "createRazorpayOrder", "verifyRazorpayPayment", "adminReconcileBookingPayment", "getMySubscription", "listAvailableSubscriptionPlans", "getMyBookings", "getMyEntitlements", "cancelMySubscriptionRenewal", "sendTopicMessage", "listTopicMessages", "listSecureStudentTopicMessages", "adminSendTopicMessage", "adminSendLegacyTopicMessage", "getSecureStudentByMobile", "getMyLearningProgress", "getMyRecordings", "adminAddRecording", "updateLearningProgress", "getMyCertificates", "revokeCertificate", "listPendingBookings", "listRefundReviews", "resolveRefundReview", "listStudents", "approveBooking", "rejectBooking", "setMentorSettings", "approveLegacyPayment", "rejectLegacyPayment", "getYoutubeShowcase", "health"];
           const sessionCalls = ["getBookingSessionDashboard", "markPaidBookingNotificationRead", "manageBookingSession", "getBookingSessionLink",
-            "getBookingPaymentReceipt", "markBookingConfirmationRead", "getBookingConversation", "sendBookingMessage", "submitBookingFeedback"];
+            "getBookingPaymentReceipt", "markBookingConfirmationRead", "getBookingConversation", "sendBookingMessage", "submitBookingFeedback",
+            "listBookingResources", "publishBookingResource"];
           const appointmentCalls = ["getAppointmentAvailability", "getMentorAvailability", "updateMentorAvailability", "respondToAppointmentProposal"];
           const workspaceCalls = ["getPaymentLedger", "getStudentWorkspacePreview", "openBookingChat", "getWorkspaceChatInbox", "markBookingChatRead", "markWorkspaceNotifications"];
           if (![...allowed, ...sessionCalls, ...appointmentCalls, ...workspaceCalls].includes(name)) throw new Error("Unsupported secure operation");
@@ -319,6 +320,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   </style>
 </head>
 <body class="h-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 font-sans">
+  <p id="mentorStartup" class="mentor-startup" role="status" data-launch-text>Opening Mentor…</p>
 
   <!-- ===== Mobile Capture Overlay (fallback) ===== -->
   <div id="mobilePrompt" class="fixed inset-0 z-[100] hidden items-center justify-center bg-gradient-to-br from-slate-900 via-brand-900/80 to-slate-900 backdrop-blur-md p-4">
@@ -541,7 +543,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
           <div id="m3WelcomeCard">
             <div class="m3-eyebrow">Your Mentor learning hub</div>
             <h2>Make your next step count.</h2>
-            <p>Over a decade of real industry &amp; plant leadership. Choose a focused learning track, explore free modules, or book an instant 1-on-1 session with recordings &amp; doubt support.</p>
+            <p data-launch-text>Choose a learning topic, explore free modules, or book a one-to-one appointment.</p>
             <div id="m3WelcomeActions">
               <button type="button" id="m3FastBookToggleBtn" class="m3-path-active"><i class="fas fa-bolt mr-1 text-amber-500"></i> Fast Booking</button>
               <button type="button" id="mentorSessionsButton"><i class="fas fa-calendar-check mr-1" aria-hidden="true"></i> <span id="mentorSessionsButtonTitle">My Sessions</span></button>
@@ -593,13 +595,18 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
           <!-- Row 3: Problem Description -->
           <div>
             <label for="fbProblemInput" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">3. Briefly describe your problem</label>
-            <input type="text" id="fbProblemInput" maxlength="160" class="form-input text-sm w-full" placeholder="e.g. Excel automation with AI, Resume review, or Metalliser OD / yield issue..." />
+            <input type="text" id="fbProblemInput" maxlength="160" class="form-input text-sm w-full" placeholder="e.g. Practise an Excel workflow, review a résumé, or work through a packaging calculation" />
           </div>
 
           <div id="fastAppointmentPicker"></div>
+          <details>
+            <summary class="text-sm cursor-pointer" data-launch-text>Add preparation notes (optional)</summary>
+            <label for="fbPrepNote" class="text-xs" data-launch-text>What would help the Mentor prepare?</label>
+            <textarea id="fbPrepNote" rows="2" maxlength="500" class="form-input text-sm w-full"></textarea>
+          </details>
 
           <!-- Live Calculated Rate + Pay Now -->
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">
+          <div id="fbPaymentSummary" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">
             <div>
               <span class="text-xs text-slate-500 dark:text-slate-400 block">Calculated Fee (Live Admin Rate)</span>
               <span id="fbCalculatedPrice" class="text-xl font-black text-brand-600 dark:text-brand-400">Loading rate…</span>
@@ -610,6 +617,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
             </button>
           </div>
           <p class="text-xs text-slate-600 dark:text-slate-300">Sold by VKS Tech. <a class="underline" href="refund-cancellation.html" target="_blank" rel="noopener">Eligible refund requests within 7 days. Terms apply.</a></p>
+          <section id="secureCheckoutStatus" class="hidden mw-card space-y-2" aria-live="polite"></section>
         </div>
 
         <!-- Mentor Student Selector (Mentor Mode only) -->
@@ -738,23 +746,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
           <a href="privacy.html" class="inline-flex min-h-11 items-center underline">Privacy Policy</a>
           <a href="refund-cancellation.html" class="inline-flex min-h-11 items-center underline">Refund and Cancellation Policy</a>
         </nav>
-        <!-- In-app testimonials (shared GitHub source) -->
-        <div id="mentorTestimonials" class="mb-8">
-          <div class="flex items-end justify-between gap-3 mb-3">
-            <div>
-              <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Real outcomes</p>
-              <h3 class="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100">What learners say</h3>
-            </div>
-            <div id="mentorTestOverall" class="text-right hidden sm:block">
-              <div class="text-lg font-black text-slate-900 dark:text-white leading-none"><span id="mentorTestAvg">—</span><span class="text-xs font-semibold text-slate-400">/5</span></div>
-              <div class="text-[10px] text-slate-400"><span id="mentorTestCount">0</span> reviews</div>
-            </div>
-          </div>
-          <div id="mentorTestimonialsScroll" class="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x snap-mandatory" style="scrollbar-width:thin">
-            <div class="shrink-0 w-[85%] sm:w-72 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-sm text-slate-500">Loading stories…</div>
-          </div>
-          <p class="text-[10px] text-slate-400 mt-2">Real career paths under VKS Tech mentoring</p>
-        </div>
+
 
 
         <!-- Flexible Packaging section (hidden until picked) -->
@@ -901,12 +893,12 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
           <button type="button" data-track="career_ai" class="track-card text-left p-3 rounded-xl border-2 border-brand-500 bg-brand-50 dark:bg-brand-900/20">
             <div class="font-bold text-sm">Career &amp; AI Track</div>
             <div class="text-xs text-slate-500 mt-0.5">AI tools, Excel, career, freelancing, soft skills…</div>
-            <div class="text-sm font-extrabold text-brand-600 mt-1" data-track-rate="career_ai">₹699 / hour</div>
+            <div class="text-sm font-extrabold text-brand-600 mt-1" data-track-rate="career_ai">See live price</div>
           </button>
           <button type="button" data-track="packaging" class="track-card text-left p-3 rounded-xl border-2 border-slate-200 dark:border-slate-600">
             <div class="font-bold text-sm">Flexible Packaging Expert</div>
             <div class="text-xs text-slate-500 mt-0.5">Capacity, yield, metalliser, 5S, ₹/sqm, plant issues…</div>
-            <div class="text-sm font-extrabold text-orange-600 mt-1" data-track-rate="packaging">₹799 / hour</div>
+            <div class="text-sm font-extrabold text-orange-600 mt-1" data-track-rate="packaging">See live price</div>
           </button>
         </div>
       </div>
@@ -1019,10 +1011,10 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <div id="pricingAdminModal" class="fixed inset-0 z-[9998] hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="font-bold text-lg">Rates &amp; Razorpay links</h3>
+        <h3 class="font-bold text-lg">Rates &amp; Availability</h3>
         <button type="button" id="closePricingAdmin" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700"><i class="fas fa-times"></i></button>
       </div>
-      <p class="text-xs text-slate-500">Admin +91 8929397949 only. Edit ₹/hour, discounts, and paste Razorpay links. Save → live for all students.</p>
+      <p class="text-xs text-slate-500">Edit hourly rates, package discounts, and working hours for both learning tracks.</p>
       <div id="pricingAdminFields" class="space-y-4"></div>
       <button type="button" id="savePricingAdmin" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold">Save to Firebase</button>
       <section id="mentorAvailability" class="av-admin"></section>
@@ -1049,7 +1041,11 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <script src="js/mg-payment-ledger.js"></script>
   <script src="js/mg-profile.js"></script>
   <script src="js/mg-i18n.js"></script>
-<script src="js/mg-app.js"></script>
+  <script>window.MG.requireVerifiedPricing = true;</script>
+  <script src="js/mg-launch-text.js"></script>
+  <script src="js/mg-topic-copy.js"></script>
+  <script src="js/mg-router.js"></script>
+  <script src="js/mg-app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

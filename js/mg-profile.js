@@ -2,11 +2,23 @@
 (function (MG) {
 'use strict';
 
+const localAvatarKey = uid => 'mentor-device-avatar:' + uid;
+const imageData = value => typeof value === 'string' && value.length < 250000 &&
+  /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+\/]+=*$/i.test(value);
+
 MG.getProfile = function (mobile) {
   mobile = mobile || MG.state.mobile;
   try {
     var d = MG.loadUserData(mobile) || {};
-    return d.profile || {};
+    const profile = d.profile || {};
+    const user = window.MentorFB?.auth?.currentUser;
+    const own = MG.SECURE_DATA_ENABLED && user?.uid && !user.isAnonymous &&
+      mobile === MG.state.mobile && MG.firebasePhone?.(user) === mobile;
+    if (!own) return profile;
+    const local = localStorage.getItem(localAvatarKey(user.uid));
+    if (imageData(local)) return { ...profile, photoURL:local };
+    if (imageData(profile.photoURL)) localStorage.setItem(localAvatarKey(user.uid), profile.photoURL);
+    return profile;
   } catch (e) { return {}; }
 };
 
@@ -35,8 +47,8 @@ MG.openProfileModal = function () {
     '<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-5 border border-slate-200 dark:border-slate-600">' +
     '<div class="flex items-center justify-between mb-4">' +
     '<h3 class="text-base font-bold text-slate-900 dark:text-white">Your profile</h3>' +
-    '<button type="button" id="profileModalClose" class="text-slate-400 text-xl px-1">&times;</button></div>' +
-    '<p class="text-xs text-slate-500 mb-3">+91 ' + mobile + ' · all fields optional</p>' +
+    '<button type="button" id="profileModalClose" aria-label="Close" class="text-slate-400 text-xl px-1">&times;</button></div>' +
+    '<p class="text-xs text-slate-500 mb-3">+91 ' + mobile + ' · <span>All fields are optional.</span></p>' +
     '<div class="flex flex-col items-center gap-2 mb-4">' +
     '<div id="profileAvatarPreview" class="w-20 h-20 rounded-full bg-brand-600 text-white flex items-center justify-center text-2xl font-bold overflow-hidden border-2 border-white shadow">' +
     (p.photoURL ? '<img src="' + p.photoURL + '" class="w-full h-full object-cover"/>' : ((p.name || 'U').charAt(0).toUpperCase())) +
@@ -83,7 +95,8 @@ MG.openProfileModal = function () {
     '<button type="button" id="profileSaveBtn" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold">Save profile</button>' +
     '</div>';
   document.body.appendChild(modal);
-  function close() { try { modal.remove(); } catch (e) {} }
+  window.MentorLocale?.scan(modal);
+  function close() { modal.remove(); MG.closeMentorRoute?.('profile'); }
   modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
   document.getElementById('profileModalClose').onclick = close;
   var prof = document.getElementById('pfProf');
@@ -152,6 +165,7 @@ MG.openProfileModal = function () {
   };
 
   document.getElementById('profileSaveBtn').onclick = async function () {
+    const uid = window.MentorFB?.auth?.currentUser?.uid;
     var profile = {
       name: (document.getElementById('pfName').value || '').trim(),
       dob: document.getElementById('pfDob').value || '',
@@ -160,7 +174,7 @@ MG.openProfileModal = function () {
       company: (document.getElementById('pfCompany').value || '').trim(),
       email: (document.getElementById('pfEmail').value || '').trim()
     };
-    if (pendingDataUrl) {
+    if (pendingDataUrl && !MG.SECURE_DATA_ENABLED) {
       profile.photoURL = pendingDataUrl; // local/data URL fallback; Storage upload when configured
       try {
         if (window.MentorFB && window.MentorFB.uploadProfilePhoto) {
@@ -180,10 +194,17 @@ MG.openProfileModal = function () {
         await window.MentorFB.callSecure('updateMyProfile', {
           name: profile.name, email: profile.email, dob: profile.dob,
           education: profile.education, profession: profile.profession, company: profile.company
-        });
+        }, uid);
       } catch (eProfile) {
         MG.showToast((eProfile && eProfile.message) || 'Secure profile update failed.');
         return;
+      }
+    }
+    if (MG.SECURE_DATA_ENABLED) {
+      if (!uid || window.MentorFB?.auth?.currentUser?.uid !== uid || mobile !== MG.state.mobile) return;
+      if (imageData(pendingDataUrl)) {
+        try { localStorage.setItem(localAvatarKey(uid), pendingDataUrl); } catch {}
+        profile.photoURL = pendingDataUrl;
       }
     }
     MG.saveProfileLocal(mobile, profile);

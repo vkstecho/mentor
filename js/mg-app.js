@@ -83,6 +83,7 @@ MG.init = async function() {
   // Shared sessions can prefill OTP sign-in in secure mode.
   let detected = MG.parentManPowerMobile() || MG.getSiteAuthMobile() || MG.detectMobile();
   if (MG.SECURE_DATA_ENABLED || MG.SECURE_BOOKINGS_ENABLED) {
+    if (MG.openPublicMentorRoute?.()) return;
     MG.showVerifiedSignIn(detected);
     return;
   }
@@ -126,6 +127,7 @@ MG.init = async function() {
 MG.showVerifiedSignIn = function(mob) {
   appStart++;
   MG.$('#app')?.classList.add('hidden');
+  MG.$('#mentorStartup')?.remove();
   const prompt = MG.$('#mobilePrompt');
   const alreadyShowing = prompt?.classList.contains('flex');
   prompt?.classList.remove('hidden');
@@ -225,8 +227,13 @@ MG.startApp = async function(mob) {
   MG.$('#mobilePrompt').classList.add('hidden');
   MG.$('#mobilePrompt').classList.remove('flex');
   MG.$('#app').classList.remove('hidden');
+  MG.signedInMentorRoute?.();
+  MG.$('#mentorStartup')?.remove();
   MG.renderCatalog();
-  void MG.startWorkspace?.().catch(() => {});
+  const workspaceReady = MG.startWorkspace?.().catch(() => {});
+  if (['chats','payments','profile'].includes(MG.currentMentorRoute?.().view)) await workspaceReady;
+  if (run !== appStart) return;
+  MG.renderMentorRoute?.();
   try { MG.renderFreePackSection(); } catch (eF) {}
   // Then refresh from Firebase
   try {
@@ -242,6 +249,7 @@ MG.startApp = async function(mob) {
     try { MG.renderFreePackSection(); } catch (eF2) {}
   } catch (e) {}
   if (run !== appStart) return;
+  MG.renderMentorRoute?.({ focus:false, retryTopic:true });
   try { if (MG.handleMentorDeepLink) MG.handleMentorDeepLink(); } catch (eDL) {}
 }
 
@@ -721,9 +729,15 @@ if (false && _bb) _bb.addEventListener('click', () => {
   if (savePr) savePr.addEventListener('click', function(){ (window.savePricingAdmin||MG.savePricingAdmin)(); });
 
   // Workspace
-  var _btc = MG.$('#backToCatalog'); if (_btc) _btc.addEventListener('click', function(){ MG.backToCatalog(); });
+  var _btc = MG.$('#backToCatalog'); if (_btc) _btc.addEventListener('click', function(){
+    const selected = MG.TOPICS?.find(topic => topic.id === MG.state.currentTopicId);
+    if (MG.navigate) MG.navigate({ view:'track', track:selected?.track });
+    else MG.backToCatalog();
+  });
   MG.$('#bookMoreBtn').addEventListener('click', () => {
-    if (MG.state.currentTopicId) MG.openBooking(MG.state.currentTopicId);
+    if (!MG.state.currentTopicId) return;
+    if (MG.navigate && MG.SECURE_BOOKINGS_ENABLED) MG.navigate({ view:'book', topic:MG.state.currentTopicId });
+    else MG.openBooking(MG.state.currentTopicId);
   });
   var _ar = MG.$('#addRecBtn'); if (_ar) _ar.addEventListener('click', function(){ MG.addRecording(); });
   var _sc = MG.$('#sendChatBtn'); if (_sc) _sc.addEventListener('click', function(){ MG.sendChat(); });
@@ -735,14 +749,11 @@ if (false && _bb) _bb.addEventListener('click', () => {
 
 // Boot
 document.addEventListener('DOMContentLoaded', function () {
-  void MG.init().catch(error => console.warn('[Mentor] initialization failed', error?.code || 'unavailable'));
-  try {
-    var appEl = document.getElementById('app');
-    var mp = document.getElementById('mobilePrompt');
-    if (mp && appEl && appEl.classList.contains('hidden') && mp.classList.contains('hidden')) {
-      mp.classList.remove('hidden'); mp.classList.add('flex');
-    }
-  } catch (e2) {}
+  void MG.init().catch(error => {
+    console.warn('[Mentor] initialization failed', error?.code || 'unavailable');
+    const pending = document.getElementById('mentorStartup');
+    if (pending) pending.textContent = MG.launchText?.('Mentor could not start. Reload to try again.') || 'Mentor could not start. Reload to try again.';
+  });
   try { MG.loadTrackSettings(); } catch (e) {}
   try { MG.initMentorPwaUi();
   try { MG.initProfileUi(); } catch (e) {} } catch (e) {}
@@ -750,7 +761,6 @@ document.addEventListener('DOMContentLoaded', function () {
     if (MG.state && MG.state.data && MG.ensureProgressFields) MG.ensureProgressFields(MG.state.data);
   } catch (eP) {}
   try { MG.renderFreePackSection(); } catch (e) {}
-  try { if (MG.handleMentorDeepLink) MG.handleMentorDeepLink(); } catch (eDL) {}
 });
 
 })(window.MG = window.MG || {});

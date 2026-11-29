@@ -5,6 +5,9 @@
 'use strict';
 // ========== Workspace ==========
 MG.openWorkspace = function(topicId) {
+  if (MG.navigate && !MG.isRenderingMentorRoute?.() && MG.currentMentorRoute?.().topic !== topicId) {
+    return MG.navigate({ view:'topic', topic:topicId });
+  }
   // SECURITY: Only allow entry if topic is unlocked OR user is mentor
   const isUnlocked = !!(MG.state.data && MG.state.data.unlocked && MG.state.data.unlocked[topicId]);
   if (!isUnlocked && !MG.state.isMentor) {
@@ -334,15 +337,10 @@ MG.openPricingAdmin = function() {
         return;
       }
       var playVal = String(MG._playStoreUrl || '').replace(/"/g, '&quot;');
-      host.innerHTML = '<div class="p-3 rounded-xl border border-amber-200 dark:border-amber-800 space-y-2 bg-amber-50/60 dark:bg-amber-900/20">' +
-        '<div class="font-bold text-sm">How to set Razorpay</div>' +
-        '<ol class="text-[11px] text-slate-600 dark:text-slate-300 list-decimal pl-4 space-y-1">' +
-        '<li>In Razorpay → Payment Links: create a link for the amount (e.g. ₹699 / ₹799).</li>' +
-        '<li><b>Important:</b> turn ON <b>“Accept multiple payments from a single link”</b> (or create a fresh link after each student pays). A one-time link shows <b>Payment Completed</b> and blocks the next student.</li>' +
-        '<li>Copy the link (<code>rzp.io/...</code>) and paste below per track.</li>' +
-        '<li>Change <b>hourly rate</b> anytime — booking total recalculates. Link can be a fixed-amount page matching that rate × hours, or one general link.</li>' +
-        '<li>Save → all students see new rates &amp; Pay button uses new links.</li>' +
-        '</ol></div>' +
+      host.innerHTML = '<p class="text-sm text-slate-600 dark:text-slate-300">' +
+        (MG.SECURE_BOOKINGS_ENABLED
+          ? 'The booking server calculates prices and creates the Razorpay order for each selected appointment.'
+          : 'Configure hourly rates and the payment link for each learning track.') + '</p>' +
         '<div class="p-3 rounded-xl border border-emerald-200 dark:border-emerald-800 space-y-2 bg-emerald-50/50 dark:bg-emerald-900/20">' +
         '<div class="font-bold text-sm">Play Store link (optional)</div>' +
         '<label class="text-xs block">URL<input type="url" id="adminPlayStoreUrl" class="form-input text-sm mt-1" placeholder="https://play.google.com/store/apps/details?id=..." value="' + playVal + '" /></label>' +
@@ -357,11 +355,10 @@ MG.openPricingAdmin = function() {
           '<p class="text-[10px] text-slate-500 admin-preview">1h ≈ ₹' + r.toLocaleString('en-IN') +
           ' · 3h (−' + d3 + '%) ≈ ₹' + Math.round(r * 3 * (1 - d3 / 100)).toLocaleString('en-IN') +
           ' · 5h (−' + d5 + '%) ≈ ₹' + Math.round(r * 5 * (1 - d5 / 100)).toLocaleString('en-IN') + '</p>' +
-          '<label class="text-xs block">Razorpay payment link<input type="url" class="form-input text-sm admin-link mt-1" value="' + MG.esc(tr.paymentLink || '') + '" placeholder="https://rzp.io/rzp/..." /></label>' +
-          '<p class="text-[10px] text-slate-400">Paste any Razorpay Payment Link / Page URL for this track. Students tap “Pay Now” → this URL.</p>' +
+          (MG.SECURE_BOOKINGS_ENABLED ? '' : '<label class="text-xs block">Legacy payment link<input type="url" class="form-input text-sm admin-link mt-1" value="' + MG.esc(tr.paymentLink || '') + '" /></label>') +
           '<div class="grid grid-cols-2 gap-2">' +
-          '<label class="text-xs block">3h discount %<input type="number" class="form-input text-sm admin-d3 mt-1" value="' + d3 + '" min="0" max="90" /></label>' +
-          '<label class="text-xs block">5h discount %<input type="number" class="form-input text-sm admin-d5 mt-1" value="' + d5 + '" min="0" max="90" /></label>' +
+          '<label class="text-xs block">3h discount %<input type="number" class="form-input text-sm admin-d3 mt-1" value="' + d3 + '" min="0" max="50" /></label>' +
+          '<label class="text-xs block">5h discount %<input type="number" class="form-input text-sm admin-d5 mt-1" value="' + d5 + '" min="0" max="50" /></label>' +
           '</div>' +
           '<label class="text-xs block">Suggested topics (one per line)<textarea class="form-input text-sm admin-topics mt-1" rows="4">' + MG.esc((tr.topics || []).join('\n')) + '</textarea></label>' +
           '</div>';
@@ -405,7 +402,7 @@ MG.savePricingAdmin = async function() {
   document.querySelectorAll('[data-admin-track]').forEach(function (box) {
     var id = box.getAttribute('data-admin-track');
     var rate = parseInt(box.querySelector('.admin-rate').value, 10) || MG.DEFAULT_TRACKS[id].hourlyRate;
-    var link = (box.querySelector('.admin-link').value || '').trim();
+    var link = box.querySelector('.admin-link')?.value.trim() || MG.TRACKS[id]?.paymentLink;
     var d3 = parseInt(box.querySelector('.admin-d3').value, 10) || 0;
     var d5 = parseInt(box.querySelector('.admin-d5').value, 10) || 0;
     var topics = (box.querySelector('.admin-topics').value || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);

@@ -78,3 +78,5 @@
 }
 .public-info thead { background: #eef4fb; }
 .public-info [hidden] { display: none; }
+.public-language { min-height: 44px; border: 1px solid #d6dfec; border-radius: .5rem; background: #fff; padding: .4rem .65rem; color: #1749a4; cursor: pointer; }
+:lang(hi) body { font-family: "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif; }

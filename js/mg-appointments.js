@@ -14,9 +14,13 @@ const range = (start, end) => timeOf(start) + '–' + timeOf(end) + ' IST';
 const stamp = (start, end) => weekday.format(start) + ' · ' + range(start, end);
 MG.formatAppointment = stamp;
 
+const putLabel = (node, label) => {
+  if (window.MentorLocale) node.replaceChildren(window.MentorLocale.label(label));
+  else node.textContent = label;
+};
 const element = (tag, label, classes) => {
   const node = document.createElement(tag);
-  if (label != null) node.textContent = label;
+  if (label != null) putLabel(node, label);
   if (classes) node.className = classes;
   return node;
 };
@@ -64,7 +68,9 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
 
   function renderSelection() {
     times.querySelectorAll('[data-slot]').forEach(item => item.setAttribute('aria-pressed', String(Number(item.dataset.slot) === chosen?.startsAt)));
-    selection.textContent = chosen ? 'Selected · ' + stamp(chosen.startsAt, chosen.endsAt) : 'Choose an available time.';
+    if (chosen) selection.textContent = 'Selected · ' + stamp(chosen.startsAt, chosen.endsAt);
+    else putLabel(selection, 'Choose an available time.');
+    options.onSelection?.(chosen?.startsAt || null);
   }
 
   function setHold(appointment) {
@@ -86,7 +92,7 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
         refresh('Your slot hold expired. Choose an available time.');
       }, hold.expiresAt - Date.now() + 20);
     } else if (hold?.status === 'payment_pending') {
-      status.textContent = 'This slot is reserved while payment is resolved.';
+      putLabel(status, 'This slot is reserved while payment is resolved.');
     }
   }
 
@@ -103,7 +109,7 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
     const selectedDate = date.value;
     const hours = getHours();
     previous.disabled = busy || selectedDate <= today();
-    status.textContent = 'Checking availability…';
+    putLabel(status, 'Checking availability…');
     times.setAttribute('aria-busy', 'true');
     try {
       const model = await api('getAppointmentAvailability', { date: selectedDate, hours,
@@ -123,9 +129,10 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
         return item;
       }));
       times.replaceChildren(...model.groups.map(group => {
-        const section = element('section', null, 'av-group');
+        const section = element('details', null, 'av-group');
+        section.open = true;
         const grid = element('div', null, 'av-time-grid');
-        section.append(element('h5', group.label + ' Sessions'), grid);
+        section.append(element('summary', group.label + ' Sessions', 'av-group-title'), grid);
         group.slots.forEach(slot => {
           const node = button(range(slot.startsAt, slot.endsAt), () => {
             if (chosen?.startsAt !== slot.startsAt) setHold(null);
@@ -141,8 +148,8 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
         return section;
       }));
       renderSelection();
-      status.textContent = message || (old && !chosen ? 'That time is no longer available. Choose another slot.'
-        : !slots.some(allowed) ? 'No slots available on this date.' : '');
+      putLabel(status, message || (old && !chosen ? 'That time is no longer available. Choose another slot.'
+        : !slots.some(allowed) ? 'No slots available on this date.' : ''));
       if (hold && chosen && !message) setHold(hold);
     } catch (error) {
       if (request !== serial) return;
@@ -157,6 +164,13 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
   date.addEventListener('change', () => refresh());
   host.appointmentPicker = {
     refresh,
+    restore(timestamp) {
+      if (Number.isSafeInteger(timestamp) && timestamp > Date.now()) {
+        date.value = dateOf(timestamp);
+        chosen = { startsAt:timestamp };
+      }
+      return refresh();
+    },
     getSelection: () => chosen?.startsAt > Date.now() ? chosen.startsAt : null,
     busy(value) {
       busy = value;
@@ -230,7 +244,9 @@ MG.openMentorAvailability = function() {
     load();
   }));
   controls.firstChild.setAttribute('aria-label', 'Previous month');
+  window.MentorLocale?.attribute(controls.firstChild, 'aria-label', 'Previous month');
   controls.children[2].setAttribute('aria-label', 'Next month');
+  window.MentorLocale?.attribute(controls.children[2], 'aria-label', 'Next month');
   const title = element('h3', 'Availability & Time Off', 'av-admin-title');
   host.append(title, element('p', 'Monday–Sunday · 07:00–12:00 · 14:00–19:00 · 21:00–23:00 IST · 15-minute gap between sessions', 'av-muted'),
     controls, grid, legend, status, appointments, dayCapacity, upcoming, form, conflicts, timeOff, settings);
@@ -251,7 +267,7 @@ MG.openMentorAvailability = function() {
   form.addEventListener('input', () => conflicts.replaceChildren());
   function edit(item) {
     editing = item?.id;
-    formTitle.textContent = item ? 'Edit time off' : 'Add time off';
+    putLabel(formTitle, item ? 'Edit time off' : 'Add time off');
     from.min = item?.from < dateOf(Date.now()) ? item.from : dateOf(Date.now());
     from.value = item?.from || (current < from.min ? from.min : current);
     to.value = item?.to || from.value;
@@ -273,7 +289,7 @@ MG.openMentorAvailability = function() {
   }
   async function load(message = '') {
     const request = ++sequence;
-    status.textContent = 'Loading calendar…';
+    putLabel(status, 'Loading calendar…');
     try {
       const model = await api('getMentorAvailability', { date: current });
       if (request !== sequence) return;

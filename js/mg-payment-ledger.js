@@ -1,6 +1,8 @@
 (function (MG, ui) {
 'use strict';
 const { node, button, state, time, money, day, call, openPanel, errorPanel, message, skeleton, id } = ui;
+const locale = window.MentorLocale;
+const translated = (tag, label, css) => ui.copy(node(tag, null, css), label);
 const statuses = { paid:'Payment verified', verification_pending:'Verification pending', unpaid:'Unpaid', failed:'Payment failed',
   abandoned:'Abandoned', refunded:'Refunded', refund_review:'Refund requires review',
   manual_pending:'Manual claim pending', manual_approved:'Manual claim approved', manual_rejected:'Manual claim rejected' };
@@ -22,7 +24,7 @@ function download(rows) {
 }
 const field = (name, control) => {
   const wrapper = node('label', null, 'mw-field');
-  wrapper.append(node('span', name), control);
+  wrapper.append(translated('span', name), control);
   return wrapper;
 };
 function input(type, value) {
@@ -33,12 +35,12 @@ function input(type, value) {
 }
 const refs = row => {
   const details = node('details', null, 'mw-references');
-  details.append(node('summary', 'References'));
+  details.append(translated('summary', 'References'));
   for (const [title, key] of [['Booking','bookingId'],['Payment','paymentId'],['Order','orderId']]) {
     if (!row[key]) continue;
     const line = node('div');
     line.append(node('code', title + ' · ' + row[key]), button('Copy', async event => {
-      try { await navigator.clipboard.writeText(row[key]); event.currentTarget.textContent = 'Copied'; } catch {}
+      try { await navigator.clipboard.writeText(row[key]); event.currentTarget.replaceChildren(locale?.label('Copied') || 'Copied'); } catch {}
     }));
     details.append(line);
   }
@@ -56,7 +58,7 @@ function record(row, refresh, allowActions) {
   if (row.appointmentStart) left.append(node('p', 'Appointment · ' + MG.formatAppointment(row.appointmentStart, row.appointmentEnd)));
   if (row.refundedAt) left.append(node('p', 'Refund registered · ' + time(row.refundedAt)));
   const amount = node('div', null, 'mw-ledger-amount');
-  amount.append(node('strong', money(row.amountPaise)), node('span', statuses[row.status] || row.status, 'mw-status'), node('small', source[row.source]));
+  amount.append(node('strong', money(row.amountPaise)), translated('span', statuses[row.status] || row.status, 'mw-status'), translated('small', source[row.source]));
   card.append(left, amount);
   if (row.bookingId || row.paymentId || row.orderId) card.append(refs(row));
   const actions = node('div', null, 'mw-actions');
@@ -100,7 +102,7 @@ function record(row, refresh, allowActions) {
 
 async function subscription(host) {
   const area = node('details', null, 'mw-subscriptions');
-  area.append(node('summary', 'Subscriptions'));
+  area.append(translated('summary', 'Subscriptions'));
   const body = node('div');
   area.append(body);
   host.append(area);
@@ -110,11 +112,11 @@ async function subscription(host) {
     try {
       const [current, plans] = await Promise.all([call('getMySubscription'),call('listAvailableSubscriptionPlans')]);
       const sub = current?.subscription || current;
-      body.replaceChildren(node('p', sub?.expiresAt ? 'Current access until ' + time(sub.expiresAt) : 'No active subscription.'));
+      body.replaceChildren(sub?.expiresAt ? node('p', 'Current access until ' + time(sub.expiresAt)) : translated('p', 'No active subscription.'));
       if (sub?.expiresAt && !sub.cancelAtPeriodEnd) body.append(button('Cancel renewal', async () => {
         try {
-          if (!window.confirm('Cancel future renewal while keeping the current access period?')) return;
-          await call('cancelMySubscriptionRenewal'); body.append(node('p', 'Renewal cancelled.'));
+          if (!window.confirm(MG.launchText?.('Cancel future renewal while keeping the current access period?') || 'Cancel future renewal while keeping the current access period?')) return;
+          await call('cancelMySubscriptionRenewal'); body.append(translated('p', 'Renewal cancelled.'));
         } catch (error) { body.append(node('p', message(error), 'mw-error')); }
       }));
       for (const plan of (Array.isArray(plans) ? plans : Object.values(plans?.plans || plans || {}))) {
@@ -138,14 +140,15 @@ MG.openPaymentLedger = function(options = {}) {
   const form = node('form', null, 'mw-filters');
   const search = input('search', options.search);
   search.placeholder = 'Name, mobile or reference';
+  locale?.attribute(search, 'placeholder', search.placeholder);
   const from = input('date', options.from ?? (admin && options.status !== 'refund_review' ? day.format(Date.now() - 29 * 86400000) : ''));
   const to = input('date', options.to ?? (admin && options.status !== 'refund_review' ? day.format(Date.now()) : ''));
   const status = node('select');
   for (const [value, text] of [['','All payment states'],...Object.entries(statuses)]) {
-    const item = node('option', text); item.value = value; status.append(item);
+    const item = translated('option', text); item.value = value; status.append(item);
   }
   status.value = options.status || '';
-  const submit = node('button', 'Apply filters', 'mw-button mw-primary');
+  const submit = translated('button', 'Apply filters', 'mw-button mw-primary');
   submit.type = 'submit';
   const exportStatus = node('p', '', 'mw-error');
   const exportButton = button('Export filtered CSV', async () => {
@@ -174,11 +177,11 @@ MG.openPaymentLedger = function(options = {}) {
         for (const [label, value] of [['Verified payments',money(result.summary.verifiedPaise)],['Awaiting approval',result.summary.awaitingApproval],
           ['Verification pending',result.summary.verifying],['Failed / unpaid',result.summary.unpaid],
           ['Refund review',result.summary.refundReview],['Refunded',result.summary.refunded]]) {
-          const item = node('div', null, 'mw-metric'); item.append(node('span',label),node('strong',value)); grid.append(item);
+          const item = node('div', null, 'mw-metric'); item.append(translated('span',label),node('strong',value)); grid.append(item);
         }
         host.append(grid);
       }
-      if (!result.records.length) host.append(node('p', 'No payments match these filters.', 'mw-empty'));
+      if (!result.records.length) host.append(translated('p', 'No payments match these filters.', 'mw-empty'));
       else host.append(...result.records.map(row => record(row, load, true)));
       const paging = node('div', null, 'mw-actions mw-paging');
       const back = button('Previous', () => { page--; load(); });

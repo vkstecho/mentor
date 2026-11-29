@@ -4,10 +4,16 @@
 const ist = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 const platforms = { google_meet: 'Google Meet', microsoft_teams: 'Microsoft Teams', zoom: 'Zoom' };
 let panel, content, status, dashboard, tab = 'bookings', activeId = '', seenByActor, scope;
+let selectedGroup = '';
 const el = (tag, value, classes) => {
   const node = document.createElement(tag);
   if (value != null) node.textContent = value;
   if (classes) node.className = classes;
+  return node;
+};
+const copy = (node, value) => {
+  if (window.MentorLocale) node.replaceChildren(window.MentorLocale.label(value));
+  else node.textContent = value;
   return node;
 };
 const pad = 'px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm';
@@ -37,7 +43,7 @@ function announce(message) {
 }
 
 function action(host, label, handler, classes = pad) {
-  const button = el('button', label, classes);
+  const button = copy(el('button', null, classes), label);
   button.type = 'button';
   button.addEventListener('click', async () => {
     button.disabled = true;
@@ -64,7 +70,7 @@ function contact(row) {
 }
 
 function field(form, label, tag, name, value, type) {
-  const wrapper = el('label', label, 'block text-sm');
+  const wrapper = copy(el('label', null, 'block text-sm'), label);
   const input = el(tag, null, 'block w-full mt-1 bg-transparent ' + pad);
   input.name = name;
   if (type) input.type = type;
@@ -175,6 +181,7 @@ async function conversation(host, row) {
     list.appendChild(item);
   });
   host.appendChild(list);
+  if (row.session?.status === 'completed') return;
   const box = field(host, 'Message about this booking', 'textarea', 'message');
   box.maxLength = 1000;
   action(host, 'Send message', async () => {
@@ -184,23 +191,108 @@ async function conversation(host, row) {
   });
 }
 
+const outcomeText = {
+  awaiting_outcome: 'Past appointment · awaiting outcome', needs_review: 'Outcome needs review',
+  pending_approval: 'Awaiting Mentor approval', confirmed_unscheduled: 'Awaiting a confirmed time',
+  confirmed_awaiting_link: 'Awaiting meeting link', confirmed_ready: 'Meeting link available',
+  rescheduling: 'Rescheduling requested', in_progress:'Scheduled time in progress'
+};
+
+function category(row) {
+  const lifecycle = row.lifecycle;
+  if (lifecycle === 'refunded' || lifecycle === 'cancelled' || row.status === 'rejected' || row.paymentStatus === 'refunded') return 'closed';
+  if (lifecycle === 'completed' || row.session?.status === 'completed') return 'completed';
+  if (['awaiting_outcome', 'needs_review', 'rescheduling', 'confirmed_unscheduled'].includes(lifecycle)) return 'outcome';
+  if (lifecycle === 'pending_payment' || row.paymentStatus !== 'paid' || !row.paymentFinalizedAt) return 'payment';
+  if (lifecycle === 'pending_approval' || row.status === 'pending') return 'approval';
+  return 'upcoming';
+}
+
+async function learningResources(host, row) {
+  const items = await call('listBookingResources', params(row));
+  host.replaceChildren(el('h4', 'Learning resources', 'font-semibold'));
+  if (!items.length) host.appendChild(el('p', 'The Mentor has not shared resources for this booking yet.', 'text-sm'));
+  for (const item of items) {
+    let url;
+    try { url = new URL(item.url); } catch { continue; }
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) continue;
+    const entry = el('div', null, 'rounded-lg border p-2');
+    const link = el('a', item.title, 'underline break-words');
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    entry.append(link, el('p', item.kind, 'text-xs'));
+    if (item.note) entry.appendChild(el('p', item.note, 'text-sm whitespace-pre-wrap break-words'));
+    host.appendChild(entry);
+  }
+  if (!scope.admin) return;
+
+  const form = el('form', null, 'space-y-2 border-t pt-2');
+  const title = field(form, 'Resource title', 'input', 'resource-title', '', 'text');
+  title.maxLength = 120;
+  const url = field(form, 'HTTPS link', 'input', 'resource-url', '', 'url');
+  const kind = field(form, 'Resource type', 'select', 'resource-kind');
+  for (const value of ['video', 'recording', 'document', 'link']) {
+    const option = el('option', value);
+    option.value = value;
+    kind.appendChild(option);
+  }
+  const note = field(form, 'Note (optional)', 'textarea', 'resource-note');
+  note.maxLength = 700;
+  const resourceId = crypto.randomUUID();
+  form.appendChild(el('p', 'Share only resources and recordings you have permission to share.', 'text-xs'));
+  action(form, 'Publish resource', async () => {
+    await call('publishBookingResource', { ...params(row), resourceId, title:title.value.trim(), url:url.value.trim(),
+      kind:kind.value, note:note.value.trim() });
+    await learningResources(host, row);
+    announce('Resource shared with the student.');
+  });
+  form.addEventListener('submit', event => event.preventDefault());
+  host.appendChild(form);
+}
+
+function renderOutcome(host, row) {
+  host.replaceChildren(el('h4', 'Record the actual session outcome', 'font-semibold'));
+  const notes = field(host, 'Outcome notes (optional)', 'textarea', 'outcome-notes');
+  notes.maxLength = 700;
+  action(host, 'Confirm delivered session', async () => {
+    if (!window.confirm('Confirm that the session was delivered. This closes the booking chat.')) return;
+    await call('manageBookingSession', { ...params(row), operation:'complete', confirmed:true, notes:notes.value });
+    await openPanel('bookings', row.id);
+    announce('Session completed. The conversation is read-only.');
+  });
+  const reason = field(host, 'Reason for review', 'select', 'review-reason');
+  for (const [value, label] of [['did_not_attend','Student did not attend'], ['mentor_unavailable','Mentor could not deliver'], ['other','Other outcome']]) {
+    const option = el('option', label);
+    option.value = value;
+    reason.appendChild(option);
+  }
+  action(host, 'Save for review', async () => {
+    if (!window.confirm('Record this outcome for review? The payment will not change.')) return;
+    await call('manageBookingSession', { ...params(row), operation:'review_outcome', confirmed:true, reason:reason.value, notes:notes.value });
+    await openPanel('bookings', row.id);
+    announce('Outcome recorded for rescheduling or refund review.');
+  });
+}
+
 function renderBooking(row) {
   const card = el('article', null, cardClass);
   card.dataset.bookingId = row.id;
   const label = MG.bookingPaymentLabel(row);
   const eligible = row.paymentStatus === 'paid' && row.paymentFinalizedAt && ['pending', 'approved'].includes(row.status);
-  const appointment = row.appointment || row.session;
+  const appointment = row.appointment || row.session || (row.appointmentStart && { startsAt:row.appointmentStart, endsAt:row.appointmentEnd });
+  const closedChat = row.lifecycle === 'completed' || row.session?.status === 'completed';
   const presentation = row.session?.status === 'completed' ? 'Completed' : row.status === 'rejected' || row.appointment?.status === 'cancelled' ? 'Cancelled'
     : row.appointment?.proposal ? 'Rescheduling requested' : row.appointment?.status === 'needs_reschedule' ? 'Replacement appointment required'
     : row.status === 'approved' && appointment?.startsAt ? 'Appointment confirmed'
     : appointment?.status === 'booked' ? 'Appointment reserved' : appointment?.startsAt ? 'Appointment selected' : 'Session unscheduled';
-  const lifecycle = row.status === 'pending' && eligible && row.appointment?.status !== 'needs_reschedule'
+  const lifecycle = outcomeText[row.lifecycle] || (row.status === 'pending' && eligible && row.appointment?.status !== 'needs_reschedule'
     ? 'Awaiting Mentor approval' : row.status === 'approved' && appointment?.startsAt && row.session?.status !== 'completed'
-      ? row.session?.status === 'scheduled' ? 'Meeting link available' : 'Awaiting meeting link' : '';
+      ? row.session?.status === 'scheduled' ? 'Meeting link available' : 'Awaiting meeting link' : '');
   card.append(el('h3', trackLabel(row), 'font-bold'), el('p', row.topic, 'break-words'),
     el('p', MG.formatBookingDuration(row.hours) + ' · ' + money(row.amount), 'text-sm'));
   const pills = el('div', null, 'mw-status-list');
-  [label, presentation, lifecycle].filter(Boolean).forEach(value => pills.appendChild(el('span', value)));
+  [label, presentation, lifecycle].filter(Boolean).forEach(value => pills.appendChild(copy(el('span'), value)));
   card.appendChild(pills);
   card.appendChild(MG.renderWorkspaceReferences ? MG.renderWorkspaceReferences({ bookingId:row.id, paymentId:row.paymentId, orderId:row.paymentOrderId })
     : el('p', 'Booking reference: ' + row.id, 'text-xs break-all'));
@@ -208,6 +300,7 @@ function renderBooking(row) {
   if (appointment?.startsAt) card.appendChild(el('p', MG.formatAppointment(appointment.startsAt, appointment.endsAt), 'font-semibold text-sm'));
   if (row.session?.platform) card.appendChild(el('p', platforms[row.session.platform], 'text-sm'));
   if (row.session?.notes || row.mentorNotes) card.appendChild(el('p', row.session?.notes || row.mentorNotes, 'whitespace-pre-wrap break-words text-sm'));
+  if (row.preparationNote) card.appendChild(el('p', row.preparationNote, 'whitespace-pre-wrap break-words text-sm'));
   const appointmentStatus = row.appointment?.status;
   if (appointmentStatus === 'needs_reschedule') {
     card.appendChild(el('p', scope.admin ? 'Payment verified. Propose a replacement or use the refund workflow.'
@@ -233,12 +326,10 @@ function renderBooking(row) {
       await call('approveBooking', { uid: row.uid, bookingId: row.id });
       await openPanel('bookings', row.id);
     });
-    if (eligible && row.session?.status !== 'completed' && appointmentStatus !== 'needs_reschedule') renderSchedule(card, row);
-    if (eligible && row.session?.status !== 'completed') renderRescheduling(card, row);
-    if (eligible && row.session?.status === 'scheduled') action(buttons, 'Mark session completed', async () => {
-      await call('manageBookingSession', { ...params(row), operation: 'complete' });
-      await openPanel('bookings', row.id);
-    });
+    const needsOutcome = ['awaiting_outcome','needs_review'].includes(row.lifecycle);
+    if (eligible && !closedChat && !needsOutcome && appointmentStatus !== 'needs_reschedule') renderSchedule(card, row);
+    if (eligible && !closedChat) renderRescheduling(card, row);
+    if (eligible && needsOutcome) action(buttons, 'Record session outcome', () => renderOutcome(extra, row), 'mw-button mw-primary');
     if (!eligible && row.paymentStatus !== 'refunded') action(buttons, 'Reconcile captured payment', async () => {
       if (await MG.reconcileAdminBooking(row.uid, row.id)) await openPanel('bookings', row.id);
     });
@@ -253,7 +344,7 @@ function renderBooking(row) {
       panel.close();
       return MG.openPaymentLedger ? MG.openPaymentLedger({ status:'refund_review' }) : MG.openHistory();
     });
-    action(buttons, 'Contact student', () => contact(row));
+    if (!closedChat) action(buttons, 'Contact student', () => contact(row));
   } else {
     if (row.joinEligible) action(buttons, 'Join session', async () => {
       const result = await call('getBookingSessionLink', params(row));
@@ -266,14 +357,16 @@ function renderBooking(row) {
     if (row.confirmation?.unread && eligible) card.prepend(el('p', 'New Mentor confirmation', 'text-xs font-bold'));
     const resumable = (appointmentStatus === 'payment_pending' && row.appointment.startsAt > Date.now()) ||
       appointmentStatus === 'held' || (!row.appointment && row.existingPaymentOrder);
-    const checkOnly = ['verification_pending', 'support_required'].includes(row.paymentState) ||
-      (row.paymentState === 'processing' && !resumable);
-    if (checkOnly || (resumable && ['unpaid', 'payment_failed', 'processing'].includes(row.paymentState) && row.status === 'pending')) {
-      action(buttons, checkOnly ? 'Check payment status' : 'Resume payment', async () => {
-        await MG.launchSecureCheckout(row.id, { reconcileOnly: checkOnly, amount: row.amount,
-          description: trackLabel(row) + ' · ' + MG.formatBookingDuration(row.hours) });
-        await openPanel('bookings', row.id);
-      });
+    const check = ['verification_pending', 'support_required', 'processing', 'payment_failed'].includes(row.paymentState) ||
+      (row.status === 'pending' && row.existingPaymentOrder && !eligible);
+    const recover = async reconcileOnly => {
+      await MG.launchSecureCheckout(row.id, { reconcileOnly, amount:row.amount, appointment:row.appointment,
+        description:trackLabel(row) + ' · ' + MG.formatBookingDuration(row.hours) });
+      await openPanel('bookings', row.id);
+    };
+    if (check) action(buttons, 'Check payment status', () => recover(true));
+    if (resumable && row.status === 'pending' && ['unpaid','payment_failed','processing'].includes(row.paymentState)) {
+      action(buttons, 'Retry this booking', () => recover(false));
     }
     if (eligible) {
       if (row.appointment?.proposal || row.appointment?.history?.length) renderRescheduling(card, row);
@@ -283,7 +376,7 @@ function renderBooking(row) {
           el('p', money(receipt.amount / 100) + ' ' + receipt.currency + ' · ' + MG.formatSessionIst(receipt.capturedAt), 'text-sm'),
           el('p', 'Booking ' + receipt.bookingId + ' · Payment ' + receipt.paymentId + ' · Order ' + receipt.orderId, 'text-xs break-all'));
       });
-      action(buttons, 'Contact Mentor on WhatsApp', () => contact(row));
+      if (!closedChat) action(buttons, 'Contact Mentor on WhatsApp', () => contact(row));
     } else if (appointmentStatus === 'needs_reschedule') {
       action(buttons, 'Contact Mentor on WhatsApp', () => contact(row));
     }
@@ -301,7 +394,8 @@ function renderBooking(row) {
       });
     });
   }
-  if (eligible) action(buttons, row.unreadMessages ? 'Chat · Unread messages' : 'Booking chat',
+  if (eligible) action(buttons, 'Learning resources', () => learningResources(extra, row));
+  if (eligible) action(buttons, closedChat ? 'View conversation history' : row.unreadMessages ? 'Chat · Unread messages' : 'Booking chat',
     () => MG.openBookingChat ? MG.openBookingChat(row) : conversation(extra, row));
   return card;
 }
@@ -339,23 +433,51 @@ function render() {
     });
     return;
   }
-  const groups = scope.admin ? [
-    ['Paid bookings awaiting approval', dashboard.bookings.filter(row => row.status === 'pending' && row.paymentStatus === 'paid' && row.paymentFinalizedAt)],
-    ['Unpaid or still verifying', dashboard.bookings.filter(row => row.status === 'pending' && (row.paymentStatus !== 'paid' || !row.paymentFinalizedAt))],
-    ['Scheduled and past bookings', dashboard.bookings.filter(row => row.status !== 'pending')]
-  ] : [
-    ['Upcoming and awaiting confirmation', dashboard.bookings.filter(row => !['completed', 'cancelled'].includes(row.session?.status) && row.status !== 'rejected' && row.paymentStatus !== 'refunded')],
-    ['Session history', dashboard.bookings.filter(row => ['completed', 'cancelled'].includes(row.session?.status) || row.status === 'rejected' || row.paymentStatus === 'refunded')]
+  const groups = [
+    ['outcome','Awaiting outcome or rescheduling'], ['approval','Paid bookings awaiting approval'],
+    ['upcoming','Upcoming'], ['payment','Unpaid or still verifying'],
+    ['completed','Completed'], ['closed','Cancelled or refunded']
   ];
-  groups.forEach(([title, rows]) => {
-    content.appendChild(el('h3', title, 'font-bold mb-2'));
-    if (!rows.length) content.appendChild(el('p', 'No bookings here.', 'text-sm opacity-70 mb-3'));
-    rows.forEach(row => {
+  if (!scope.admin) groups.unshift(groups.splice(2,1)[0]);
+  const rows = dashboard.bookings;
+  const selected = activeId && rows.find(row => row.id === activeId);
+  if (selected) selectedGroup = category(selected);
+  if (!selectedGroup || !rows.some(row => category(row) === selectedGroup)) {
+    selectedGroup = groups.find(([id]) => rows.some(row => category(row) === id))?.[0] || groups[0][0];
+  }
+  const switches = el('div', null, 'flex flex-wrap gap-2 mb-3');
+  const search = field(content, 'Find a booking', 'input', 'booking-search', '', 'search');
+  const body = el('div');
+  content.append(switches, body);
+  let limit = 12;
+  function renderGroup() {
+    body.replaceChildren(copy(el('h3', null, 'font-bold mt-3 mb-2'), groups.find(([id]) => id === selectedGroup)?.[1] || 'Bookings'));
+    for (const control of switches.children) control.setAttribute('aria-pressed', String(control.dataset.group === selectedGroup));
+    const term = search.value.trim().toLowerCase();
+    const matches = rows.filter(row => category(row) === selectedGroup &&
+      (!term || [row.topic,row.id,row.studentName].some(value => String(value || '').toLowerCase().includes(term))))
+      .sort((a,b) => selectedGroup === 'upcoming'
+        ? (a.appointment?.startsAt || a.appointmentStart || 0) - (b.appointment?.startsAt || b.appointmentStart || 0)
+        : (b.createdAt || 0) - (a.createdAt || 0));
+    const target = matches.find(row => row.id === activeId);
+    if (target) limit = Math.max(limit, matches.indexOf(target) + 1);
+    if (!matches.length) body.appendChild(el('p', 'No bookings here.', 'text-sm opacity-70 mb-3'));
+    matches.slice(0,limit).forEach(row => {
       const card = renderBooking(row);
-      content.appendChild(card);
-      if (activeId === row.id) card.scrollIntoView?.({ block: 'center' });
+      body.appendChild(card);
+      if (row.id === activeId) card.scrollIntoView?.({ block:'center' });
     });
-  });
+    if (matches.length > limit) action(body, 'Show more bookings', () => { limit += 12; renderGroup(); });
+  }
+  for (const [group, title] of groups) {
+    const button = action(switches, title, () => {
+      activeId = ''; selectedGroup = group; limit = 12; renderGroup();
+    });
+    button.append(el('span', ' · ' + rows.filter(row => category(row) === group).length));
+    button.dataset.group = group;
+  }
+  search.addEventListener('input', () => { limit = 12; renderGroup(); });
+  renderGroup();
 }
 
 function updateCounts(data) {
@@ -402,7 +524,8 @@ async function openPanel(next = 'bookings', selected = '') {
   announce(dashboard ? '' : 'Verify your phone to view sessions.');
   if (dashboard) render();
 }
-MG.openSessionBooking = (id = '') => openPanel('bookings', id);
+MG.openSessionBooking = (id = '') => MG.navigate && !MG.isRenderingMentorRoute?.()
+  ? MG.navigate({ view:'sessions', booking:id }) : openPanel('bookings', id);
 
 function init() {
   const button = document.getElementById('mentorSessionsButton');

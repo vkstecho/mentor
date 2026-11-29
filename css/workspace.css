@@ -132,3 +132,33 @@
   .mw-panel-body.mw-chat-body { padding:0; }
   .mw-layout #mentorSessionsDialog { width:100vw; max-width:none; height:100dvh; max-height:none; margin:0; border-radius:0; padding-inline:.8rem; }
 }
+.mw-nav-item[aria-current="page"] { background: var(--mw-soft); color: var(--mw-accent); }
+.mentor-startup { padding: 2rem 1rem; margin: 0; text-align: center; font: 600 1rem system-ui, sans-serif; }
+.mw-public-preview #mentorWorkspaceNav, .mw-public-preview #mentorDashboard, .mw-public-preview #mobileBadge,
+.mw-public-preview #paymentHistoryBtn, .mw-public-preview #mentorSessionBell, .mw-public-preview #addNameBanner {
+  display: none !important;
+}
+#fastBookingCard a, #mentorTopicDetail a { overflow-wrap: anywhere; }
+#sectionCareer, #sectionPackaging, #mentorTopicDetail, #fastBookingCard, #categoryPicker, #wsTopicTitle, #mentorDashboard {
+  scroll-margin-top: 6rem;
+}
+:lang(hi) body { font-family: "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif; }
+
+@media (max-width: 640px) {
+  .mw-layout #fbPaymentSummary {
+    position: sticky;
+    bottom: calc(3.8rem + env(safe-area-inset-bottom));
+    z-index: 3;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    padding: .6rem;
+    border: 1px solid var(--mw-line);
+    border-radius: .75rem;
+    background: var(--mw-paper);
+    box-shadow: 0 -.3rem 1rem #15233b12;
+  }
+  .mw-layout #fbPaymentSummary #fbPayNowBtn { min-width: 0; flex: 1 0 auto; }
+  .mw-layout #fastBookingCard:has(input:focus, textarea:focus) #fbPaymentSummary { position: static; }
+}
