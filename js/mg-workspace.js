@@ -324,13 +324,30 @@ MG.renderSessionChecklist = function() {
 };
 
 
-MG.openPricingAdmin = function() {
+MG.openPricingAdmin = function(section = 'rates') {
   try {
     if (String(MG.state.mobile) !== MG.MENTOR_MOBILE || !MG.state.isMentor) {
       MG.showToast('Admin mentor mode only (+91 ' + MG.MENTOR_MOBILE + ')');
       return;
     }
+    const owner=window.MentorFB?.auth?.currentUser?.uid;
+    const modal=document.getElementById('pricingAdminModal');
+    const rates=document.getElementById('pricingAdminRates');
+    const availability=document.getElementById('mentorAvailability');
+    const title=document.getElementById('pricingAdminTitle');
+    if (!modal || !rates || !availability || !title) return;
+    const isAvailability=section==='availability';
+    rates.hidden=isAvailability;
+    availability.hidden=!isAvailability;
+    title.textContent=MG.launchText?.(isAvailability?'Availability':'Pricing') || (isAvailability?'Availability':'Pricing');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    modal.style.display='flex';
+    document.getElementById('closePricingAdmin')?.focus();
+    if (isAvailability) return MG.openMentorAvailability?.();
     var openModal = function () {
+      if (rates.hidden || modal.classList.contains('hidden') ||
+          (MG.SECURE_DATA_ENABLED && window.MentorFB?.auth?.currentUser?.uid!==owner)) return;
       var host = document.getElementById('pricingAdminFields');
       if (!host) {
         MG.showToast('Pricing form not found');
@@ -363,13 +380,6 @@ MG.openPricingAdmin = function() {
           '<label class="text-xs block">Suggested topics (one per line)<textarea class="form-input text-sm admin-topics mt-1" rows="4">' + MG.esc((tr.topics || []).join('\n')) + '</textarea></label>' +
           '</div>';
       }).join('');
-      var modal = document.getElementById('pricingAdminModal');
-      if (modal) {
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        modal.style.display = 'flex';
-        MG.openMentorAvailability?.();
-      }
       host.querySelectorAll('.admin-rate, .admin-d3, .admin-d5').forEach(function (inp) {
         inp.addEventListener('input', function () {
           var box = inp.closest('[data-admin-track]');
@@ -384,6 +394,7 @@ MG.openPricingAdmin = function() {
         });
       });
     };
+    document.getElementById('pricingAdminFields').textContent=MG.launchText?.('Loading…') || 'Loading…';
     var p = MG.loadTrackSettings();
     if (p && typeof p.then === 'function') {
       p.then(openModal).catch(function () { openModal(); });

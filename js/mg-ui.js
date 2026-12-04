@@ -703,6 +703,7 @@ MG.initFastBooking = function () {
   var closeBtn = document.getElementById('fastBookCloseBtn');
   var durSel = document.getElementById('fbDurationSelect');
   var trackSel = document.getElementById('fbTrackSelect');
+  const topicSel=document.getElementById('fbTopicSelect');
   var probInput = document.getElementById('fbProblemInput');
   var noteInput = document.getElementById('fbPrepNote');
   var priceEl = document.getElementById('fbCalculatedPrice');
@@ -711,7 +712,10 @@ MG.initFastBooking = function () {
   var payBtn = document.getElementById('fbPayNowBtn');
 
   if (!card || !durSel || !trackSel) return;
-  let draftKey = '', draftOwner = '', bookingTopic = '', freshFastBooking = false;
+  let draftKey = '', draftOwner = '', bookingTopic = '', freshFastBooking = false, step = 1;
+  const nextBtn = document.getElementById('fbNextBtn');
+  const heading = document.getElementById('fbStepTitle');
+  const tx = key => MG.launchText?.(key) || key;
   const preferenceKey = uid => 'mentor-booking-preference:' + uid;
   const readBookingPreference = uid => {
     if (!uid) return {};
@@ -721,15 +725,39 @@ MG.initFastBooking = function () {
     const owner = window.MentorFB?.auth?.currentUser?.uid;
     const { track } = readBookingPreference(owner);
     freshFastBooking = true;
+    MG.clearCheckoutSelection?.();
     MG.navigate({ view:'book', track });
     return true;
   };
-  const picker = MG.createAppointmentPicker?.(document.getElementById('fastAppointmentPicker'), () => Number(durSel.value), { onSelection: saveDraft });
+  const picker = MG.createAppointmentPicker?.(document.getElementById('fastAppointmentPicker'), () => Number(durSel.value), { onSelection: () => { saveDraft(); if (step===3) refreshLabels(); }, compact:true });
 
+  function showStep(value, focus=true) {
+    step=value;
+    const names=['Session details','Date and time','Review and pay'];
+    heading.textContent=String(step)+' / 3 · '+tx(names[step-1]);
+    heading.setAttribute('aria-live','polite');
+    card.querySelectorAll('[data-fb-step]').forEach(panel=>{ panel.hidden=Number(panel.dataset.fbStep)!==step; });
+    nextBtn.hidden=step===3;
+    payBtn.hidden=step!==3;
+    nextBtn.textContent=tx(step===1?'Choose a time':'Review session');
+    if (step===2) void picker?.refresh();
+    if (step===3) refreshLabels();
+    MG.renderCheckoutStatus?.();
+    if (focus) heading.focus();
+  }
+  function chooseTopic(preferred='') {
+    const track=trackSel.value;
+    const topics=(MG.TOPICS || []).filter(topic=>topic.track===track && MG.topicForNewBooking?.(topic.id)!==false);
+    topicSel.replaceChildren(...topics.map(topic=>new Option(MG.topicTitle?.(topic) || topic.title,topic.id)));
+    const selected=MG.getBookingTopicId(track,preferred);
+    if (!topics.some(topic=>topic.id===selected)) topicSel.add(new Option(tx('Session topic'),selected));
+    topicSel.value=selected;
+    bookingTopic=selected;
+  }
   function saveDraft() {
     if (!draftKey || draftOwner !== window.MentorFB?.auth?.currentUser?.uid) return;
-    try { sessionStorage.setItem(draftKey, JSON.stringify({ track:trackSel.value, duration:durSel.value,
-      problem:probInput?.value || '', note:noteInput?.value || '', slot:picker?.getSelection() || null })); } catch {}
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ track:trackSel.value, duration:durSel.value, topic:topicSel.value,
+      problem:probInput?.value || '', note:noteInput?.value || '', slot:picker?.getSelection() || null, step })); } catch {}
   }
 
   function calcAmount(trackId, hours) {
@@ -763,7 +791,11 @@ MG.initFastBooking = function () {
     var currentRes = calcAmount(trackId, Number(durSel.value));
     if (review) {
       const name = MG.TRACKS?.[trackId]?.name || trackId;
-      review.textContent = tx('Review your session') + ' · ' + tx(name) + ' · ' + MG.formatBookingDuration(Number(durSel?.value));
+      const slot=picker?.getSelection();
+      const duration=Number(durSel.value);
+      review.textContent = [topicSel.selectedOptions[0]?.textContent || tx(name),
+        MG.formatBookingDuration(duration),slot && MG.formatAppointment(slot,slot+duration*3600000),
+        probInput?.value.trim()].filter(Boolean).join(' · ');
     }
     if (priceEl) priceEl.textContent = currentRes ? '₹' + currentRes.amount.toLocaleString('en-IN') : '—';
     if (discEl) {
@@ -776,7 +808,10 @@ MG.initFastBooking = function () {
   if (!card._bound) {
     card._bound = true;
     const refreshVisiblePricing = () => {
-      if (payBtn?.getAttribute('aria-busy') !== 'true') refreshLabels();
+      if (payBtn?.getAttribute('aria-busy') !== 'true') {
+        refreshLabels();
+        if (!card.classList.contains('hidden')) showStep(step,false);
+      }
     };
     document.addEventListener?.('mentor-rates-updated', refreshVisiblePricing);
     document.addEventListener?.('mentor-language-changed', refreshVisiblePricing);
@@ -790,8 +825,8 @@ MG.initFastBooking = function () {
         if (owner && !fresh) try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch {}
         draftKey = owner ? key : '';
         draftOwner = owner;
-        bookingTopic = route.topic;
         trackSel.value = ['career_ai','packaging'].includes(saved?.track) ? saved.track : route.track;
+        chooseTopic(saved?.topic || route.topic);
         const duration = saved?.duration || (!route.topic ? readBookingPreference(owner).duration : '');
         durSel.value = ['0.25','0.5','1','3','5'].includes(duration) ? duration : '1';
         if (fresh) picker?.clear();
@@ -799,9 +834,10 @@ MG.initFastBooking = function () {
           : (() => { const topic = MG.TOPICS?.find(item => item.id === route.topic);
             return topic ? (MG.topicTitle?.(topic) || topic.title).slice(0,160) : ''; })();
         if (noteInput) noteInput.value = typeof saved?.note === 'string' ? saved.note.slice(0,500) : '';
-        if (picker?.restore) picker.restore(saved?.slot);
-        else picker?.refresh();
-      } else picker?.refresh();
+        if (saved?.slot) void picker?.restore(saved.slot);
+        else picker?.clear();
+        showStep(saved?.step===3 && saved?.slot ? 3 : saved?.step===2 ? 2 : 1,false);
+      } else if (step===2) void picker?.refresh();
       refreshLabels();
       MG.renderCheckoutStatus?.();
     };
@@ -819,6 +855,7 @@ MG.initFastBooking = function () {
     }
     if (closeBtn) {
       closeBtn.addEventListener('click', function () {
+        if (step>1 && !payBtn.disabled) { showStep(step-1); saveDraft(); return; }
         if (MG.navigate) {
           const route = MG.currentMentorRoute();
           MG.navigate(route.topic ? { view:'topic', topic:route.topic } : { view:'home' });
@@ -827,18 +864,31 @@ MG.initFastBooking = function () {
         card.classList.add('hidden');
       });
     }
-    const payLabel = payBtn?.innerHTML;
+    nextBtn.addEventListener('click',()=>{
+      if (step===1 && !probInput.value.trim()) {
+        MG.showToast(tx('Please describe your problem briefly before paying'));
+        probInput.focus(); return;
+      }
+      if (step===2 && !picker?.getSelection()) {
+        MG.showToast(tx('Select an available appointment before payment.'));
+        return;
+      }
+      showStep(step+1); saveDraft();
+    });
+    const payLabel = 'Open secure checkout';
+    payBtn.textContent=tx(payLabel);
     function refreshForm() {
       refreshLabels();
-      if (payBtn && !payBtn.disabled) payBtn.innerHTML = payLabel;
+      if (payBtn && !payBtn.disabled) payBtn.textContent = tx(payLabel);
     }
     function rememberBookingPreference() {
       if (!draftOwner || draftOwner !== window.MentorFB?.auth?.currentUser?.uid) return;
       try { localStorage.setItem(preferenceKey(draftOwner),JSON.stringify({track:trackSel.value,duration:durSel.value})); } catch {}
     }
-    durSel.addEventListener('change', () => { refreshForm(); saveDraft(); rememberBookingPreference(); picker?.refresh(); });
-    trackSel.addEventListener('change', () => { refreshForm(); saveDraft(); rememberBookingPreference(); });
-    probInput?.addEventListener('input', () => { saveDraft(); if (payBtn && !payBtn.disabled) payBtn.innerHTML = payLabel; });
+    durSel.addEventListener('change', () => { picker?.clear(); refreshForm(); saveDraft(); rememberBookingPreference(); });
+    trackSel.addEventListener('change', () => { chooseTopic(); refreshForm(); saveDraft(); rememberBookingPreference(); });
+    topicSel.addEventListener('change',()=>{ bookingTopic=topicSel.value; saveDraft(); });
+    probInput?.addEventListener('input', () => { saveDraft(); if (payBtn && !payBtn.disabled) payBtn.textContent = tx(payLabel); });
     noteInput?.addEventListener('input', saveDraft);
 
     if (payBtn) {
@@ -859,13 +909,12 @@ MG.initFastBooking = function () {
           MG.showToast('Select an available appointment before payment.');
           return;
         }
-        const controls = [payBtn, durSel, trackSel, probInput, noteInput].filter(Boolean);
+        const controls = [payBtn, durSel, trackSel, topicSel, probInput, noteInput].filter(Boolean);
         controls.forEach(control => { control.disabled = true; });
         picker.busy(true);
         payBtn.setAttribute('aria-busy', 'true');
-        let result;
         try {
-          result = await MG.startSecureRazorpayBooking({ track: trackId, topic: problem, topicId, hours, amount: res?.amount,
+          await MG.startSecureRazorpayBooking({ track: trackId, topic: problem, topicId, hours, amount: res?.amount,
             appointmentStart, preparationNote:noteInput?.value }, {
             onProgress: message => { payBtn.textContent = message; },
             onAppointment: appointment => picker.setHold(appointment),
@@ -884,8 +933,8 @@ MG.initFastBooking = function () {
           controls.forEach(control => { control.disabled = false; });
           picker.busy(false);
           payBtn.removeAttribute('aria-busy');
-          if (['verification_pending', 'support_required'].includes(result?.status)) payBtn.textContent = 'Check payment status';
-          else payBtn.innerHTML = payLabel;
+          payBtn.textContent = tx(payLabel);
+          MG.renderCheckoutStatus?.();
         }
       });
     }

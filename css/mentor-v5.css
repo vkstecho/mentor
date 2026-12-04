@@ -125,3 +125,40 @@ html[lang=hi] :is(.ml-hero h1,.mw-page-heading,.hero h1) { line-height:1.22; let
 }
 
 .ml-video { display:block; width:100%; aspect-ratio:16/9; border:0; border-radius:.6rem; }
+
+/* V5.2 compact booking, sessions and workspace controls. */
+.v52-book-step[hidden], .v52-book-actions[hidden], .v52-book-actions [hidden] { display:none !important; }
+.v52-book-step { display:grid; gap:.65rem; min-width:0; }
+.v52-book-actions { display:flex; justify-content:flex-end; padding:.55rem 0; }
+.v52-book-actions .mw-primary, .v52-session-card .mw-button { min-height:44px; }
+.mw-metric-link { text-align:start; cursor:pointer; width:100%; }
+.mw-metric-link:hover { border-color:#13796a; }
+.mw-today-appointments { display:grid; gap:.45rem; }
+.v52-session-summary { display:grid; gap:.25rem; min-width:0; }
+.v52-session-summary h3 { font-size:1.05rem; font-weight:750; overflow-wrap:anywhere; }
+.v52-session-summary p { font-size:.875rem; }
+.v52-session-status { justify-self:start; }
+.v52-session-detail { display:grid; gap:.7rem; }
+.v52-session-detail > .mw-button, .v52-session-detail > button { justify-self:start; }
+.v52-session-tabs { padding:.25rem 0; border-bottom:1px solid #94a3b866; }
+.v52-session-tabs [aria-pressed="true"] { border-color:#13796a; font-weight:750; color:#126959; }
+.dark .v52-session-tabs [aria-pressed="true"] { color:#80dec7; }
+.v52-session-more > summary, .mw-share-menu > summary { cursor:pointer; min-height:44px; }
+.v52-session-more[open] > div, .mw-share-menu[open] > div { margin-top:.4rem; }
+.av-more-times { padding:.45rem 0; }
+.av-more-times summary { cursor:pointer; }
+.mw-skeleton-text { display:block; min-height:2rem; padding:.45rem .65rem; background:#e6edf3; color:#22394d; border-radius:.45rem; }
+.dark .mw-skeleton-text { background:#233a50; color:#dbe7ed; }
+.v52-message-menu { position:relative; display:none; font-size:.76rem; }
+.v52-message-menu summary { cursor:pointer; padding:.25rem 0; }
+.mw-bubble:focus-within .v52-message-menu, .mw-bubble:hover .v52-message-menu, .v52-message-menu[open] { display:block; }
+@media (max-width:720px) {
+  .v52-book-actions { position:sticky; bottom:calc(4.35rem + env(safe-area-inset-bottom,0px)); z-index:2;
+    background:#fff; padding:.55rem 0; border-top:1px solid #cbd5e1; }
+  .dark .v52-book-actions { background:#1e293b; border-color:#475569; }
+  .v52-book-actions .mw-primary { width:100%; }
+  .v52-session-card { padding:.8rem; }
+  .v52-session-tabs, .v52-session-card .mw-actions { display:flex; flex-wrap:wrap; }
+}
+
+#pricingAdminRates[hidden], #mentorAvailability[hidden] { display:none !important; }

@@ -3,6 +3,25 @@
     {
       "source": "/enquiry",
       "destination": "/enquiry.html"
+    },
+    {
+      "source": "/resume/",
+      "destination": "/resume/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/resume/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
     }
   ]
 }

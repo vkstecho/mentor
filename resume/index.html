@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#12243d">
+  <title>Resume Builder | Mentor by VKS Tech</title>
+  <link rel="icon" href="./icons/favicon-192.png" type="image/png">
+  <link rel="stylesheet" href="./css/styles.css">
+  <script src="../firebase.config.js" defer></script>
+  <script src="../js/firebase-config-guard.js" defer></script>
+  <script type="module" src="./js/mentor-integration.mjs"></script>
+</head>
+<body>
+  <header class="resume-header">
+    <a id="backToMentor" href="../mentor.html?view=learning" data-hi="Mentor पर वापस">Back to Mentor</a>
+    <strong data-hi="रिज़्यूमे बिल्डर">Resume Builder</strong>
+    <div id="resumeHeaderActions" class="resume-actions" hidden>
+      <button id="themeToggle" type="button" data-hi="थीम बदलें">Theme</button>
+      <button id="printBtn" class="resume-primary desktop-print" type="button" data-hi="PDF डाउनलोड करें">Download PDF</button>
+    </div>
+  </header>
+  <section id="resumeAuthGate" class="resume-gate" aria-live="polite">
+    <h1 data-hi="अपना प्रोफ़ेशनल रिज़्यूमे बनाएँ">Build your professional resume</h1>
+    <p id="resumeAuthStatus">Restoring your Mentor session…</p>
+    <a id="resumeSignIn" class="resume-primary" href="../mentor.html?resume=learning" data-hi="Mentor में साइन इन करें" hidden>Sign in to Mentor</a>
+  </section>
+  <main id="resumeEditor" class="resume-editor" hidden>
+    <section id="resumeForm" class="resume-form" aria-labelledby="stepTitle">
+      <p class="resume-privacy-note"><span data-hi="यह ड्राफ़्ट इसी ब्राउज़र में सहेजा जाता है। यह दूसरे डिवाइस पर अपने आप नहीं जाता। स्थानांतरण के लिए JSON बैकअप डाउनलोड करें। साझा डिवाइस पर ड्राफ़्ट मिटा सकते हैं। रिज़्यूमे पुराने ManPower डेटाबेस पर अपलोड नहीं होता।">Your draft stays in this browser and does not transfer automatically. Download a JSON backup to move it to another device. On a shared device, use Clear draft to remove it. Resume data is never uploaded to the old ManPower database.</span> <a href="../privacy.html#resume-privacy" data-hi="गोपनीयता नीति">Privacy policy</a></p>
+      <div class="resume-progress">
+        <span id="currentStepNum">1</span><span aria-hidden="true"> / 6</span>
+        <div class="resume-progress-track" aria-hidden="true"><div id="progressBar"></div></div>
+      </div>
+      <h1 id="stepTitle">Personal and contact details</h1>
+      <section id="step-1" class="wizard-step">
+        <p data-hi="रिज़्यूमे पर दिखने वाला नाम और संपर्क जानकारी भरें।">Enter the name and contact details you want employers to see.</p>
+        <button type="button" id="resumePrefill" data-hi="मेरी Mentor जानकारी भरें">Use my Mentor details</button>
+        <div class="resume-fields">
+          <label><span data-hi="पूरा नाम">Full name</span><input id="fullName" class="form-input" autocomplete="name" maxlength="120"></label>
+          <label><span data-hi="पेशेवर पद">Professional title</span><input id="jobTitle" class="form-input" maxlength="120"></label>
+          <label><span data-hi="ईमेल">Email</span><input id="email" type="email" class="form-input" autocomplete="email" maxlength="254"></label>
+          <label><span data-hi="फ़ोन">Phone</span><input id="phone" type="tel" class="form-input" autocomplete="tel" maxlength="40"></label>
+          <label><span data-hi="शहर">City</span><input id="location" class="form-input" autocomplete="address-level2" maxlength="120"></label>
+          <label><span>LinkedIn</span><input id="linkedin" class="form-input" maxlength="300"></label>
+          <label><span data-hi="पोर्टफ़ोलियो">Portfolio</span><input id="portfolio" class="form-input" maxlength="300"></label>
+        </div>
+        <label class="resume-option"><input type="checkbox" id="includePhoto"><span data-hi="वैकल्पिक फ़ोटो जोड़ें">Include an optional photo</span></label>
+        <div id="photoUploadArea" class="hidden">
+          <label><span data-hi="JPEG, PNG या WebP (2 MB तक)">JPEG, PNG or WebP (up to 2 MB)</span><input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp"></label>
+          <div id="photoPreview" class="hidden"><img id="photoImg" alt="Selected photograph"><button type="button" id="removePhoto" data-hi="फ़ोटो हटाएँ">Remove photo</button></div>
+        </div>
+      </section>
+      <section id="step-2" class="wizard-step hidden">
+        <p data-hi="जिस भूमिका के लिए आवेदन कर रहे हैं, उससे जुड़ी अपनी असली खूबियाँ लिखें।">Describe your relevant strengths and what you want to do next.</p>
+        <label><span data-hi="पेशेवर सारांश">Professional summary</span><textarea id="summary" class="form-input" maxlength="6000" rows="7"></textarea></label>
+        <p class="resume-muted"><span id="summaryCount">0</span> <span data-hi="अक्षर · लगभग 400 रखें">characters · aim for about 400</span></p>
+        <details>
+          <summary data-hi="भूमिका के अनुसार लिखने के सुझाव">Writing prompts by role</summary>
+          <ul class="resume-prompts">
+            <li data-hi="फ्रेशर · अपनी पढ़ाई, परियोजना और मनचाही भूमिका जोड़ें।">Fresher · Mention your education, an actual project and the role you want.</li>
+            <li data-hi="मशीन ऑपरेटर · चलाए गए उपकरण और सुरक्षा जाँच बताएँ।">Machine operator · Name equipment you used and safety checks you carried out.</li>
+            <li data-hi="प्रोडक्शन सुपरवाइज़र · शिफ़्ट, प्रशिक्षण और अपने वास्तविक सुधार बताएँ।">Production supervisor · Describe your shift responsibilities, training and verified improvements.</li>
+            <li data-hi="क्वालिटी प्रोफ़ेशनल · जाँच के तरीके और हल की गई समस्याएँ बताएँ।">Quality professional · Describe inspection methods and a problem you helped resolve.</li>
+            <li data-hi="मेंटेनेंस प्रोफ़ेशनल · उपकरण और समस्या-निदान का उदाहरण दें।">Maintenance professional · Name equipment and an example of fault diagnosis.</li>
+            <li data-hi="इंजीनियर · किसी प्रोजेक्ट में अपना योगदान और काम का नतीजा बताएँ।">Engineer · Explain your contribution to a project and its outcome.</li>
+            <li data-hi="पैकेजिंग प्रोफ़ेशनल · सामग्री, प्रक्रिया और जाँच का उल्लेख करें।">Packaging professional · Explain a material, process or validation you worked on.</li>
+            <li data-hi="मैनेजर · टीम, ज़िम्मेदारी और प्रमाणित नतीजे बताएँ।">Manager · Describe your team, scope and outcomes you can substantiate.</li>
+          </ul>
+        </details>
+      </section>
+      <section id="step-3" class="wizard-step hidden">
+        <p data-hi="वास्तविक भूमिकाएँ और उपलब्धियाँ जोड़ें। शुरुआत कर रहे हैं तो इसे छोड़ सकते हैं।">Add your actual roles and results. You can skip this section if you are starting out.</p>
+        <div id="experienceList"></div><button type="button" id="addExperience" data-hi="अनुभव जोड़ें">Add experience</button>
+      </section>
+      <section id="step-4" class="wizard-step hidden">
+        <p data-hi="अपनी योग्यताएँ और प्रासंगिक प्रमाणपत्र भरें।">Add qualifications and relevant certifications.</p>
+        <div id="educationList"></div><button type="button" id="addEducation" data-hi="शिक्षा जोड़ें">Add education</button>
+        <h2 data-hi="प्रमाणपत्र">Certifications</h2>
+        <div id="certificationList"></div><button type="button" id="addCertification" data-hi="प्रमाणपत्र जोड़ें">Add certification</button>
+      </section>
+      <section id="step-5" class="wizard-step hidden">
+        <p data-hi="प्रत्येक कौशल या भाषा को कॉमा से अलग करें।">Separate skills and languages with commas.</p>
+        <label><span data-hi="तकनीकी कौशल">Technical skills</span><input id="techSkills" class="form-input" maxlength="1200"></label>
+        <label><span data-hi="व्यावहारिक कौशल">Soft skills</span><input id="softSkills" class="form-input" maxlength="1200"></label>
+        <label><span data-hi="भाषाएँ">Languages</span><input id="languages" class="form-input" maxlength="1200"></label>
+      </section>
+      <section id="step-6" class="wizard-step hidden">
+        <p data-hi="प्रासंगिक प्रोजेक्ट, प्रकाशन, पुरस्कार या स्वयंसेवा जोड़ें।">Add selected projects, publications, awards or volunteer work.</p>
+        <div id="projectList"></div><button type="button" id="addProject" data-hi="प्रोजेक्ट या अन्य जानकारी जोड़ें">Add project or other information</button>
+      </section>
+      <div class="resume-form-footer">
+        <button type="button" id="prevBtn" data-hi="पिछला">Back</button>
+        <button type="button" id="nextBtn" class="resume-primary">Next</button>
+      </div>
+      <details class="resume-draft-actions">
+        <summary data-hi="इस डिवाइस पर ड्राफ़्ट और बैकअप">Draft and backup on this device</summary>
+        <p data-hi="यह ड्राफ़्ट इस ब्राउज़र में आपके Mentor खाते के लिए सहेजा जाता है।">The draft is saved in this browser for your Mentor account.</p>
+        <div class="resume-actions">
+          <button type="button" id="exportJsonBtn" data-hi="JSON बैकअप डाउनलोड करें">Download JSON backup</button>
+          <label class="resume-file"><span data-hi="JSON इम्पोर्ट करें">Import JSON</span><input type="file" id="importJsonInput" accept=".json,application/json"></label>
+          <button type="button" id="clearAllBtn" data-hi="ड्राफ़्ट मिटाएँ">Clear draft</button>
+        </div>
+      </details>
+    </section>
+    <section id="resumePreview" class="resume-preview-wrapper" aria-label="Resume preview">
+      <div class="resume-preview-bar">
+        <label><span data-hi="टेम्पलेट">Template</span>
+          <select id="templateSelect" class="form-input">
+            <optgroup label="ATS-friendly" data-hi-label="ATS के अनुकूल"><option value="ats">ATS Clean</option><option value="minimalist">Minimalist</option><option value="compact">Compact 1-Page</option></optgroup>
+            <optgroup label="Freshers" data-hi-label="फ्रेशर"><option value="fresher">Fresher</option><option value="academic">Academic</option></optgroup>
+            <optgroup label="Experienced professionals" data-hi-label="अनुभवी प्रोफ़ेशनल"><option value="executive">Executive</option><option value="classic">Classic Pro</option><option value="elegant">Elegant Serif</option><option value="navy">Navy Professional</option><option value="timeline">Timeline</option></optgroup>
+            <optgroup label="Manufacturing and technical" data-hi-label="मैन्युफैक्चरिंग और तकनीकी"><option value="technical">Technical / Plant</option><option value="twocolumn">Two-Column</option></optgroup>
+            <optgroup label="Managers" data-hi-label="मैनेजर"><option value="manager">Manager</option><option value="sidebar">Sidebar Pro</option></optgroup>
+            <optgroup label="Creative" data-hi-label="क्रिएटिव"><option value="creative">Creative</option><option value="modern">Modern Bold</option></optgroup>
+          </select>
+        </label>
+        <label class="resume-option"><input type="checkbox" id="compactSpacing"><span data-hi="कम खाली जगह">Compact spacing</span></label>
+        <p data-hi="ऑनलाइन आवेदन के लिए ATS Clean या Minimalist चुनें। प्लांट अनुभव के लिए Technical / Plant देखें।">Try ATS Clean or Minimalist for online applications, or Technical / Plant for industrial work.</p>
+      </div>
+      <div id="resumePaper" class="resume-paper template-ats"></div>
+      <div class="resume-mobile-preview-actions">
+        <button type="button" id="resumeEditMode" data-hi="एडिट करें">Edit</button>
+        <button type="button" class="resume-primary" id="mobilePrintBtn" data-hi="PDF डाउनलोड करें">Download PDF</button>
+      </div>
+    </section>
+    <button type="button" id="resumePreviewMode" class="resume-mobile-preview" data-hi="प्रीव्यू">Preview</button>
+  </main>
+  <div id="toast" class="resume-toast" role="status" aria-live="polite"></div>
+</body>
+</html>

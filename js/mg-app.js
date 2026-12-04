@@ -4,6 +4,15 @@
 (function (MG) {
 'use strict';
 let appStart = 0;
+const resumeOrigins = new Set(['learning','explore']);
+function returnToResume(session) {
+  const origin = new URLSearchParams(location.search).get('resume');
+  if (!resumeOrigins.has(origin) || session.mobile === MG.MENTOR_MOBILE ||
+      window.MentorFB?.auth?.currentUser?.uid !== session.user.uid) return false;
+  location.replace('./resume/?from=' + origin);
+  return true;
+}
+
 // ========== Init Flow ==========
 MG.isMobileVerified = function(mob) {
   if (!mob) return false;
@@ -58,10 +67,17 @@ MG.init = async function() {
   } catch (e) {}
 
 
-  // Wait a moment for Firebase module
-  for (let i = 0; i < 15 && !(window.MentorFB && window.MentorFB.ready); i++) {
-    await new Promise(r => setTimeout(r, 100));
-  }
+  if (!window.MentorFB?.ready) await new Promise(resolve => {
+    const timeout = setTimeout(ready, 6500);
+    function ready() {
+      clearTimeout(timeout);
+      window.removeEventListener('mentor-fb-ready', ready);
+      window.removeEventListener('mentor-fb-failed', ready);
+      resolve();
+    }
+    window.addEventListener('mentor-fb-ready', ready);
+    window.addEventListener('mentor-fb-failed', ready);
+  });
 
   if (MG.SECURE_DATA_ENABLED || MG.SECURE_BOOKINGS_ENABLED) {
     window.addEventListener('mentor-auth-changed', function () {
@@ -70,13 +86,18 @@ MG.init = async function() {
       const current = window.MentorFB?.auth?.currentUser;
       const phone = MG.firebasePhone(current);
       if (!phone) MG.showVerifiedSignIn(MG.state.mobile);
-      else if (current.uid !== MG.state.authUid || phone !== MG.state.mobile) void MG.startApp(phone);
+      else if (current.uid !== MG.state.authUid || phone !== MG.state.mobile) {
+        MG.$('#app')?.classList.add('hidden');
+        MG.state.data=MG.emptyUserData(phone);
+        MG.stopRealtime?.();
+        void MG.startApp(phone);
+      }
     });
   }
   const session = await MG.verifiedFirebaseSession();
   if (session) {
     MG.setSiteAuth(session.mobile);
-    await MG.startApp(session.mobile);
+    if (!returnToResume(session)) await MG.startApp(session.mobile, session);
     return;
   }
 
@@ -126,6 +147,10 @@ MG.init = async function() {
 
 MG.showVerifiedSignIn = function(mob) {
   appStart++;
+  MG.clearCheckoutSelection?.();
+  MG.clearMentorWorkspace?.();
+  MG.clearSecureUserLoads?.();
+  MG.state.data=MG.emptyUserData('');
   MG.$('#app')?.classList.add('hidden');
   MG.$('#mentorStartup')?.remove();
   const prompt = MG.$('#mobilePrompt');
@@ -144,16 +169,20 @@ MG.showVerifiedSignIn = function(mob) {
   input?.focus();
 };
 
-MG.startApp = async function(mob) {
+MG.startApp = async function(mob, verified = null) {
   const run = ++appStart;
   if (MG.SECURE_DATA_ENABLED || MG.SECURE_BOOKINGS_ENABLED) {
-    const session = await MG.verifiedFirebaseSession(mob);
+    const session = verified?.mobile === mob && window.MentorFB?.auth?.currentUser?.uid === verified?.user?.uid
+      ? verified : await MG.verifiedFirebaseSession(mob);
     if (run !== appStart) return;
     if (!session) {
       MG.showVerifiedSignIn(mob);
       return;
     }
     if (MG.state.authUid && MG.state.authUid !== session.user.uid) {
+      MG.clearCheckoutSelection?.();
+      MG.clearMentorWorkspace?.();
+      MG.clearSecureUserLoads?.();
       const problem = MG.$('#fbProblemInput');
       if (problem) problem.value = '';
       const focus = MG.$('#bookingTopicCustom');
@@ -223,17 +252,25 @@ MG.startApp = async function(mob) {
       MG.enableMentorMode({ silent: true });
     }
   } catch (e) {}
-  try { MG.loadTrackSettings(); } catch (e) {}
+  const mentor = MG.state.isMentor && MG.SECURE_DATA_ENABLED;
+  if (!mentor) try { MG.loadTrackSettings(); } catch {}
   MG.$('#mobilePrompt').classList.add('hidden');
   MG.$('#mobilePrompt').classList.remove('flex');
   MG.$('#app').classList.remove('hidden');
   MG.signedInMentorRoute?.();
   MG.$('#mentorStartup')?.remove();
-  MG.renderCatalog();
+  if (!mentor) MG.renderCatalog();
   const workspaceReady = MG.startWorkspace?.().catch(() => {});
   if (['chats','payments','profile','students'].includes(MG.currentMentorRoute?.().view)) await workspaceReady;
   if (run !== appStart) return;
   MG.renderMentorRoute?.();
+  if (mentor) {
+    void workspaceReady?.then(() => {
+      if (run !== appStart) return;
+      try { MG.handleMentorDeepLink?.(); } catch {}
+    });
+    return;
+  }
   try { MG.renderFreePackSection(); } catch (eF) {}
   // Then refresh from Firebase
   try {
@@ -245,7 +282,7 @@ MG.startApp = async function(mob) {
     try { MG.refreshProfileButton(); } catch (ePf) {}
     try { if (typeof MG.updateSignedInLabel === 'function') MG.updateSignedInLabel(); } catch (eLb2) {} /* updateSignedInLabel after async */
     MG.renderCatalog();
-    void MG.startWorkspace?.().catch(() => {});
+    MG.workspaceUi?.renderDashboard();
     try { MG.renderFreePackSection(); } catch (eF2) {}
   } catch (e) {}
   if (run !== appStart) return;
@@ -382,12 +419,13 @@ MG.bindEvents = function() {
       return;
     }
     MG.setSiteAuth(mobile);
+    if (returnToResume(session)) return;
     if (!MG.canQuickLogin(mobile)) {
       MG.showDeviceSetupStep(mobile);
       return;
     }
     MG.showToast('Login verified');
-    await MG.startApp(mobile);
+    await MG.startApp(mobile, session);
   };
 
   function enterCode(message) {
@@ -723,6 +761,12 @@ if (false && _bb) _bb.addEventListener('click', () => {
   });
   var pricingModalEl = document.getElementById('pricingAdminModal');
   if (pricingModalEl) {
+    document.addEventListener('keydown',event=>{
+      if (event.key==='Escape' && !pricingModalEl.classList.contains('hidden')) {
+        event.preventDefault();
+        closePr?.click();
+      }
+    });
     pricingModalEl.addEventListener('click', function (e) {
       if (e.target === pricingModalEl) {
         pricingModalEl.classList.add('hidden');
@@ -760,7 +804,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const pending = document.getElementById('mentorStartup');
     if (pending) pending.textContent = MG.launchText?.('Mentor could not start. Reload to try again.') || 'Mentor could not start. Reload to try again.';
   });
-  try { MG.loadTrackSettings(); } catch (e) {}
   try { MG.initMentorPwaUi();
   try { MG.initProfileUi(); } catch (e) {} } catch (e) {}
   try {

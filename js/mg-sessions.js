@@ -4,7 +4,7 @@
 const ist = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 const platforms = { google_meet: 'Google Meet', microsoft_teams: 'Microsoft Teams', zoom: 'Zoom' };
 let panel, content, status, dashboard, tab = 'bookings', activeId = '', seenByActor, scope;
-let selectedGroup = '';
+let selectedGroup = '', panelRequest = 0;
 const el = (tag, value, classes) => {
   const node = document.createElement(tag);
   if (value != null) node.textContent = value;
@@ -35,7 +35,10 @@ async function identity() {
 }
 
 function call(name, payload) {
-  if (!scope) throw new Error('Verify your identity to view sessions.');
+  if (!scope || window.MentorFB?.auth?.currentUser?.uid !== scope.uid || MG.state.viewingAs) {
+    throw Object.assign(new Error('Verify your identity to view sessions.'),{code:'functions/unauthenticated'});
+  }
+  if (!/^(get|list)/.test(name)) MG.workspaceUi?.invalidateSessions();
   return window.MentorFB.callSecure(name, payload || {}, scope.uid);
 }
 const params = row => ({ bookingId: row.id, ...(scope.admin ? { asAdmin: true, uid: row.uid } : {}) });
@@ -280,26 +283,10 @@ function renderOutcome(host, row) {
 function renderBooking(row) {
   const card = el('article', null, cardClass);
   card.dataset.bookingId = row.id;
-  const label = MG.bookingPaymentLabel(row);
   const eligible = row.paymentStatus === 'paid' && row.paymentFinalizedAt && ['pending', 'approved'].includes(row.status);
   const appointment = row.appointment || row.session || (row.appointmentStart && { startsAt:row.appointmentStart, endsAt:row.appointmentEnd });
   const closedChat = row.lifecycle === 'completed' || row.session?.status === 'completed';
-  const presentation = row.session?.status === 'completed' ? 'Completed' : row.status === 'rejected' || row.appointment?.status === 'cancelled' ? 'Cancelled'
-    : row.appointment?.proposal ? 'Rescheduling requested' : row.appointment?.status === 'needs_reschedule' ? 'Replacement appointment required'
-    : row.status === 'approved' && appointment?.startsAt ? 'Appointment confirmed'
-    : appointment?.status === 'booked' ? 'Appointment reserved' : appointment?.startsAt ? 'Appointment selected' : 'Session unscheduled';
-  const lifecycle = outcomeText[row.lifecycle] || (row.status === 'pending' && eligible && row.appointment?.status !== 'needs_reschedule'
-    ? 'Awaiting Mentor approval' : row.status === 'approved' && appointment?.startsAt && row.session?.status !== 'completed'
-      ? row.session?.status === 'scheduled' ? 'Meeting link available' : 'Awaiting meeting link' : '');
-  card.append(el('h3', trackLabel(row), 'font-bold'), el('p', row.topic, 'break-words'),
-    el('p', MG.formatBookingDuration(row.hours) + ' · ' + money(row.amount), 'text-sm'));
-  const pills = el('div', null, 'mw-status-list');
-  [label, presentation, lifecycle].filter(Boolean).forEach(value => pills.appendChild(copy(el('span'), value)));
-  card.appendChild(pills);
-  card.appendChild(MG.renderWorkspaceReferences ? MG.renderWorkspaceReferences({ bookingId:row.id, paymentId:row.paymentId, orderId:row.paymentOrderId })
-    : el('p', 'Booking reference: ' + row.id, 'text-xs break-all'));
-  if (scope.admin) card.appendChild(el('p', (row.studentName || 'Student') + ' · +91 ' + row.mobile, 'text-sm'));
-  if (appointment?.startsAt) card.appendChild(el('p', MG.formatAppointment(appointment.startsAt, appointment.endsAt), 'font-semibold text-sm'));
+  card.classList.add('v52-session-overview');
   if (row.session?.platform) card.appendChild(el('p', platforms[row.session.platform], 'text-sm'));
   if (row.session?.notes || row.mentorNotes) card.appendChild(el('p', row.session?.notes || row.mentorNotes, 'whitespace-pre-wrap break-words text-sm'));
   if (row.preparationNote) card.appendChild(el('p', row.preparationNote, 'whitespace-pre-wrap break-words text-sm'));
@@ -316,8 +303,12 @@ function renderBooking(row) {
   } else if (!appointment?.startsAt && eligible && !scope.admin) {
     card.appendChild(localeEl('p', 'Your payment is verified. The Mentor will confirm your session date and time.', 'text-sm'));
   }
-  const buttons = el('div', null, 'flex flex-wrap gap-2');
-  card.appendChild(buttons);
+  const more = el('details',null,'v52-session-more');
+  more.append(localeEl('summary','More actions','mw-button'));
+  const secondary = el('div',null,'mw-actions');
+  more.append(secondary);
+  const buttons = el('div',null,'mw-actions');
+  card.append(buttons);
   const extra = el('div', null, 'space-y-2');
   card.appendChild(extra);
   if (scope.admin) {
@@ -342,11 +333,11 @@ function renderBooking(row) {
         await openPanel('bookings', row.id);
       });
     }
-    if (row.paymentStatus === 'paid') action(buttons, 'Open refund review', () => {
+    if (row.paymentStatus === 'paid') action(secondary, 'Open refund review', () => {
       panel.close();
       return MG.openPaymentLedger ? MG.openPaymentLedger({ status:'refund_review' }) : MG.openHistory();
     });
-    if (!closedChat) action(buttons, 'Contact student', () => contact(row));
+    if (!closedChat) action(secondary, 'Contact student', () => contact(row));
   } else {
     if (row.joinEligible) action(buttons, 'Join session', async () => {
       const result = await call('getBookingSessionLink', params(row));
@@ -366,23 +357,22 @@ function renderBooking(row) {
         description:trackLabel(row) + ' · ' + MG.formatBookingDuration(row.hours) });
       await openPanel('bookings', row.id);
     };
-    if (check) action(buttons, 'Check payment status', () => recover(true));
-    if (resumable && row.status === 'pending' && ['unpaid','payment_failed'].includes(row.paymentState)) {
-      action(buttons, 'Retry this booking', () => recover(false));
-    }
+    const canRetry=resumable && row.status==='pending' && ['unpaid','payment_failed'].includes(row.paymentState);
+    if (canRetry) action(buttons,'Retry this booking',()=>recover(false),'mw-button mw-primary');
+    else if (check && !eligible) action(buttons,'Check payment status',()=>recover(true),'mw-button mw-primary');
     if (eligible) {
       if (row.appointment?.proposal || row.appointment?.history?.length) renderRescheduling(card, row);
-      action(buttons, 'View payment receipt', async () => {
+      action(secondary, 'View payment receipt', async () => {
         const receipt = await call('getBookingPaymentReceipt', params(row));
         extra.replaceChildren(localeEl('h4', 'Verified payment receipt', 'font-semibold'),
           el('p', money(receipt.amount / 100) + ' ' + receipt.currency + ' · ' + MG.formatSessionIst(receipt.capturedAt), 'text-sm'),
           el('p', 'Booking ' + receipt.bookingId + ' · Payment ' + receipt.paymentId + ' · Order ' + receipt.orderId, 'text-xs break-all'));
       });
-      if (!closedChat) action(buttons, 'Contact Mentor on WhatsApp', () => contact(row));
+      if (!closedChat) action(secondary, 'Contact Mentor on WhatsApp', () => contact(row));
     } else if (appointmentStatus === 'needs_reschedule') {
-      action(buttons, 'Contact Mentor on WhatsApp', () => contact(row));
+      action(secondary, 'Contact Mentor on WhatsApp', () => contact(row));
     }
-    if (eligible && row.session?.status === 'completed') action(buttons, 'Session feedback', () => {
+    if (eligible && row.session?.status === 'completed') action(secondary, 'Session feedback', () => {
       extra.replaceChildren();
       const rating = field(extra, 'Rating (1–5)', 'input', 'rating', row.feedback?.rating || 5, 'number');
       rating.min = 1;
@@ -396,11 +386,116 @@ function renderBooking(row) {
       });
     });
   }
-  if (eligible) action(buttons, 'Learning resources', () => learningResources(extra, row));
-  if (eligible) action(buttons, closedChat ? 'View conversation history' : row.unreadMessages ? 'Chat · Unread messages' : 'Booking chat',
-    () => MG.openBookingChat ? MG.openBookingChat(row) : conversation(extra, row));
+  if (!buttons.childElementCount) buttons.remove();
+  const refs=MG.renderWorkspaceReferences?.({bookingId:row.id,paymentId:row.paymentId,orderId:row.paymentOrderId}) ||
+    el('p','Booking reference: '+row.id,'text-xs break-all');
+  more.append(refs);
+  if (!scope.admin) MG.appendPaymentDiagnostic?.(more,row.id);
+  card.append(more,extra);
   return card;
 }
+
+function sessionStatus(row) {
+  if (row.paymentStatus==='refunded' || row.lifecycle==='refunded') return 'Payment refunded';
+  if (category(row)==='closed') return 'Cancelled';
+  if (category(row)==='completed') return 'Completed';
+  if (category(row)==='payment') return MG.bookingPaymentLabel(row);
+  return outcomeText[row.lifecycle] || (row.status==='pending' ? 'Awaiting Mentor approval' : 'Appointment confirmed');
+}
+
+function sessionHeader(row) {
+  const appointment=row.appointment || row.session;
+  const starts=appointment?.startsAt || row.appointmentStart;
+  const ends=appointment?.endsAt || row.appointmentEnd;
+  const heading=el('header',null,'v52-session-summary');
+  heading.append(el('h3',row.topic || trackLabel(row)),el('p',starts && ends ? MG.formatAppointment(starts,ends) : local('Awaiting schedule')));
+  heading.append(el('p',[scope.admin ? row.studentName || local('Student') : local('Mentor'),
+    MG.formatBookingDuration(row.hours),Number.isFinite(Number(row.amount)) ? money(row.amount) : null].filter(Boolean).join(' · ')));
+  heading.append(localeEl('span',sessionStatus(row),'mw-status v52-session-status'));
+  return heading;
+}
+
+function shortBooking(row) {
+  const card=el('article',null,cardClass+' v52-session-card');
+  card.dataset.bookingId=row.id;
+  card.append(sessionHeader(row));
+  const current=category(row);
+  const open=()=>MG.openSessionBooking(row.id);
+  let label='View session';
+  let primary=open;
+  if (scope.admin) {
+    if (current==='approval') label='Review appointment';
+    else if (row.lifecycle==='confirmed_awaiting_link') label='Add meeting link';
+    else if (current==='upcoming') label='Open session';
+  } else if (row.joinEligible) {
+    label='Join session';
+    primary=async()=>{
+      const result=await call('getBookingSessionLink',params(row));
+      if (result.url) window.location.assign(result.url);
+    };
+  } else if (row.appointment?.proposal) label='Review new time';
+  else if (current==='payment') {
+    const awaiting=row.status==='pending' && (row.appointment?.status==='held' ||
+      (row.appointment?.status==='payment_pending' && row.appointment.startsAt>Date.now()) || (!row.appointment && row.existingPaymentOrder));
+    const retry=awaiting && ['unpaid','payment_failed'].includes(row.paymentState);
+    if (retry || row.existingPaymentOrder || ['verification_pending','support_required','needs_payment_check'].includes(row.paymentState)) {
+      label=retry?'Retry this booking':'Check payment status';
+      primary=async()=>{
+        const result=await MG.launchSecureCheckout(row.id,{reconcileOnly:!retry,amount:row.amount,appointment:row.appointment,
+          description:trackLabel(row)+' · '+MG.formatBookingDuration(row.hours)});
+        if (!card.isConnected || window.MentorFB?.auth?.currentUser?.uid!==scope?.uid) return;
+        MG.workspaceUi?.invalidateSessions();
+        if (result?.status==='paid') MG.navigate({view:'confirmation',booking:row.id},true);
+        else await openPanel('bookings',row.id);
+      };
+    }
+  }
+  if (current==='completed') label='View summary';
+  const controls=el('div',null,'mw-actions');
+  action(controls,label,primary,'mw-button mw-primary');
+  if (primary!==open) {
+    const more=el('details',null,'v52-session-more');
+    more.append(localeEl('summary','More','mw-button'));
+    action(more,'View session',open);
+    controls.append(more);
+  }
+  card.append(controls);
+  return card;
+}
+
+function sessionDetail(row) {
+  const details=el('section',null,'v52-session-detail');
+  details.dataset.bookingId=row.id;
+  action(details,'Back to sessions',()=>MG.openSessionBooking());
+  details.append(sessionHeader(row));
+  const nav=el('nav',null,'mw-actions v52-session-tabs');
+  nav.setAttribute('aria-label',local('Session details'));
+  const body=el('div');
+  details.append(nav,body);
+  const eligible=row.paymentStatus==='paid' && row.paymentFinalizedAt && ['pending','approved'].includes(row.status);
+  const overview=action(nav,'Overview',()=>{
+    overview.setAttribute('aria-pressed','true');
+    resources?.setAttribute('aria-pressed','false');
+    body.replaceChildren(renderBooking(row));
+  });
+  overview.setAttribute('aria-pressed','true');
+  let resources;
+  if (eligible) {
+    action(nav,'Messages',()=>MG.openBookingChat ? MG.openBookingChat(row) : conversation(body,row));
+    resources=action(nav,'Resources',async()=>{
+      overview.setAttribute('aria-pressed','false');
+      resources.setAttribute('aria-pressed','true');
+      const container=el('div');
+      container.append(localeEl('p','Loading resources…','mw-loading'));
+      body.replaceChildren(container);
+      await learningResources(container,row);
+    });
+    resources.setAttribute('aria-pressed','false');
+  }
+  body.append(renderBooking(row));
+  return details;
+}
+
 
 async function openPaidBookingNotification(notification) {
   await call('markPaidBookingNotificationRead', { id: notification.id });
@@ -413,18 +508,19 @@ function render() {
   if (tab === 'confirmation' && !scope.admin) {
     const row = dashboard.bookings.find(item=>item.id===activeId);
     content.append(localeEl('h2','Booking confirmation','mw-page-heading'));
-    if (row) content.append(renderBooking(row));
+    if (row) content.append(sessionDetail(row));
     else content.append(localeEl('p','Refresh to check this booking.','mw-empty'));
-    action(content,'Refresh',()=>openPanel('confirmation',activeId));
-    action(content,'My Sessions',()=>MG.openSessionBooking());
+    if (!row) action(content,'Check payment status',()=>{ MG.workspaceUi?.invalidateSessions(); return openPanel('confirmation',activeId); });
     return;
   }
-  const controls = el('div', null, 'flex flex-wrap gap-2 mb-3');
-  content.appendChild(controls);
-  if (scope.admin) action(controls, 'Bookings', () => openPanel('bookings'));
-  else if (MG.openWorkspaceChats) action(controls, 'Booking chats', () => MG.navigate ? MG.navigate({ view:'chats' }) : MG.openWorkspaceChats());
-  if (scope.admin) action(controls, 'Paid booking notifications', () => openPanel('notifications'));
-  action(controls, 'Refresh', () => openPanel(tab, activeId));
+  const selected=activeId && dashboard.bookings.find(row=>row.id===activeId);
+  if (selected && tab==='bookings') { content.append(sessionDetail(selected)); return; }
+  const controls=el('div',null,'mw-actions');
+  content.append(controls);
+  if (activeId && !selected && tab==='bookings') controls.append(localeEl('p','This booking could not be loaded.','mw-empty'));
+  if (scope.admin && tab==='notifications') action(controls,'Back to sessions',()=>openPanel('bookings'));
+  else if (scope.admin) action(controls,'Paid booking notifications',()=>openPanel('notifications'));
+  else if (MG.openWorkspaceChats) action(controls,'Booking chats',()=>MG.navigate({view:'chats'}));
   if (tab === 'notifications' && scope.admin) {
     if (!dashboard.notifications.length) content.appendChild(localeEl('p', 'No paid booking notifications.'));
     dashboard.notifications.forEach(notification => {
@@ -446,22 +542,20 @@ function render() {
     return;
   }
   const groups = scope.admin ? [
-    ['outcome','Awaiting outcome or rescheduling'], ['approval','Paid bookings awaiting approval'],
-    ['upcoming','Upcoming'], ['payment','Unpaid or still verifying'],
-    ['completed','Completed'], ['closed','Cancelled or refunded']
+    ['attention','Needs attention'], ['upcoming','Upcoming'], ['completed','Completed'],
+    ['payment','Unpaid attempts and payment issues'], ['closed','Cancelled or refunded']
   ] : [['upcoming','Upcoming'],['action','Action Required'],['history','History']];
   const groupOf = row => {
     const current = category(row);
-    if (scope.admin || current === 'upcoming') return current;
+    if (scope.admin) return ['approval','outcome'].includes(current) ? 'attention' : current;
+    if (current==='upcoming') return current;
     if (current === 'approval') return 'upcoming';
     if (current === 'payment' || ['rescheduling','needs_review','confirmed_unscheduled'].includes(row.lifecycle)) return 'action';
     return 'history';
   };
   const rows = dashboard.bookings;
-  const selected = activeId && rows.find(row => row.id === activeId);
-  if (selected) selectedGroup = groupOf(selected);
-  if (!groups.some(([id]) => id === selectedGroup) || (scope.admin && !rows.some(row => groupOf(row) === selectedGroup))) {
-    selectedGroup = (scope.admin ? groups.find(([id]) => rows.some(row => groupOf(row) === id))?.[0] : '') || groups[0][0];
+  if (!groups.some(([id]) => id===selectedGroup)) {
+    selectedGroup=scope.admin ? (['attention','upcoming'].find(group=>rows.some(row=>groupOf(row)===group)) || 'upcoming') : 'upcoming';
   }
   const switches = el('div', null, 'mw-session-filters');
   const search = field(content, 'Find a booking', 'input', 'booking-search', '', 'search');
@@ -487,7 +581,7 @@ function render() {
     if (target) limit = Math.max(limit, matches.indexOf(target) + 1);
     if (!matches.length) body.appendChild(localeEl('p', 'No bookings here.', 'text-sm opacity-70 mb-3'));
     matches.slice(0,limit).forEach(row => {
-      const card = renderBooking(row);
+      const card = shortBooking(row);
       body.appendChild(card);
       if (row.id === activeId) card.scrollIntoView?.({ block:'center' });
     });
@@ -536,8 +630,11 @@ function updateCounts(data) {
 async function load(selected = '', countsOnly = false) {
   const owner = await identity();
   if (!owner) return null;
-  const result = await window.MentorFB.callSecure('getBookingSessionDashboard',
-    { asAdmin: owner.admin, countsOnly, ...(owner.admin && selected ? { bookingId: selected } : {}) }, owner.uid);
+  const workspace=MG.workspaceUi;
+  const result = workspace?.state.owner?.uid===owner.uid && !countsOnly
+    ? await workspace.sessionList(selected)
+    : await window.MentorFB.callSecure('getBookingSessionDashboard',
+      {asAdmin:owner.admin,countsOnly,...(owner.admin && selected ? {bookingId:selected} : {})},owner.uid);
   if (window.MentorFB.auth.currentUser?.uid !== owner.uid || MG.state.viewingAs) return null;
   scope = owner;
   const heading = document.getElementById('mentorSessionsHeading');
@@ -549,12 +646,28 @@ async function load(selected = '', countsOnly = false) {
 async function openPanel(next = 'bookings', selected = '') {
   MG.closeWorkspacePanel?.();
   if (MG.showMentorRoutePanel?.(panel) === undefined && !panel.open) panel.showModal();
-  if (tab !== next || activeId !== selected) content.replaceChildren();
-  tab = next;
-  activeId = selected;
-  dashboard = await load(selected);
-  announce(dashboard ? '' : 'Verify your phone to view sessions.');
-  if (dashboard) render();
+  const serial=++panelRequest;
+  if (tab!==next || activeId!==selected || !content.childNodes.length) {
+    content.replaceChildren(localeEl('p','Loading sessions…','mw-loading'));
+  }
+  content.setAttribute('aria-busy','true');
+  tab=next;
+  activeId=selected;
+  try {
+    const result=await load(selected);
+    if (serial!==panelRequest || !panel.open) return;
+    dashboard=result;
+    announce(dashboard ? '' : 'Verify your phone to view sessions.');
+    if (dashboard) render();
+    else content.replaceChildren();
+  } catch (error) {
+    if (serial!==panelRequest || !panel.open) return;
+    const retry=()=>{ MG.workspaceUi?.invalidateSessions(); return openPanel(next,selected); };
+    if (MG.workspaceUi) MG.workspaceUi.errorPanel(content,error,retry);
+    else { content.replaceChildren(); action(content,'Try again',retry); }
+  } finally {
+    if (serial===panelRequest) content.removeAttribute('aria-busy');
+  }
 }
 MG.openBookingConfirmation = id => openPanel('confirmation',id);
 MG.openSessionBooking = (id = '') => MG.navigate && !MG.isRenderingMentorRoute?.()
@@ -576,7 +689,9 @@ function init() {
   };
   MG.refreshSessionBadge = refreshCounts;
   window.addEventListener('mentor-auth-changed', () => {
+    panelRequest++;
     seenByActor = null;
+    dashboard = null;
     scope = null;
     content.replaceChildren();
     bell?.classList.add('hidden');

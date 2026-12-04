@@ -66,11 +66,16 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
   const status = live();
   const selection = element('p', 'Choose an available time.', 'av-selection');
   selection.setAttribute('aria-live', 'polite');
-  host.append(controls, dates, element('h4', 'Select Available Time Slot', 'av-subtitle'), times, selection, status);
-  let chosen, hold, timer, countdown, serial = 0, busy = false;
+  const allTimes=options.compact ? element('details',null,'av-more-times') : null;
+  const recommended=options.compact ? element('div',null,'av-recommended') : null;
+  if (allTimes) {
+    allTimes.append(element('summary','Full calendar and more times','av-group-title'),controls,dates,times);
+    host.append(recommended,allTimes,selection,status);
+  } else host.append(controls, dates, element('h4', 'Select Available Time Slot', 'av-subtitle'), times, selection, status);
+  let chosen, hold, timer, countdown, serial = 0, busy = false, pending;
 
   function renderSelection() {
-    times.querySelectorAll('[data-slot]').forEach(item => item.setAttribute('aria-pressed', String(Number(item.dataset.slot) === chosen?.startsAt)));
+    host.querySelectorAll('[data-slot]').forEach(item => item.setAttribute('aria-pressed', String(Number(item.dataset.slot) === chosen?.startsAt)));
     if (chosen) {
       putLabel(selection,'Selected');
       selection.append(' · ' + stamp(chosen.startsAt,chosen.endsAt));
@@ -118,8 +123,15 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
     putLabel(status, 'Checking availability…');
     times.setAttribute('aria-busy', 'true');
     try {
-      const model = await api('getAppointmentAvailability', { date: selectedDate, hours,
-        ...(options.bookingId ? { asAdmin: true, bookingId: options.bookingId } : {}) });
+      const key=selectedDate+':'+hours;
+      if (!pending || pending.key!==key) {
+        const entry={key};
+        entry.result=api('getAppointmentAvailability', {date:selectedDate,hours,
+          ...(options.bookingId ? {asAdmin:true,bookingId:options.bookingId} : {})})
+          .finally(()=>{ if (pending===entry) pending=null; });
+        pending=entry;
+      }
+      const model=await pending.result;
       if (request !== serial) return;
       const old = chosen;
       const isOwn = slot => hold?.startsAt === slot.startsAt && (hold.status === 'payment_pending' || hold.expiresAt > Date.now());
@@ -134,6 +146,27 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
         item.setAttribute('aria-label', item.textContent + ', ' + local(day.available ? 'Available' : 'No available slots'));
         return item;
       }));
+      function slotButton(slot) {
+        const control=button(range(slot.startsAt,slot.endsAt),()=>{
+          if (chosen?.startsAt!==slot.startsAt) setHold(null);
+          chosen=slot;
+          renderSelection();
+          if (!hold) status.textContent='';
+        });
+        control.dataset.slot=slot.startsAt;
+        control.disabled=busy || !allowed(slot);
+        return control;
+      }
+      if (recommended) {
+        const short=slots.filter(allowed).slice(0,3);
+        const row=element('div',null,'av-time-grid');
+        row.append(...short.map(slotButton));
+        recommended.replaceChildren(element('h4','Recommended times','av-subtitle'),row);
+        if (!short.length) {
+          recommended.append(element('p','Choose another date to see more times.','av-muted'));
+          allTimes.open=true;
+        }
+      }
       const selectedGroup = model.groups.find(group=>group.slots.some(slot=>slot.startsAt===chosen?.startsAt)) ||
         model.groups.find(group=>group.slots.some(allowed)) || model.groups[0];
       times.replaceChildren(...model.groups.map(group => {
@@ -141,17 +174,7 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
         section.open = group === selectedGroup;
         const grid = element('div', null, 'av-time-grid');
         section.append(element('summary', group.label + ' Sessions', 'av-group-title'), grid);
-        group.slots.forEach(slot => {
-          const node = button(range(slot.startsAt, slot.endsAt), () => {
-            if (chosen?.startsAt !== slot.startsAt) setHold(null);
-            chosen = slot;
-            renderSelection();
-            if (!hold) status.textContent = '';
-          });
-          node.dataset.slot = slot.startsAt;
-          node.disabled = busy || !allowed(slot);
-          grid.appendChild(node);
-        });
+        grid.append(...group.slots.map(slotButton));
         if (!group.slots.length) grid.appendChild(element('p', 'No times for this duration.', 'av-muted'));
         return section;
       }));
@@ -162,6 +185,8 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
     } catch (error) {
       if (request !== serial) return;
       dates.replaceChildren();
+      recommended?.replaceChildren();
+      if (allTimes) allTimes.open=true;
       times.replaceChildren(button('Retry availability', () => refresh()));
       putLabel(status,errorText(error,'Availability could not load. Try again.'));
     } finally {
@@ -184,7 +209,7 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
       busy = value;
       date.disabled = next.disabled = value;
       previous.disabled = value || date.value <= today();
-      [dates, times].forEach(node => { node.inert = value; });
+      [dates,times,recommended].filter(Boolean).forEach(node => { node.inert=value; });
       if (!value) refresh();
     },
     setHold,
@@ -356,8 +381,14 @@ MG.openMentorAvailability = function() {
   window.MentorLocale?.attribute(controls.children[2], 'aria-label', 'Next month');
   const title = element('h3', 'Availability & Time Off', 'av-admin-title');
   const schedule = scheduleEditor(load,openBooking);
-  host.append(title, element('p', 'All times are IST. Sessions have a 15-minute gap.', 'av-muted'),
-    controls, grid, legend, status, appointments, dayCapacity, schedule, upcoming, form, conflicts, timeOff, settings);
+  const calendarSection=element('section',null,'av-admin-list');
+  calendarSection.append(element('h4','Calendar'),controls,grid,legend,appointments,dayCapacity,upcoming);
+  const timeOffSection=element('details',null,'av-admin-list');
+  timeOffSection.append(element('summary','Time off','av-group-title'),form,conflicts,timeOff);
+  const holdSection=element('details',null,'av-admin-list');
+  holdSection.append(element('summary','Checkout reservation settings','av-group-title'),settings);
+  host.append(title,element('p','All times are IST. Sessions have a 15-minute gap.','av-muted'),
+    status,calendarSection,schedule,timeOffSection,holdSection);
   function month(offset) {
     const [year, period] = current.slice(0, 7).split('-').map(Number);
     current = dateOf(Date.UTC(year, period - 1 + offset, 1, 12));
@@ -447,7 +478,7 @@ MG.openMentorAvailability = function() {
         const box = element('article', null, 'av-record');
         box.append(element('strong', offLabel(item)));
         if (item.reason) box.appendChild(element('p', item.reason, 'av-muted'));
-        box.append(button('Edit', () => { edit(item); from.focus(); }),
+        box.append(button('Edit', () => { timeOffSection.open=true; edit(item); from.focus(); }),
           button('Remove', () => change({ action: 'remove', id: item.id })));
         return box;
       }, 'No upcoming time off.');

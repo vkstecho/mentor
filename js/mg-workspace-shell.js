@@ -27,7 +27,9 @@ const strings = { Home:'होम', Explore:'सीखें', 'My Sessions':'�
   Dashboard:'डैशबोर्ड', Bookings:'बुकिंग', Payments:'भुगतान', Manage:'प्रबंधन', Notifications:'सूचनाएँ', 'Fast Booking':'त्वरित बुकिंग' };
 const label = key => document.documentElement.lang.startsWith('hi') ? strings[key] || MG.launchText?.(key) || key : key;
 const state = { owner: null, stops: [], bookings: [], inbox: {}, events: {}, paid: {}, reads: {}, oldReads: {}, payment: null, tab: '' };
-let start = 0, reloadTimer, closePanel, previousFocus, noticeLimit = 100;
+let start = 0, reloadTimer, paintFrame, closePanel, previousFocus, noticeLimit = 100;
+let initializing, dashboardRequest, dashboardDirty = false;
+const lists = new Map();
 const bridge = () => window.MentorFB;
 
 function message(error) {
@@ -64,11 +66,19 @@ function matches(owner) { return state.owner === owner && bridge()?.auth.current
 function reset() {
   ++start;
   clearTimeout(reloadTimer);
+  cancelAnimationFrame(paintFrame);
+  paintFrame = null;
+  dashboardRequest = null;
+  dashboardDirty = false;
+  lists.clear();
   state.stops.splice(0).forEach(stop => stop());
   MG.closeWorkspacePanel?.();
   Object.assign(state, { owner: null, bookings: [], inbox: {}, events: {}, paid: {}, reads: {}, oldReads: {}, payment: null, failed: null,
-    chatError:null, streamError:null, paymentError:null, pendingFromQueue:null, range:null });
+    chatError:null, streamError:null, paymentError:null, pendingFromQueue:null, upcomingCount:null, attentionCount:null, todayCount:null, todayDate:null, agendaCoverage:null,
+    range:null, dashboardReady:false, eventReady:false, legacyNotificationsReady:false });
+  id('mentorDashboard')?.replaceChildren(skeleton());
 }
+MG.clearMentorWorkspace = reset;
 
 const currentPanel = () => id('mentorWorkspaceDialog');
 function openPanel(kind, title, subtitle = '') {
@@ -109,7 +119,10 @@ function eventRows() {
 }
 const isUnread = item => !state.reads?.items?.[item.key] && !state.oldReads?.[item.key] && item.at > (state.reads?.through || 0);
 const unreadChats = () => Object.values(state.inbox).reduce((total, item) => total + (item.closed ? 0 : item.unread || 0), 0);
-const pending = () => state.pendingFromQueue ?? state.bookings.filter(row => row.status === 'pending' && row.paymentFinalizedAt && row.paymentStatus === 'paid').length;
+function agendaCount(value, complete) {
+  if (!Number.isSafeInteger(value) || (!complete && value===0)) return 'Unavailable';
+  return complete ? String(value) : '≥ '+value;
+}
 const titles = { paid_booking:'New paid booking', payment_verified:'Payment verified', appointment_confirmed:'Appointment confirmed',
   meeting_link_updated:'Meeting link available', rescheduling_requested:'Rescheduling requested', rescheduling_accepted:'Replacement accepted',
   rescheduling_declined:'Replacement declined', booking_cancelled:'Booking cancelled', refunded:'Payment refunded',
@@ -151,7 +164,14 @@ function notifications(body = id('mentorWorkspaceBody')) {
 MG.openWorkspaceNotifications = () => {
   noticeLimit = 100;
   const body = openPanel('notifications', label('Notifications'), 'Booking, payment and session updates');
-  if (body) notifications(body);
+  if (!body) return;
+  const owner = state.owner;
+  if (owner?.admin && !state.legacyNotificationsReady) {
+    state.legacyNotificationsReady = true;
+    watchScope('mentor_v3/adminPaymentNotifications', {}, value => { state.paid = value; });
+    watchScope('mentor_v3/adminPaymentNotificationReads/' + owner.uid, {}, value => { state.oldReads = value; });
+  }
+  notifications(body);
 };
 
 function changeCounts() {
@@ -160,7 +180,10 @@ function changeCounts() {
   const count = id('mentorSessionUnread');
   if (count) count.textContent = String(eventRows().filter(isUnread).length);
   const marker = id('mentorSecureBookingsBadge');
-  if (marker && state.owner?.admin) marker.textContent = ' · ' + pending() + ' paid pending';
+  if (marker && state.owner?.admin) {
+    const paid=agendaCount(state.pendingFromQueue,state.agendaCoverage?.pendingComplete);
+    marker.textContent=paid==='Unavailable' ? '' : ' · '+paid+' paid pending';
+  }
   const chatCount = id('mwChatBadge');
   if (chatCount) { chatCount.textContent = unreadChats() || ''; chatCount.hidden = !unreadChats(); }
   notifications();
@@ -185,30 +208,31 @@ function navigation() {
   if (!host) return;
   const admin = state.owner?.admin || MG.state.isMentor;
   const items = admin
-    ? [['Dashboard','grip',() => scroll('mentorDashboard')],['Bookings','calendar-check',() => MG.openSessionBooking()],
-      ['Chats','comments',() => MG.navigate ? MG.navigate({ view:'chats' }) : MG.openWorkspaceChats()],
-      ['Payments','receipt',() => MG.navigate ? MG.navigate({ view:'payments' }) : MG.openPaymentLedger()],['Manage','sliders',() => MG.navigate ? MG.navigate({ view:'profile' }) : manage()]]
+    ? [['Today','grip',() => scroll('mentorDashboard')],['Sessions','calendar-check',() => MG.openSessionBooking()],
+      ['Inbox','comments',() => MG.navigate({view:'chats'})],
+      ['Students','users',() => MG.navigate({view:'students'})],
+      ['More','sliders',() => MG.navigate({view:'profile'})]]
     : [['Home','house',() => scroll('mentorDashboard')],['Explore','compass',() => scroll('categoryPicker')],
       ['My Learning','graduation-cap',() => MG.navigate ? MG.navigate({ view:'learning' }) : MG.renderLearningWorkspace?.(id('mentorLearningCentre'),state)],
       ['Sessions','calendar-check',() => MG.openSessionBooking()],
       ['Profile','user',() => MG.navigate ? MG.navigate({ view:'profile' }) : manage()]];
-  if (admin && MG.openStudentsEnquiries) items.splice(4,0,['Students & Enquiries','users',()=>MG.navigate ? MG.navigate({view:'students'}) : MG.openStudentsEnquiries()]);
   host.replaceChildren(...items.map(([text, icon, action]) => {
     const element = button(null, action, 'mw-nav-item');
-    element.dataset.view = ({ Dashboard:'home', Home:'home', Explore:'explore', Bookings:'sessions',
-      Sessions:'sessions', 'My Learning':'learning', Chats:'chats', Payments:'payments', 'Students & Enquiries':'students', Profile:'profile', Manage:'profile' })[text] || '';
+    element.dataset.view = ({Today:'home',Home:'home',Explore:'explore',Sessions:'sessions',
+      'My Learning':'learning',Inbox:'chats',Students:'students',Profile:'profile',More:'profile'})[text] || '';
     element.setAttribute('aria-label', label(text));
     const graphic = node('i', null, 'fas fa-' + icon);
     graphic.setAttribute('aria-hidden', 'true');
     element.append(graphic, node('span', label(text)));
-    if (text === 'Chats' || text === 'Sessions') { const badge = node('b', '', 'mw-nav-count'); badge.id = 'mwChatBadge'; element.append(badge); }
+    if (text === 'Inbox' || (!admin && text === 'Sessions')) { const badge = node('b', '', 'mw-nav-count'); badge.id = 'mwChatBadge'; element.append(badge); }
     return element;
   }));
   MG.updateActiveRoute?.(MG.currentMentorRoute?.().view || 'home');
   changeCounts();
 }
 MG.updateActiveRoute = view => {
-  const active = view === 'confirmation' ? 'sessions' : ['track','topic','book'].includes(view) ? 'explore' : view === 'lesson' ? 'learning' : view === 'chats' && !state.owner?.admin ? 'sessions' : view;
+  if (view==='home' && state.owner && state.dashboardReady) paint();
+  const active = view === 'payments' ? 'profile' : view === 'confirmation' ? 'sessions' : ['track','topic','book'].includes(view) ? 'explore' : view === 'lesson' ? 'learning' : view === 'chats' && !state.owner?.admin ? 'sessions' : view;
   id('mentorWorkspaceNav')?.querySelectorAll('[data-view]').forEach(item => {
     if (item.dataset.view === active) item.setAttribute('aria-current','page');
     else item.removeAttribute('aria-current');
@@ -225,7 +249,10 @@ function manage() {
   });
   const actions = [connect('Edit profile', 'profileAvatarBtn'),
     connect('Language', 'mentorLangBtn'), connect('Light / dark theme', 'themeToggle'), connect('Sign out', 'siteLogoutBtn')];
-  if (admin) actions.unshift(connect('Rates & Availability', 'pricingAdminBtn'), button('View a student', () => MG.openStudentWorkspacePreview()));
+  if (admin) actions.unshift(button('Availability',()=>MG.openPricingAdmin?.('availability')),
+    button('Payments',()=>MG.navigate({view:'payments'})),connect('Pricing','pricingAdminBtn'),
+    button('Learning content',()=>MG.openStudentsEnquiries?.('', 'content')),
+    button('View a student', () => MG.openStudentWorkspacePreview()));
   else actions.unshift(button('Payments & receipts', () => MG.navigate ? MG.navigate({ view:'payments' }) : MG.openPaymentLedger()),
     button('Explore learning', () => MG.navigate ? MG.navigate({ view:'explore' }) : scroll('categoryPicker')));
   body.append(node('div', null, 'mw-actions'));
@@ -243,17 +270,16 @@ function manage() {
 }
 MG.openWorkspaceSettings = manage;
 
-const startOf = row => row.appointment?.startsAt || row.session?.startsAt || 0;
-const endOf = row => row.appointment?.endsAt || row.session?.endsAt || 0;
+const startOf = row => row.appointment?.startsAt || row.session?.startsAt || row.appointmentStart || 0;
+const endOf = row => row.appointment?.endsAt || row.session?.endsAt || row.appointmentEnd || 0;
 const isPaid = row => row.paymentStatus === 'paid' && !!row.paymentFinalizedAt && row.status !== 'rejected' &&
   row.appointment?.status !== 'needs_reschedule';
 const hasLink = row => typeof row.joinEligible === 'boolean' ? row.joinEligible : row.session?.status === 'scheduled';
 const interval = row => startOf(row) ? MG.formatAppointment(startOf(row), endOf(row)) : 'Appointment to be arranged';
 
 function metric(name, number, text, action) {
-  const card = node('article', null, 'mw-metric');
+  const card = action ? button(null,action,'mw-metric mw-metric-link') : node('article',null,'mw-metric');
   card.append(copy(node('span'), name), copy(node('strong'), number), copy(node('small'), text));
-  if (action) card.append(button('Open', action, 'mw-link-button'));
   return card;
 }
 function dashboard() {
@@ -286,6 +312,12 @@ function dashboard() {
         button('View session',() => MG.openSessionBooking(appointment.id)));
       host.append(card);
     }
+    const newNotices=eventRows().filter(isUnread).length;
+    if (newNotices) {
+      const notices=node('section',null,'mw-card');
+      notices.append(translated('h2','Notifications'),button(String(newNotices)+' · '+label('Notifications'),()=>MG.openWorkspaceNotifications()));
+      host.append(notices);
+    }
     if (state.failed) { const error=node('div'); errorPanel(error,state.failed,refreshDashboard); host.append(error); }
     if (['learning','lesson'].includes(MG.currentMentorRoute?.().view)) MG.refreshLearningDestination?.();
     return;
@@ -293,59 +325,58 @@ function dashboard() {
   const hero = node('div', null, 'mw-hero');
   const text = node('div');
   const title = node('h1');
-  if (admin || !name) copy(title, admin ? 'Mentor Dashboard' : 'Welcome to Mentor');
+  if (admin || !name) copy(title, admin ? 'Today' : 'Welcome to Mentor');
   else title.append(window.MentorLocale?.label('Welcome') || 'Welcome', ', ' + name.split(' ')[0]);
   text.append(copy(node('p', null, 'mw-kicker'), admin ? 'Mentor workspace' : 'Your learning workspace'), title,
     copy(node('p'), admin ? 'Manage appointments, student conversations and payments.' : 'Your appointments, conversations and learning paths in one place.'));
   const actions = node('div', null, 'mw-actions');
-  if (admin) actions.append(button('Review bookings', () => MG.openSessionBooking(), 'mw-button mw-primary'),
-    button('Manage availability', () => id('pricingAdminBtn')?.click(), 'mw-button mw-on-hero'));
+  if (admin) actions.append(button('View sessions', () => MG.openSessionBooking(), 'mw-button mw-primary'));
   else actions.append(button(label('Fast Booking'), fast, 'mw-button mw-primary'), button('Explore learning', () => MG.navigate ? MG.navigate({ view:'explore' }) : scroll('categoryPicker'), 'mw-button mw-on-hero'));
   hero.append(text, actions);
   host.replaceChildren(hero);
 
-  if (admin) {
-    const range = node('form', null, 'mw-filters mw-dashboard-range');
-    const dates = ['from','to'].map((key,index) => {
-      const label = node('label', index === 0 ? 'Payment period from (IST)' : 'Through (IST)', 'mw-field');
-      const input = node('input');
-      input.type = 'date';
-      input.required = true;
-      input.value = state.range[key];
-      label.append(input);
-      range.append(label);
-      return input;
-    });
-    const filter = translated('button', 'Update totals', 'mw-button');
-    filter.type = 'submit';
-    range.append(filter);
-    range.addEventListener('submit', event => {
-      event.preventDefault();
-      state.range = { from:dates[0].value, to:dates[1].value };
-      loadPaymentMetrics();
-    });
-    host.append(range);
-  }
   if (state.failed) {
     const error = node('div');
     errorPanel(error, state.failed, refreshDashboard);
     host.append(error);
   }
+  if (!state.dashboardReady && !bookings.length) {
+    if (!state.failed) host.append(skeleton());
+    return;
+  }
   const grid = node('div', null, 'mw-metrics');
-  if (admin) grid.append(metric('Today’s confirmed', bookings.filter(row => row.status === 'approved' &&
-    startOf(row) && day.format(startOf(row)) === day.format(now) && row.session?.status !== 'cancelled').length, 'Asia/Kolkata', () => MG.openSessionBooking()),
-  metric('Upcoming', upcoming.length, 'Paid appointments', () => MG.openSessionBooking(nearest?.id)),
-  metric('Awaiting outcome', bookings.filter(row => ['awaiting_outcome','needs_review'].includes(row.lifecycle)).length, 'Past appointments',
-    () => MG.openSessionBooking(bookings.find(row => ['awaiting_outcome','needs_review'].includes(row.lifecycle))?.id)),
-  metric('Awaiting approval', pending(), 'Verified paid bookings', () => MG.openSessionBooking(upcoming.find(row => row.status === 'pending')?.id)),
-  metric('Unread messages', unreadChats(), 'Booking chat', () => MG.openWorkspaceChats()),
-  metric('Verified payments', state.payment ? money(state.payment.verifiedPaise) : '—',
-    state.paymentError ? message(state.paymentError) : 'Selected dates', () => MG.openPaymentLedger(state.range)),
-  metric('Refunds to review', state.payment?.refundReview ?? '—', 'Selected dates', () => MG.openPaymentLedger({ ...state.range, status:'refund_review' })));
+  const complete=state.agendaCoverage?.appointmentsComplete;
+  if (admin) grid.append(
+    metric('Today’s appointments',agendaCount(state.todayDate===day.format(now) ? state.todayCount : null,complete),
+      'Asia/Kolkata', () => MG.openSessionBooking()),
+    metric('Awaiting approval',agendaCount(state.pendingFromQueue,state.agendaCoverage?.pendingComplete),
+      'Verified paid bookings', () => MG.openSessionBooking(upcoming.find(row => row.status==='pending')?.id)),
+    metric('Upcoming',agendaCount(state.upcomingCount,complete),'Paid appointments', () => MG.openSessionBooking(nearest?.id)),
+    metric('Unread messages', unreadChats(), 'Booking chat', () => MG.navigate({view:'chats'})),
+    metric('New enquiries',eventRows().filter(item=>item.type==='enquiry_received' && isUnread(item)).length,
+      'Student follow-up',()=>MG.openStudentsEnquiries?.('', 'enquiries')),
+    metric('Needs review',agendaCount(state.attentionCount,complete),'Session outcomes and rescheduling',
+      ()=>MG.openSessionBooking(bookings.find(row=>['awaiting_outcome','needs_review','rescheduling'].includes(row.lifecycle))?.id)),
+    metric('Payment exceptions',eventRows().filter(item=>item.type==='refund_review' && isUnread(item)).length,
+      'Refund review notifications',()=>MG.openPaymentLedger({status:'refund_review'})));
   else grid.append(metric('Awaiting confirmation', bookings.filter(row => row.status === 'pending').length, 'Paid bookings', () => MG.openSessionBooking()),
     metric('Unread messages', unreadChats(), 'Booking chat', () => MG.openWorkspaceChats()),
     metric('Payments', 'Receipts', 'View your history', () => MG.openPaymentLedger()));
-  if (admin) host.append(grid);
+  if (admin) {
+    host.append(grid);
+    if (state.agendaCoverage && !complete) {
+      host.append(translated('p','Some booking counts cover only the records checked. Open Sessions for more.','mw-muted'));
+    }
+    const today=bookings.filter(row=>startOf(row) && day.format(startOf(row))===day.format(now))
+      .sort((a,b)=>startOf(a)-startOf(b));
+    if (today.length) {
+      const appointments=node('section',null,'mw-card mw-today-appointments');
+      appointments.append(translated('h2','Today’s appointments'));
+      for (const row of today.slice(0,6)) appointments.append(button([row.topic,row.studentName,interval(row)].filter(Boolean).join(' · '),
+        ()=>MG.openSessionBooking(row.id),'mw-line mw-metric-link'));
+      host.append(appointments);
+    }
+  }
 
   const next = node('article', null, 'mw-card mw-next');
   next.append(copy(node('p', null, 'mw-kicker'), admin ? 'Next appointment' : 'Your next appointment'));
@@ -356,17 +387,16 @@ function dashboard() {
       node('p', [admin ? nearest.studentName : MG.TRACKS?.[nearest.track]?.name, MG.formatBookingDuration?.(nearest.hours), money(nearest.amount * 100)].filter(Boolean).join(' · ')));
     if (nearest.session?.notes || nearest.mentorNotes) next.append(node('p', nearest.session?.notes || nearest.mentorNotes));
     const links = node('div', null, 'mw-actions');
-    links.append(button(admin ? 'Open appointment' : 'View session', () => MG.openSessionBooking(nearest.id), 'mw-button mw-primary'),
-      button('Open chat', () => MG.openBookingChat(nearest)), button(admin ? 'View student' : 'View receipt',
-        () => admin ? MG.openStudentWorkspacePreview(nearest.mobile) : MG.openPaymentLedger({ search: nearest.id })));
-    if (!admin && hasLink(nearest)) links.prepend(button('Join session', async () => {
-      try { const response = await call('getBookingSessionLink', { bookingId: nearest.id }); window.location.assign(response.url); }
+    if (!admin && hasLink(nearest)) links.append(button('Join session', async () => {
+      try { const response = await call('getBookingSessionLink', { bookingId:nearest.id }); if (response.url) window.location.assign(response.url); }
       catch (error) { MG.showToast(message(error)); }
-    }, 'mw-button mw-primary'));
+    },'mw-button mw-primary'));
+    else links.append(button(admin ? 'Open session' : 'View session',()=>MG.openSessionBooking(nearest.id),'mw-button mw-primary'));
     next.append(links);
   } else {
-    next.append(copy(node('h2'), !state.dashboardReady ? 'Loading appointments…' : 'No upcoming appointment'),
-      button(admin ? 'Manage availability' : 'Find an appointment', admin ? () => id('pricingAdminBtn')?.click() : fast));
+    next.append(copy(node('h2'), !state.dashboardReady ? 'Loading appointments…' :
+      admin && !complete ? 'No upcoming appointment in the records checked.' : 'No upcoming appointment'),
+      button(admin ? 'Manage availability' : 'Find an appointment', admin ? () => MG.openPricingAdmin?.('availability') : fast));
   }
   host.append(next);
   if (!admin) {
@@ -375,102 +405,129 @@ function dashboard() {
   }
 }
 
-async function refreshDashboard() {
-  const owner = state.owner;
-  if (!owner || MG.state.viewingAs) return;
-  try {
-    const result = await call('getBookingSessionDashboard');
-    if (!matches(owner)) return;
-    state.bookings = result.bookings || [];
-    state.failed = null;
-    state.dashboardReady = true;
-  } catch (error) {
-    if (!matches(owner)) return;
-    state.failed = error;
-  }
-  dashboard();
-  MG.refreshWorkspaceChatInbox?.();
+function paint() {
+  if (paintFrame) return;
+  paintFrame=requestAnimationFrame(()=>{
+    paintFrame=null;
+    changeCounts();
+    const view=MG.currentMentorRoute?.().view;
+    if (!view || ['home','learning','lesson'].includes(view)) dashboard();
+  });
+}
+
+function refreshDashboard() {
+  const owner=state.owner;
+  if (!owner || MG.state.viewingAs) return Promise.resolve();
+  if (dashboardRequest?.owner===owner) return dashboardRequest.promise;
+  const request={owner};
+  dashboardRequest=request;
+  request.promise=(async()=>{
+    try {
+      const result=await call('getBookingSessionDashboard',owner.admin ? {todayOnly:true} : {});
+      if (!matches(owner)) return;
+      state.bookings=result.bookings || [];
+      state.pendingFromQueue=result.pendingPaidCount ?? null;
+      state.upcomingCount=result.upcomingCount ?? null;
+      state.attentionCount=result.attentionCount ?? null;
+      state.todayCount=result.todayCount ?? null;
+      state.todayDate=result.todayDate ?? null;
+      state.agendaCoverage=result.coverage || null;
+      state.failed=null; state.dashboardReady=true;
+    } catch(error) {
+      if (matches(owner)) state.failed=error;
+    } finally {
+      if (dashboardRequest===request) dashboardRequest=null;
+      if (matches(owner)) {
+        paint();
+        if (dashboardDirty) { dashboardDirty=false; void refreshDashboard(); }
+      }
+    }
+  })();
+  return request.promise;
 }
 
 function watchScope(path, options, apply) {
-  const owner = state.owner;
-  state.stops.push(watch(path, options, value => {
+  const owner=state.owner;
+  state.stops.push(watch(path,options,value=>{
     if (!matches(owner)) return;
     apply(value || {});
-    changeCounts();
-    dashboard();
-  }, error => {
+    paint();
+  },error=>{
     if (!matches(owner)) return;
-    state.streamError = error;
-    changeCounts();
+    state.streamError=error;
+    paint();
   }));
 }
 
-async function loadPaymentMetrics() {
-  const owner = state.owner, range = state.range;
-  if (!owner?.admin || !range) return;
-  try {
-    const result = await call('getPaymentLedger', range);
-    if (!matches(owner) || state.range !== range) return;
-    state.payment = result.summary;
-    state.paymentError = null;
-  } catch (error) {
-    if (!matches(owner) || state.range !== range) return;
-    state.payment = null;
-    state.paymentError = error;
-  }
-  dashboard();
+function scheduleDashboard() {
+  lists.clear();
+  clearTimeout(reloadTimer);
+  reloadTimer=setTimeout(()=>{
+    if (dashboardRequest) dashboardDirty=true;
+    else void refreshDashboard();
+  },250);
 }
 
-MG.startWorkspace = async function(force = false) {
-  const user = await bridge()?.waitForAuth?.();
-  const uid = user?.uid;
-  if (!uid || user.isAnonymous || !bridge()?.watchWorkspace) { reset(); return; }
-  const admin = Boolean(MG.state.isMentor || (await user.getIdTokenResult()).claims.admin === true);
-  if (bridge().auth.currentUser?.uid !== uid) return;
-  if (!force && state.owner?.uid === uid && state.owner.admin === admin) { dashboard(); return; }
-  reset();
-  const version = start;
-  Object.assign(state, { owner: { uid, admin }, pendingFromQueue:null, dashboardReady:false, eventReady:false, streamError:null,
-    range:{ from:day.format(Date.now() - 29 * 86400000), to:day.format(Date.now()) } });
-  document.body.classList.add('mw-workspace');
-  navigation();
-  dashboard();
-  const base = 'mentor_v3/';
-  watchScope(base + (admin ? 'workspaceMentorInbox' : 'workspaceChatInbox/' + uid), {}, value => { state.inbox = value; });
-  watchScope(base + (admin ? 'workspaceMentorEvents' : 'workspaceEvents/' + uid), {}, value => {
-    state.events = value;
-    state.eventReady = true;
-    clearTimeout(reloadTimer);
-    reloadTimer = setTimeout(() => { refreshDashboard(); if (admin) loadPaymentMetrics(); }, 240);
+function sessionList(selected='') {
+  const owner=state.owner;
+  if (!owner || MG.state.viewingAs) return Promise.reject(Object.assign(new Error(),{code:'unauthenticated'}));
+  const key=owner.admin ? selected : '';
+  const previous=lists.get(key);
+  if (previous && (!previous.at || Date.now()-previous.at<15000)) return previous.promise;
+  if (lists.size>=8 && !previous) lists.delete(lists.keys().next().value);
+  const entry={at:0};
+  entry.promise=call('getBookingSessionDashboard',owner.admin && selected ? {bookingId:selected} : {}).then(result=>{
+    if (!matches(owner)) throw Object.assign(new Error(),{code:'unauthenticated'});
+    entry.at=Date.now();
+    return result;
+  }).catch(error=>{
+    if (lists.get(key)===entry) lists.delete(key);
+    throw error;
   });
-  watchScope(base + 'workspaceNotificationReads/' + uid, {}, value => { state.reads = value; });
-  if (admin) {
-    watchScope(base + 'adminPaymentNotifications', {}, value => {
-      state.paid = value;
-      clearTimeout(reloadTimer);
-      reloadTimer = setTimeout(() => { refreshDashboard(); loadPaymentMetrics(); }, 240);
+  lists.set(key,entry);
+  return entry.promise;
+}
+
+MG.startWorkspace = function(force = false) {
+  if (initializing && !force) return initializing;
+  const authStart=start;
+  const request=(async()=>{
+    const user=await bridge()?.waitForAuth?.();
+    const uid=user?.uid;
+    if (authStart!==start) return;
+    if (!uid || user.isAnonymous || !bridge()?.watchWorkspace) { reset(); return; }
+    const admin=Boolean(MG.state.isMentor || (await user.getIdTokenResult()).claims.admin===true);
+    if (authStart!==start || bridge().auth.currentUser?.uid!==uid) return;
+    if (!force && state.owner?.uid===uid && state.owner.admin===admin) return;
+    reset();
+    const owner={uid,admin};
+    Object.assign(state,{owner,range:{from:day.format(Date.now()-29*86400000),to:day.format(Date.now())}});
+    document.body.classList.add('mw-workspace');
+    navigation();
+    dashboard();
+    const base='mentor_v3/';
+    watchScope(base+(admin?'workspaceMentorInbox':'workspaceChatInbox/'+uid),{},value=>{ state.inbox=value; });
+    watchScope(base+(admin?'workspaceMentorEvents':'workspaceEvents/'+uid),{},value=>{
+      const bookingEvents=Object.entries(value).filter(([,item])=>item.bookingId &&
+        titles[item.type] && item.type!=='booking_resource');
+      const needsRefresh=bookingEvents.some(([key,item])=>state.events[key]?.at!==item.at);
+      if (state.eventReady && needsRefresh) scheduleDashboard();
+      state.events=value;
+      state.eventReady=true;
     });
-    watchScope(base + 'adminPaymentNotificationReads/' + uid, {}, value => { state.oldReads = value; });
-    if ((await user.getIdTokenResult()).claims.admin === true && version === start) {
-      watchScope(base + 'adminBookingQueue', {}, value => {
-        state.pendingFromQueue = Object.values(value).filter(row => row.status === 'pending' && row.paymentStatus === 'paid' && row.paymentFinalizedAt).length;
-      });
+    watchScope(base+'workspaceNotificationReads/'+uid,{},value=>{ state.reads=value; });
+    await refreshDashboard();
+    if (!admin && matches(owner)) {
+      void MG.recordLearningActivity?.();
+      setTimeout(()=>{ if (matches(owner)) void MG.consumeEnquiryLink?.(uid); },200);
     }
-    void loadPaymentMetrics();
-  }
-  if (version !== start) return;
-  void call('getWorkspaceChatInbox').catch(error => { if (version === start) state.chatError = error; });
-  await refreshDashboard();
-  MG.renderCatalog?.();
-  if (!admin) {
-    void MG.recordLearningActivity?.();
-    setTimeout(()=>void MG.consumeEnquiryLink?.(uid),200);
-  }
+  })().finally(()=>{ if (initializing===request) initializing=null; });
+  initializing=request;
+  return request;
 };
 
 MG.workspaceUi = { id,node,copy,button,clock,time,day,money,state,bridge,call,watch,matches,message,errorPanel,skeleton,openPanel,onClose,
-  refreshDashboard,renderDashboard:dashboard,refreshNoticeCounts:changeCounts,interval,unreadChats };
+  refreshDashboard,sessionList,invalidateSessions:()=>lists.clear(),renderDashboard:dashboard,refreshNoticeCounts:changeCounts,interval,unreadChats };
 document.addEventListener('DOMContentLoaded', () => {
   const dialog = currentPanel();
   if (!dialog) return;
@@ -484,8 +541,18 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.classList.remove('mw-modal-open');
     if (previousFocus?.isConnected) previousFocus.focus();
   });
-  window.addEventListener('mentor-auth-changed', reset);
-  window.addEventListener('pagehide', reset);
+  window.addEventListener('mentor-auth-changed', () => {
+    if (!state.owner || !matches(state.owner)) {
+      initializing=null;
+      reset();
+    }
+  });
+  document.addEventListener('visibilitychange',() => {
+    if (!document.hidden && state.owner?.admin && state.todayDate && state.todayDate!==day.format(Date.now())) {
+      void refreshDashboard();
+    }
+  });
+  window.addEventListener('pagehide', () => { initializing=null; reset(); });
   window.addEventListener('pageshow', () => { if (!id('app')?.classList.contains('hidden')) void MG.startWorkspace().catch(() => {}); });
   new MutationObserver(navigation).observe(document.documentElement, { attributes:true, attributeFilter:['lang'] });
   document.addEventListener('mentor-language-changed', dashboard);

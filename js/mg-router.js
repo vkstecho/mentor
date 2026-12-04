@@ -104,6 +104,12 @@ function topicPreview(topic) {
   other.href = freeUrl.href;
   other.append(text('Browse free learning resources'));
   detail('Available resources',freeLink || other);
+  if (topic.id==='resume_interview') {
+    const resume=document.createElement('a');
+    resume.href='./resume/?from=explore';
+    resume.append(text('Build my resume'));
+    detail('Free Resume Builder',resume);
+  }
   detail('Session duration',scope);
   const rate = MG._topicHourlyRate?.(topic);
   const price = document.createElement('span');
@@ -139,6 +145,13 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
   const token = ++generation;
   rendering = true;
   const previous = shown;
+  if (previous?.view === 'book' && (route.view !== 'book' || previous.topic !== route.topic || previous.track !== route.track)) {
+    MG.clearCheckoutSelection?.();
+  }
+  if (route.view === 'book' && MG.workspaceUi?.state.owner?.admin && !MG.state.viewingAs) {
+    rendering = false;
+    return MG.navigate({view:'home'},true);
+  }
   shown = route;
   try {
     const oldPanel = previous && panelId(previous.view);
@@ -219,7 +232,11 @@ MG.navigate = function(input, replace = false) {
   const next = normalize(signedOut && input.view === 'home' ? { view:'explore' } : input);
   const url = urlFor(next);
   if (url.href !== location.href) {
-    history[replace ? 'replaceState' : 'pushState']({ ...history.state, mentorRoute: true, mentorReturn: !replace && !!panelId(next.view) }, '', url);
+    const current = read();
+    const sameBooking = next.view === 'book' && current.view === 'book' && next.topic === current.topic && next.track === current.track;
+    history[replace ? 'replaceState' : 'pushState']({ ...history.state,
+      mentorCheckout:sameBooking ? history.state?.mentorCheckout : null,
+      mentorRoute:true, mentorReturn:!replace && !!panelId(next.view) }, '', url);
   }
   apply(next);
 };

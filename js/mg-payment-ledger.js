@@ -164,14 +164,21 @@ MG.openPaymentLedger = function(options = {}) {
   panel.append(form, exportStatus);
   if (!admin) subscription(panel);
   panel.append(host);
-  let page = 0, request = 0, filter = data();
+  let page = 0, request = 0, filter = data(), active;
+  const owner=state.owner;
   function data() { return { search:search.value, from:from.value, to:to.value, status:status.value }; }
   async function load() {
-    const sequence = ++request;
-    host.replaceChildren(skeleton());
+    const payload={...filter,page};
+    const key=JSON.stringify(payload);
+    if (active?.key===key) return active.result;
+    const sequence=++request;
+    if (!host.childElementCount) host.append(skeleton());
+    host.setAttribute('aria-busy','true');
+    const entry={key,result:call('getPaymentLedger',payload)};
+    active=entry;
     try {
-      const result = await call('getPaymentLedger', { ...filter, page });
-      if (sequence !== request || !host.isConnected) return;
+      const result=await entry.result;
+      if (sequence!==request || !host.isConnected || !ui.matches(owner)) return;
       host.replaceChildren();
       if (admin) {
         const grid = node('div', null, 'mw-metrics mw-ledger-metrics');
@@ -191,7 +198,11 @@ MG.openPaymentLedger = function(options = {}) {
       next.disabled = (page + 1) * result.size >= result.total;
       paging.append(back,node('span', result.total ? local('Page') + ' ' + (page + 1) + ' · ' + result.total + ' ' + local(result.total === 1 ? 'record' : 'records') : '0 ' + local('records')),next);
       host.append(paging);
-    } catch (error) { if (sequence === request && host.isConnected) errorPanel(host, error, load); }
+    } catch (error) {
+      if (sequence===request && host.isConnected && ui.matches(owner)) errorPanel(host,error,load);
+    } finally {
+      if (active===entry) { active=null; host.removeAttribute('aria-busy'); }
+    }
   }
   form.addEventListener('submit', event => { event.preventDefault(); page = 0; filter = data(); load(); });
   return load();

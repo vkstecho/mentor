@@ -409,6 +409,15 @@ function discoverGoals(host, selected) {
   host.append(subjects);
 }
 
+function careerTools(origin) {
+  const card=section('Free Career Tools','mw-card ml-card ml-career-tools');
+  const link=element('a','Build my resume','mw-button mw-primary');
+  link.href='./resume/?from='+origin;
+  card.append(element('h3','Build your professional resume'),
+    element('p','16 templates. Free PDF download. Build your career with confidence.'),link);
+  return card;
+}
+
 MG.renderLearningDiscovery = (host, route) => {
   if (!host) return;
   host.replaceChildren();
@@ -444,7 +453,10 @@ MG.renderLearningDiscovery = (host, route) => {
     const shownFree = term || focusedGoal || mode.value === 'free' ? free : free.slice(0,4);
     const shownPaid = term || focusedGoal || mode.value === 'paid' ? paid : paid.slice(0,6);
     results.replaceChildren();
-    const count = shownFree.length + shownPaid.length;
+    const showTools = mode.value !== 'paid' && (!focusedGoal || focusedGoal.id.includes('career')) &&
+      (!term || contains(['career resume cv jobs résumé रिज़्यूमे करियर'],term));
+    const count = shownFree.length + shownPaid.length + Number(showTools);
+    if (showTools) results.append(careerTools('explore'));
     announce.replaceChildren(window.MentorLocale?.label('Results') || 'Results',' · ' + count);
     for (const id of shownFree) results.append(learningPreview(id));
     for (const topic of shownPaid) results.append(MG._buildTopicCard(topic,MG.state.data || {}));
@@ -586,7 +598,7 @@ MG.renderLearningWorkspace = (host, workspace) => {
   if (!earned.length) certificates.append(element('p','Certificates appear after eligible learning is completed.'));
   const resources=section('Recent learning resources');
   loadResources(resources,uid,workspace.bookings || [],workspace.events);
-  grid.append(progress,saved,paths,finished,practices,certificates,resources);
+  grid.append(progress,saved,paths,finished,practices,certificates,resources,careerTools('learning'));
   goalEditor(grid);
   host.append(grid);
 };
@@ -649,31 +661,18 @@ MG.renderStudentHome = (host,workspace) => {
   if (name) { const hello=element('p','Welcome'); hello.append(', ' + name); hero.append(hello); }
   hero.append(title,element('p','Start with a real question. Learn a skill you can use at work or in your studies.'));
   const actions = element('div',null,'ml-home-actions');
-  const resume = prefs.module && !completed(prefs.module) ? prefs.module : recommendation(false);
   const ask = element('a','Ask a Question','mw-button');
   ask.href = '/enquiry?source=home';
-  actions.append(button('Fast Booking',()=>MG.openFastBooking?.() || MG.navigate({view:'book'}),'mw-button mw-primary'),
-    button('My Sessions',()=>MG.openSessionBooking()),ask,
-    button('Continue Learning',()=>MG.navigate(resume ? {view:'lesson',lesson:resume} : {view:'learning'})));
+  actions.append(button('Book a session',()=>MG.openFastBooking?.() || MG.navigate({view:'book'}),'mw-button mw-primary'),ask);
   hero.append(actions);
-  const search=element('form',null,'ml-home-search');
-  const query=searchField();
-  const submit=element('button','Search learning','mw-button mw-primary');
-  submit.type='submit';
-  search.append(query.label,submit);
-  search.addEventListener('submit',event => { event.preventDefault(); MG.openLearningSearch(query.input.value); });
-  hero.append(search);
   host.replaceChildren(hero);
-  const goals=section('Explore by learning goal','ml-stack');
-  discoverGoals(goals);
-  host.append(goals);
   const row=element('div',null,'ml-grid');
   const next=recommendation(false);
-  if (prefs.module && !completed(prefs.module)) {
-    const resume=section('Continue Learning');
-    resume.append(element('h3',exercises[prefs.module][0]),lessonButton(prefs.module));
-    row.append(resume);
-  }
+  const resumeLesson=prefs.module && !completed(prefs.module) ? prefs.module : null;
+  const resume=section('Continue Learning');
+  if (resumeLesson) resume.append(element('h3',exercises[resumeLesson][0]),lessonButton(resumeLesson));
+  else resume.append(button('My Learning',()=>MG.navigate({view:'learning'})));
+  row.append(resume);
   if (next && (prefs.module !== next || completed(next))) {
     const recommended=section('Recommended free lesson');
     recommended.append(element('h3',exercises[next][0]),lessonButton(next,'Open lesson','mw-button mw-primary'));
@@ -683,11 +682,11 @@ MG.renderStudentHome = (host,workspace) => {
   const count=goalsCount();
   progress.append(countText('Modules completed',count.done,count.total),button('Open My Learning',() => MG.navigate({ view:'learning' })));
   row.append(progress);
-  const contextual=section('One-to-one mentoring');
-  const relevant=learningGoals.find(goal => goal.modules.includes(next));
-  if (relevant) contextual.append(element('p',relevant.label),button('Explore relevant mentoring',() => MG.navigate({ view:'explore',goal:relevant.id })));
-  contextual.append(button('Book a specific question',() => MG.navigate({ view:'book' }),'mw-button mw-primary'));
-  row.append(contextual);
+  const tools=section('Career Tools');
+  const resumeLink=element('a','Free Resume Builder','mw-button');
+  resumeLink.href='./resume/?from=learning';
+  tools.append(resumeLink);
+  row.append(tools);
   host.append(row);
   if (!prefs.setup) preferencesCard(host,true);
   return true;

@@ -36,3 +36,13 @@ dialog{max-width:min(32rem,calc(100% - 1rem));padding:1rem;border:1px solid var(
 dialog::backdrop{background:#14213a9b}
 footer{display:flex;gap:1rem;padding-bottom:1.7rem}
 @media(max-width:440px){.enq-top{padding-inline:.65rem}.enq-top button{padding-inline:.4rem}}
+/* Compact voice and progressive enquiry controls. */
+.enq-voice-tools { flex:none; position:relative; text-align:start; }
+.enq-voice-tools summary { cursor:pointer; display:inline-flex; align-items:center; min-height:38px; padding:.2rem .55rem; color:#126959; }
+.enq-voice-tools .enq-tools { display:flex; justify-content:flex-end; gap:.25rem; }
+.enq-voice-tools button { min-width:44px; min-height:44px; }
+.enq-step { font-weight:750; color:#126959; margin:.45rem 0 .65rem; }
+.enq-step-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; }
+.enq-guide { margin:.55rem 0; }
+.enq-review > details { margin-bottom:.8rem; }
+[hidden] { display:none !important; }

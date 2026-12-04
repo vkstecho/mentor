@@ -520,10 +520,12 @@ MG.enableMentorMode = function(opts) {
     MG.$('#mentorBadge').classList.remove('hidden');
     MG.$('#mentorStudentBar').classList.remove('hidden');
   } catch (e) {}
-  try { MG.refreshStudentList(); } catch (e) {}
-  try { MG.renderCatalog(); } catch (e) {}
-  try { MG.startMentorNotificationListen(); } catch (eN) {}
-  MG.refreshSessionBadge?.();
+  if (!MG.SECURE_DATA_ENABLED) {
+    try { MG.refreshStudentList(); } catch {}
+    try { MG.renderCatalog(); } catch {}
+    try { MG.startMentorNotificationListen(); } catch {}
+    MG.refreshSessionBadge?.();
+  }
   if (!opts.silent) MG.showToast('Mentor mode enabled · remembered on this device');
 }
 

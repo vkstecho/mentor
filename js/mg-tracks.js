@@ -218,9 +218,17 @@ function loadRazorpay() {
   return sdkLoading;
 }
 
-function openRazorpay(order, user, description, verify) {
+const providerCode = value => typeof value==='string' && /^[a-z][a-z0-9_]{0,79}$/i.test(value) ? value : null;
+const providerReference = (value,prefix) => typeof value==='string' && value.startsWith(prefix) &&
+  value.length>prefix.length && /^[a-z0-9_]{1,100}$/i.test(value) ? value : null;
+const checkoutPresentation = () => typeof matchMedia==='function' && matchMedia('(display-mode: standalone)').matches
+  ? 'standalone' : 'browser';
+
+function openRazorpay(order, user, description, verify, onFailure) {
   return new Promise(function(resolve, reject) {
     let verifying = false;
+    let dismissed = false;
+    let failure;
     let checkout;
     try {
       checkout = new window.Razorpay({
@@ -230,20 +238,20 @@ function openRazorpay(order, user, description, verify) {
         prefill: { contact: user.phoneNumber },
         theme: { color: '#3157d5' }, retry: { enabled: false },
         handler: async function(response) {
-          if (verifying) return;
+          if (verifying || dismissed) return;
           verifying = true;
           try { resolve(await verify(response)); }
           catch (error) { reject(error); }
         },
-        modal: { ondismiss: () => { if (!verifying) resolve({ status: 'cancelled' }); } }
+        modal: { ondismiss: () => {
+          dismissed = true;
+          if (!verifying) resolve(failure || { status: 'cancelled' });
+        } }
       });
       checkout.on('payment.failed', function(event) {
-        if (verifying) return;
+        if (verifying || dismissed || failure) return;
         const error = event?.error || {};
-        const safeCode = value => typeof value === 'string' && /^[a-z][a-z0-9_]{0,79}$/i.test(value) ? value : null;
-        const safeId = (value, prefix) => typeof value === 'string' && value.startsWith(prefix) &&
-          /^[a-z0-9_]{1,100}$/i.test(value) ? value : null;
-        const reason = safeCode(error.reason);
+        const reason = providerCode(error.reason);
         const messages = {
           payment_declined: 'The payment provider declined this attempt.',
           insufficient_funds: 'The payment provider reported insufficient funds.',
@@ -251,13 +259,12 @@ function openRazorpay(order, user, description, verify) {
           payment_timed_out: 'Payment authentication timed out.',
           authentication_failed: 'The payment provider could not authenticate this attempt.'
         };
-        resolve({ status: 'payment_failed', hint: Object.hasOwn(messages, reason) ? messages[reason] : null,
-          diagnostic: { code:safeCode(error.code), reason, source:safeCode(error.source), step:safeCode(error.step),
-            paymentId:safeId(error.metadata?.payment_id,'pay_'), orderId:safeId(order.orderId,'order_'),
-            stage:'checkout', device: /Android/i.test(navigator.userAgent || '') ? 'android' :
-              /iPhone|iPad/i.test(navigator.userAgent || '') ? 'ios' : 'web',
-            presentation:typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches ? 'standalone' : 'browser' } });
-        checkout.close?.();
+        failure = { status: 'payment_failed', hint: Object.hasOwn(messages, reason) ? messages[reason] : null,
+          diagnostic:{code:providerCode(error.code),reason,source:providerCode(error.source),step:providerCode(error.step),
+            paymentId:providerReference(error.metadata?.payment_id,'pay_'),orderId:providerReference(order.orderId,'order_'),
+            presentation:checkoutPresentation(),at:Date.now()} };
+        onFailure(failure.diagnostic);
+        // Let Standard Checkout finish its own failure and dismissal flow.
       });
       checkout.open();
     } catch {
@@ -325,7 +332,7 @@ async function checkoutOnce(user, product, options) {
     if (reconcileOnly && order?.status === 'unpaid') {
       if (order.clearedFailedVerification === true) paymentVerificationMarker(product.idempotencyKey, false);
       if (!paymentVerificationMarker(product.idempotencyKey)) {
-        return order.paymentState === 'payment_failed' ? { ...order, status:'payment_failed' } : order;
+        return order.paymentState === 'payment_failed' ? { ...order, status:'payment_failed', reconciliation:'failure' } : order;
       }
     }
     if (reconcileOnly) return { status: 'verification_pending', reference };
@@ -341,14 +348,16 @@ async function checkoutOnce(user, product, options) {
     if (window.MentorFB.auth.currentUser?.uid !== user.uid || MG.state.viewingAs || MG.state.isMentor) {
       throw checkoutError('Your sign-in changed. Please verify your phone number.', 'functions/unauthenticated');
     }
-    if (product.bookingId) saveCheckoutStatus(user.uid, product.bookingId, { status:'verification_pending', orderId:order.orderId }, options);
+    if (product.bookingId) saveCheckoutStatus(user.uid, product.bookingId,
+      { status:'checking', orderId:order.orderId }, options);
     const checkoutResult = await openRazorpay(order, user, options.description, async response => {
       progress('Verifying payment…');
       paymentVerificationMarker(product.idempotencyKey, true);
-      const paymentId = response.razorpay_payment_id;
+      const paymentId = response?.razorpay_payment_id;
+      if (response?.razorpay_order_id !== order.orderId) return { status:'verification_pending', reference };
       try {
         const result = await callPayment(user, 'verifyRazorpayPayment', {
-          orderId: response.razorpay_order_id, paymentId, signature: response.razorpay_signature
+          orderId: order.orderId, paymentId, signature: response.razorpay_signature
         });
         if (['paid', 'refunded'].includes(result?.status)) {
           paymentVerificationMarker(product.idempotencyKey, false);
@@ -366,7 +375,10 @@ async function checkoutOnce(user, product, options) {
       } catch (error) {
         console.warn('[Mentor payment] reconciliation', error?.code || 'unavailable');
       }
-      return { status: 'verification_pending', paymentId, reference };
+      return { status:'verification_pending', paymentId, orderId:order.orderId, reference };
+    },diagnostic=>{
+      if (product.bookingId) saveCheckoutStatus(user.uid,product.bookingId,
+        {status:'checking',orderId:order.orderId,diagnostic},options);
     });
     if (!['payment_failed', 'cancelled'].includes(checkoutResult.status)) return checkoutResult;
     try {
@@ -375,22 +387,25 @@ async function checkoutOnce(user, product, options) {
         return { ...checkoutResult, ...settled };
       }
       if (settled?.status === 'unpaid' && settled.paymentState === 'payment_failed') {
-        return { ...checkoutResult, status:'payment_failed', orderId:settled.orderId };
+        return { ...checkoutResult, status:'payment_failed', orderId:settled.orderId || order.orderId,
+          paymentId:settled.paymentId || checkoutResult.diagnostic?.paymentId, reconciliation:'failure' };
       }
     } catch {
       return { ...checkoutResult, status:'verification_pending' };
     }
-    return checkoutResult;
+    // A client callback cannot establish that an order is safe to retry.
+    return { ...checkoutResult, status:'verification_pending' };
   } finally {
     checkoutActive = false;
   }
 }
 
-async function reportCheckout(result, user, reference, onPaid, subscription) {
+async function reportCheckout(result, user, reference, onPaid, subscription, quiet = false) {
+  if (window.MentorFB?.auth?.currentUser?.uid !== user.uid || MG.state.viewingAs) return;
   if (result.status === 'paid') {
     if (!subscription && result.paymentId) window.MentorFunnel?.record('verified_payment_capture', result.paymentId);
     onPaid?.();
-    MG.showToast(subscription ? 'Subscription payment verified. Access has been extended.' : 'Payment verified. Your booking is awaiting Mentor confirmation.');
+    if (!quiet) MG.showToast(subscription ? 'Subscription payment verified. Access has been extended.' : 'Payment verified. Your booking is awaiting Mentor confirmation.');
     if (window.MentorFB.auth.currentUser?.uid !== user.uid || MG.state.viewingAs) return;
     try {
       await MG.loadUserDataAsync(MG.state.mobile);
@@ -400,7 +415,8 @@ async function reportCheckout(result, user, reference, onPaid, subscription) {
     } catch (error) {
       console.warn('[Mentor payment] dashboard refresh', error?.code || 'unavailable');
     }
-  } else if (result.status === 'verification_pending') {
+  } else if (quiet) return;
+  else if (result.status === 'verification_pending') {
     MG.showToast('Payment verification is pending. Please do not pay again. Reference: ' + (result.paymentId || result.orderId || reference || result.reference));
   } else if (result.status === 'support_required') {
     MG.showToast('Payment requires support. Keep reference ' + (result.orderId || reference || result.reference) + ' and do not pay again.');
@@ -418,44 +434,137 @@ async function reportCheckout(result, user, reference, onPaid, subscription) {
 }
 
 const checkoutMessages = {
+  checking:'Complete payment in your payment application.',
   paid:'Payment verified. Your booking is awaiting Mentor confirmation.',
   refunded:'This booking payment has been refunded.',
-  verification_pending:'Payment verification is pending. Check the status before making another attempt.',
+  verification_pending:'Payment status unresolved. Do not pay again yet.',
   support_required:'Contact support with your booking reference before trying to pay again.',
-  payment_failed:'Payment did not complete. Check its status or retry this booking with an enabled payment method.',
+  payment_failed:'Payment unsuccessful. You can retry the same booking if its slot is still available.',
   cancelled:'Checkout closed. Check the payment status before retrying.',
   unpaid:'Payment is not verified. If the selected slot is still available, you can retry this booking.',
-  error:'Checkout could not continue. Check the payment status or open My Sessions to review the slot.'
+  error:'Checkout could not continue. Check payment status before trying again.'
 };
-const paymentStateKey = uid => 'mentor-checkout-status:' + uid;
+const paymentStateKey = (uid, bookingId) => 'mentor-checkout-status:v2:' + uid + ':' + bookingId;
+let checkoutFlow = 0;
 
-function saveCheckoutStatus(uid, bookingId, result, options) {
-  if (!uid || !checkoutMessages[result?.status]) return;
-  const state = { bookingId, status:result.status, hint:result.hint || null, diagnostic:result.diagnostic || null,
-    appointment:result.appointment || options.appointment || null, amount:typeof options.amount === 'number' ? options.amount : null,
-    description:options.description || '', at:Date.now() };
-  try { sessionStorage.setItem(paymentStateKey(uid), JSON.stringify(state)); } catch {}
+function checkoutContext() {
+  return history.state?.mentorCheckout;
+}
+
+function selectCheckout(uid, bookingId) {
+  history.replaceState({ ...history.state, mentorCheckout:uid && bookingId ? {uid, bookingId} : null }, '');
   MG.renderCheckoutStatus?.();
 }
+
+MG.clearCheckoutSelection = function() {
+  checkoutFlow++;
+  if (checkoutContext()) selectCheckout(null, null);
+};
+
+function readCheckoutStatus(uid, bookingId) {
+  try {
+    const state = JSON.parse(sessionStorage.getItem(paymentStateKey(uid, bookingId)) || 'null');
+    if (state?.bookingId !== bookingId || state.uid !== uid || Date.now() - state.at > 30 * 86400000) return null;
+    return state;
+  } catch { return null; }
+}
+
+function storeDiagnostic(result, previous) {
+  const event=result.diagnostic;
+  const nextOrder=providerReference(result.orderId,'order_') || providerReference(event?.orderId,'order_');
+  const sameOrder=!previous?.orderId || !nextOrder || previous.orderId===nextOrder;
+  const prior=sameOrder ? previous : null;
+  const sourceEvent=event && (!nextOrder || event.orderId===nextOrder) ? event : null;
+  const details=sourceEvent || prior;
+  const finalized=['paid','refunded'].includes(result.status);
+  const at=sourceEvent?.at || prior?.at || Date.now();
+  const hasError=Boolean(sourceEvent || prior?.hasError) || ['verification_pending','support_required','payment_failed','cancelled','error'].includes(result.status);
+  return { orderId:nextOrder || prior?.orderId || null,
+    paymentId:providerReference(result.paymentId,'pay_') || providerReference(details?.paymentId,'pay_'),
+    code:providerCode(details?.code),reason:providerCode(details?.reason),source:providerCode(details?.source),step:providerCode(details?.step),
+    at,presentation:details?.presentation || checkoutPresentation(),hasError,
+    outcome:finalized ? 'capture' : result.reconciliation==='failure' ? 'failure' : 'unresolved' };
+}
+
+function saveCheckoutStatus(uid, bookingId, result, options) {
+  if (!uid || !bookingId || !checkoutMessages[result?.status] || window.MentorFB?.auth?.currentUser?.uid !== uid) return;
+  const previous = readCheckoutStatus(uid, bookingId);
+  if (previous && ['paid','refunded'].includes(previous.status) && !['paid','refunded'].includes(result.status)) return;
+  const state = { uid, bookingId, status:result.status, appointment:result.appointment || options.appointment || previous?.appointment || null,
+    amount:typeof options.amount === 'number' ? options.amount : previous?.amount ?? null,
+    description:options.description || previous?.description || '',
+    diagnostic:storeDiagnostic(result,previous?.diagnostic), at:Date.now() };
+  try { sessionStorage.setItem(paymentStateKey(uid, bookingId), JSON.stringify(state)); } catch {}
+  if (checkoutContext()?.bookingId === bookingId) MG.renderCheckoutStatus?.();
+}
+
+function diagnosticReport(bookingId) {
+  const user=window.MentorFB?.auth?.currentUser;
+  if (!user || user.isAnonymous || MG.state.isMentor || MG.state.viewingAs || !/^[a-z0-9_-]{1,100}$/i.test(bookingId)) return null;
+  const state=readCheckoutStatus(user.uid,bookingId);
+  const diagnostic=state?.diagnostic;
+  if (!diagnostic?.hasError) return null;
+  const timestamp=Number.isSafeInteger(diagnostic.at) && diagnostic.at>0 && diagnostic.at<=Date.now() ? diagnostic.at : null;
+  const missing='Unavailable';
+  const outcome={capture:'Capture confirmed',failure:'Failure confirmed',unresolved:'Unresolved'};
+  return Object.entries({
+    'Booking reference':state.bookingId,
+    'Razorpay order reference':providerReference(diagnostic.orderId,'order_') || missing,
+    'Payment reference':providerReference(diagnostic.paymentId,'pay_') || missing,
+    'Provider error code':providerCode(diagnostic.code) || missing,
+    'Error reason':providerCode(diagnostic.reason) || missing,
+    'Error source':providerCode(diagnostic.source) || missing,
+    'Error step':providerCode(diagnostic.step) || missing,
+    'Checkout environment':diagnostic.presentation==='standalone' ? 'Installed PWA' : 'Browser',
+    'Timestamp (UTC)':timestamp ? new Date(timestamp).toISOString() : missing,
+    'Server result':Object.hasOwn(outcome,diagnostic.outcome) ? outcome[diagnostic.outcome] : outcome.unresolved
+  }).map(([label,value])=>label+': '+value).join('\n');
+}
+
+MG.appendPaymentDiagnostic = function(host,bookingId) {
+  if (!diagnosticReport(bookingId)) return false;
+  const owner=window.MentorFB.auth.currentUser.uid;
+  const action=document.createElement('button');
+  action.type='button';
+  action.className='mw-button';
+  action.textContent=MG.launchText?.('Copy payment diagnostic report') || 'Copy payment diagnostic report';
+  action.addEventListener('click',async()=>{
+    if (window.MentorFB?.auth?.currentUser?.uid!==owner) return;
+    const report=diagnosticReport(bookingId);
+    if (!report) return;
+    try { await navigator.clipboard.writeText(report); MG.showToast(MG.launchText?.('Payment diagnostic copied') || 'Payment diagnostic copied'); }
+    catch { MG.showToast(MG.launchText?.('Could not copy the payment diagnostic') || 'Could not copy the payment diagnostic'); }
+  });
+  host.append(action);
+  return true;
+};
 
 MG.renderCheckoutStatus = function() {
   const host = document.getElementById('secureCheckoutStatus');
   if (!host) return;
   const user = window.MentorFB?.auth?.currentUser;
-  let state;
-  if (user && !user.isAnonymous && !MG.state.isMentor && !MG.state.viewingAs) {
-    try { state = JSON.parse(sessionStorage.getItem(paymentStateKey(user.uid)) || 'null'); } catch {}
-  }
+  const context = checkoutContext();
+  const state = user && !user.isAnonymous && !MG.state.isMentor && !MG.state.viewingAs &&
+    context?.uid === user.uid ? readCheckoutStatus(user.uid, context.bookingId) : null;
   host.replaceChildren();
   host.classList.toggle('hidden', !state || !checkoutMessages[state.status]);
+  const footer=document.getElementById('fbStickyAction');
+  if (footer) footer.hidden=Boolean(state);
   if (!state || !checkoutMessages[state.status]) return;
   const text = value => MG.launchText?.(value) || value;
   const line = document.createElement('p');
-  line.textContent = [state.hint && text(state.hint), text(checkoutMessages[state.status])].filter(Boolean).join(' ');
+  const status = state.status === 'checking' && !checkoutActive ? 'verification_pending' : state.status;
+  line.textContent = text(checkoutMessages[status]);
   const reference = document.createElement('p');
   reference.className = 'text-xs break-all';
   reference.textContent = text('Booking reference') + ' · ' + state.bookingId;
-  host.append(line, reference);
+  host.append(line);
+  const more=document.createElement('details');
+  const summary=document.createElement('summary');
+  summary.textContent=text('Technical reference');
+  more.append(summary,reference);
+  if (MG.appendPaymentDiagnostic(more,state.bookingId)) host.append(more);
+  else host.append(reference);
   if (state.appointment?.startsAt && state.appointment?.endsAt) {
     const appointment = document.createElement('p');
     appointment.textContent = MG.formatAppointment(state.appointment.startsAt, state.appointment.endsAt);
@@ -472,15 +581,22 @@ MG.renderCheckoutStatus = function() {
     });
     host.append(node);
   };
-  button('Open My Sessions', () => MG.openSessionBooking?.(state.bookingId));
-  if (['paid','refunded'].includes(state.status)) return;
-  const options = { amount:state.amount, description:state.description, appointment:state.appointment };
-  button('Check payment status', () => MG.launchSecureCheckout(state.bookingId, { ...options, reconcileOnly:true }));
-  if (['cancelled','payment_failed','unpaid','error'].includes(state.status) &&
-      (!state.appointment?.startsAt || state.appointment.startsAt > Date.now())) {
-    button('Retry this booking', () => MG.launchSecureCheckout(state.bookingId, options));
+  if (['paid','refunded','support_required'].includes(status)) {
+    button('Open My Sessions', () => MG.openSessionBooking?.(state.bookingId));
+    return;
   }
+  if (status === 'checking') return;
+  const options = { amount:state.amount, description:state.description, appointment:state.appointment };
+  const retryAllowed = ['payment_failed','unpaid'].includes(status) &&
+    (!state.appointment?.startsAt || state.appointment.startsAt > Date.now());
+  button(retryAllowed ? 'Retry this booking' : 'Check payment status',
+    () => MG.launchSecureCheckout(state.bookingId, { ...options, reconcileOnly:!retryAllowed }));
+
 };
+
+document.addEventListener('visibilitychange',()=>{
+  if (!document.hidden && checkoutContext()) MG.renderCheckoutStatus?.();
+});
 
 MG.launchSecureCheckout = async function(bookingId, options = {}) {
   let user;
@@ -488,8 +604,13 @@ MG.launchSecureCheckout = async function(bookingId, options = {}) {
     user = options.user || await bookingStudent();
     const result = await runCheckout(user, { productType: 'booking', bookingId, idempotencyKey: 'booking_' + bookingId }, options);
     if (window.MentorFB?.auth?.currentUser?.uid === user.uid) saveCheckoutStatus(user.uid, bookingId, result, options);
-    const refresh = reportCheckout(result, user, bookingId, options.onPaid, false);
-    if (result.status === 'paid' && window.MentorFB?.auth?.currentUser?.uid === user.uid && !MG.state.viewingAs) {
+    const current = checkoutContext();
+    const ownsPanel = current?.uid === user.uid && current.bookingId === bookingId;
+    const sameFlow = options.flow == null || options.flow === checkoutFlow;
+    const onPaid = sameFlow ? options.onPaid : options.onPaidDetached;
+    const refresh = reportCheckout(result, user, bookingId, onPaid, false, ownsPanel || !sameFlow);
+    if (result.status === 'paid' && sameFlow && window.MentorFB?.auth?.currentUser?.uid === user.uid &&
+        !MG.state.viewingAs && (ownsPanel || MG.currentMentorRoute?.().booking === bookingId)) {
       MG.navigate?.({ view:'confirmation', booking:bookingId },true);
     }
     await refresh;
@@ -524,6 +645,8 @@ MG.startSecureRazorpayBooking = async function(input, options = {}) {
     return { status: 'error' };
   }
   bookingActive = true;
+  MG.clearCheckoutSelection();
+  const flow = checkoutFlow;
   try {
     options.onProgress?.('Preparing booking…');
     const user = await bookingStudent();
@@ -533,6 +656,8 @@ MG.startSecureRazorpayBooking = async function(input, options = {}) {
     if (!booking?.ok || !booking.bookingId || !Number.isSafeInteger(booking.amount) || booking.amount < 1 || booking.currency !== 'INR') {
       throw checkoutError('Could not create your booking. Please try again.');
     }
+    if (flow !== checkoutFlow || window.MentorFB?.auth?.currentUser?.uid !== user.uid) return { status:'cancelled' };
+    if (MG.currentMentorRoute?.().view === 'book') selectCheckout(user.uid, booking.bookingId);
     options.onAppointment?.(booking.appointment);
     const onPaid = () => { attempt.clear(); options.onPaid?.(); };
     const reconcileOnly = booking.paymentStatus === 'paid' || paymentVerificationMarker('booking_' + booking.bookingId);
@@ -547,7 +672,7 @@ MG.startSecureRazorpayBooking = async function(input, options = {}) {
     }
     const description = (MG.TRACKS[track]?.name || track) + ' · ' + MG.formatBookingDuration(hours);
     const result = await MG.launchSecureCheckout(booking.bookingId, { ...options, user, description, amount: booking.amount,
-      appointment: booking.appointment, onPaid, reconcileOnly,
+      appointment: booking.appointment, onPaid, onPaidDetached:attempt.clear, flow, reconcileOnly,
       onOrderProtected: () => options.onAppointment?.(booking.appointment && { ...booking.appointment, status: 'payment_pending' }) });
     if (result.status === 'refunded') attempt.clear();
     return result;

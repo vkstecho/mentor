@@ -247,12 +247,28 @@ MG.loadUserData = function(mob) {
   return MG.emptyUserData(mob);
 }
 
+const secureLoads=new Map();
+MG.clearSecureUserLoads=()=>secureLoads.clear();
 MG.loadUserDataAsync = async function(mob) {
   if (MG.isSecureDataEnabled()) {
-    if (!window.MentorFB?.waitForAuth) throw new Error('Secure student data is unavailable.');
+    const bridge=window.MentorFB;
+    if (!bridge?.waitForAuth) throw new Error('Secure student data is unavailable.');
+    const owner=(await bridge.waitForAuth())?.uid;
+    const viewing=MG.state.viewingAs;
+    if (!owner || bridge.auth.currentUser?.uid!==owner) throw new Error('Verified sign-in required.');
+    const key=owner+':'+mob+':'+(viewing || '');
     try {
-      MG.state.data = await MG.loadSecureUserData(mob);
-      return MG.state.data;
+      let operation=secureLoads.get(key);
+      if (!operation) {
+        operation=MG.loadSecureUserData(mob).finally(()=>{
+          if (secureLoads.get(key)===operation) secureLoads.delete(key);
+        });
+        secureLoads.set(key,operation);
+      }
+      const result=await operation;
+      if (bridge.auth.currentUser?.uid!==owner || MG.state.viewingAs!==viewing) throw new Error('The selected account changed.');
+      MG.state.data=result;
+      return result;
     } catch (secureError) {
       console.warn('[Mentor] secure record load failed', secureError.message || secureError);
       throw secureError;

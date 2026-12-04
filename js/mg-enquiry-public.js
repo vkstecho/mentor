@@ -103,7 +103,11 @@ function voice(keys) {
       recognition.onresult=event=>{
         if (dialog.open && current===target) transcript.value=event.results[0][0].transcript;
       };
-      recognition.onerror=()=>{ if (dialog.open) voiceStatus.textContent=t('speechIssue'); };
+      recognition.onerror=event=>{
+        if (!dialog.open) return;
+        voiceStatus.textContent=['not-allowed','service-not-allowed'].includes(event.error) ?
+          bilingual('Microphone permission was denied. You can type instead.','माइक्रोफ़ोन की अनुमति नहीं मिली। आप टाइप कर सकते हैं।') : t('speechIssue');
+      };
       recognition.onend=()=>{ if (speech===recognition) speech=null; start.disabled=false; if (voiceStatus.textContent===t('listening')) voiceStatus.textContent=''; };
       speech=recognition;
       start.disabled=true;
@@ -165,7 +169,11 @@ function field(id,options={}) {
     input.inputMode='tel'; input.pattern='(?:\\+91)?[6-9][0-9]{9}'; input.title=t('phoneInvalid');
   }
   fields.set(key,input);
+  const toolbox=node('details',null,'enq-voice-tools');
+  const caption=node('summary',bilingual('Voice','आवाज़'));
+  caption.setAttribute('aria-label',bilingual('Voice options for ','इसके लिए आवाज़ के विकल्प: ')+t(id));
   const tools=node('div',null,'enq-tools');
+  toolbox.append(caption,tools);
   const play=button('listen',()=>speak(id)); play.textContent='▶'; play.setAttribute('aria-label',t('listen')+' · '+t(id));
   tools.append(play);
   if (['text','tel','email','textarea'].includes(kind) && !choices[id]) {
@@ -173,9 +181,9 @@ function field(id,options={}) {
     tools.append(talk);
   }
   if (kind==='checkbox') {
-    const labelled=node('div',null,'enq-check'); labelled.append(input,label); box.append(labelled,tools);
+    const labelled=node('div',null,'enq-check'); labelled.append(input,label); box.append(labelled,toolbox);
   } else {
-    const heading=node('div',null,'enq-field-title'); heading.append(label,tools); box.append(heading,input);
+    const heading=node('div',null,'enq-field-title'); heading.append(label,toolbox); box.append(heading,input);
   }
   return box;
 }
@@ -214,6 +222,9 @@ function showReceipt() {
     try { await navigator.clipboard.writeText(url.href); status.textContent=t('copied'); } catch {}
   }));
 }
+let enquiryStep=1;
+const bilingual=(english,hindi)=>lang==='hi'?hindi:english;
+
 function draw() {
   for (const [key,input] of fields) queuedDraft[key]=input.type==='checkbox'?input.checked:input.value;
   fields.clear();
@@ -233,7 +244,9 @@ function draw() {
   host.replaceChildren();
   if (result) { showReceipt(); return; }
   const form=node('form'), main=node('fieldset'), grid=node('div',null,'enq-grid');
-  main.append(node('legend',t('required')),node('p',t('safe'),'enq-note'),button('guide',()=>voice(['name','mobile','problem'])),grid);
+  const guide=node('details',null,'enq-guide');
+  guide.append(node('summary',bilingual('Voice input help','आवाज़ से भरने की मदद')),button('guide',()=>voice(['name','mobile','problem'])));
+  main.append(node('legend',t('required')),node('p',t('safe'),'enq-note'),grid,guide);
   for (const [id,options] of [['name',{required:true,max:100,auto:'name'}],['mobile',{kind:'tel',required:true,max:13,auto:'tel'}],
     ['language',{required:true}],['area',{required:true}],['problem',{kind:'textarea',required:true,max:1500}]]) grid.append(field(id,options));
   const optional=node('details'), other=node('div',null,'enq-grid');
@@ -247,10 +260,38 @@ function draw() {
   prefs.append(field('adult',{kind:'checkbox',required:true}),field('processingConsent',{kind:'checkbox',required:true}),field('marketingConsent',{kind:'checkbox'}));
   const trap=node('input'); trap.className='enq-trap'; trap.tabIndex=-1; trap.setAttribute('aria-hidden','true'); trap.autocomplete='off';
   const submit=button('submit',null,'enq-primary'); submit.type='submit';
-  form.append(main,details,optional,consent,trap,submit);
+  const stage=node('p',null,'enq-step');
+  const review=node('div',null,'enq-review');
+  const controls=node('div',null,'enq-step-actions');
+  const back=node('button',bilingual('Back','पीछे')); back.type='button';
+  const next=node('button',bilingual('Review and consent','जानकारी देखें और सहमति दें'),'enq-primary'); next.type='button';
+  const optionalContent=node('details');
+  optionalContent.append(node('summary',bilingual('Add more information (optional)','और जानकारी जोड़ें (वैकल्पिक)')),details,optional);
+  review.append(optionalContent,consent,controls);
+  controls.append(back,submit);
+  main.append(next);
+  form.append(stage,main,review,trap);
   host.append(form);
+  function showStep(step, focus=true) {
+    enquiryStep=step;
+    main.hidden=step===2;
+    review.hidden=step===1;
+    for (const key of ['adult','processingConsent']) fields.get(key).required=step===2;
+    stage.textContent=step===1 ? bilingual('1 of 2 · Your question','1 / 2 · आपका सवाल') :
+      bilingual('2 of 2 · Review and consent','2 / 2 · जानकारी और सहमति');
+    if (focus) { stage.tabIndex=-1; stage.focus(); }
+  }
+  function proceed() {
+    const required=[...main.querySelectorAll('[required]')];
+    if (required.some(input=>!input.reportValidity())) return;
+    showStep(2);
+  }
+  next.addEventListener('click',proceed);
+  back.addEventListener('click',()=>showStep(1));
+  showStep(enquiryStep,false);
   form.addEventListener('submit',async event=>{
     event.preventDefault();
+    if (enquiryStep===1) { proceed(); return; }
     const data={technical:{},acquisitionSource:getSource(),website:trap.value};
     for (const [key,input] of fields) {
       if (key.startsWith('technical.')) data.technical[key.slice(10)]=input.value;

@@ -28,8 +28,7 @@
     }
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  
   <link rel="stylesheet" href="css/guidance.css" />
   <script>
   window.__mentorDeferredPrompt = null;
@@ -215,6 +214,7 @@
     } catch (e) {
       console.warn("[MentorFB] initialization failed", e?.code || "unavailable");
       window.MentorFB = null;
+      window.dispatchEvent(new Event("mentor-fb-failed"));
     }
   </script>
 <style id="login-contrast-mentor">
@@ -568,15 +568,16 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
           <div class="flex items-center justify-between gap-2">
             <div>
               <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-600 dark:text-brand-400"><i class="fas fa-bolt mr-1"></i> Instant 1-on-1 Session</span>
-              <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Fast Booking</h3>
+              <h3 id="fbStepTitle" tabindex="-1" class="text-base font-extrabold text-slate-900 dark:text-white">Fast Booking</h3>
             </div>
-            <button type="button" id="fastBookCloseBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700" aria-label="Close Fast Booking"><i class="fas fa-times"></i></button>
+            <button type="button" id="fastBookCloseBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700" aria-label="Back">Back</button>
           </div>
 
+          <div data-fb-step="1" class="v52-book-step">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <!-- Row 1: Duration -->
             <div>
-              <label for="fbDurationSelect" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">1. Session Duration</label>
+              <label for="fbDurationSelect" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Session Duration</label>
               <select id="fbDurationSelect" class="form-input text-sm w-full font-semibold">
                 <option value="0.25">15 Minutes (Quick Doubt)</option>
                 <option value="0.5">30 Minutes (Focused Session)</option>
@@ -588,7 +589,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
 
             <!-- Row 2: Track -->
             <div>
-              <label for="fbTrackSelect" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">2. Select Area</label>
+              <label for="fbTrackSelect" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Select Area</label>
               <select id="fbTrackSelect" class="form-input text-sm w-full font-semibold">
                 <option value="career_ai">Career &amp; AI Guidance</option>
                 <option value="packaging">Flexible Packaging Expert</option>
@@ -596,19 +597,27 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
             </div>
           </div>
 
-          <!-- Row 3: Problem Description -->
+          <label class="block text-sm">
+            <span data-launch-text>Session topic</span>
+            <select id="fbTopicSelect" class="form-input text-sm w-full"></select>
+          </label>
+          <!-- Learning question -->
           <div>
-            <label for="fbProblemInput" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">3. Briefly describe your problem</label>
+            <label for="fbProblemInput" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Learning question</label>
             <input type="text" id="fbProblemInput" maxlength="160" class="form-input text-sm w-full" placeholder="e.g. Practise an Excel workflow, review a résumé, or work through a packaging calculation" />
           </div>
 
-          <div id="fastAppointmentPicker"></div>
           <details>
             <summary class="text-sm cursor-pointer" data-launch-text>Add preparation notes (optional)</summary>
             <label for="fbPrepNote" class="text-xs" data-launch-text>What would help the Mentor prepare?</label>
             <textarea id="fbPrepNote" rows="2" maxlength="500" class="form-input text-sm w-full"></textarea>
           </details>
 
+          </div>
+          <div data-fb-step="2" class="v52-book-step" hidden>
+            <div id="fastAppointmentPicker"></div>
+          </div>
+          <div data-fb-step="3" class="v52-book-step" hidden>
           <!-- Live Calculated Rate + Pay Now -->
           <p id="fbReviewLine" class="text-sm font-semibold" aria-live="polite"></p>
           <p class="text-sm">Bring one question or a sample with confidential details removed. After a completed session, any learning resources the Mentor shares will appear in My Learning.</p>
@@ -618,11 +627,13 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
               <span id="fbCalculatedPrice" class="text-xl font-black text-brand-600 dark:text-brand-400">Loading rate…</span>
               <span id="fbDiscountNote" class="text-[11px] font-semibold text-emerald-600 ml-1.5"></span>
             </div>
-            <button type="button" id="fbPayNowBtn" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow transition shrink-0">
-              <i class="fas fa-lock"></i> Confirm Slot &amp; Pay Now
-            </button>
           </div>
           <p class="text-xs text-slate-600 dark:text-slate-300">Sold by VKS Tech. <a class="underline" href="refund-cancellation.html" target="_blank" rel="noopener">Eligible refund requests within 7 days. Terms apply.</a></p>
+          </div>
+          <div id="fbStickyAction" class="v52-book-actions">
+            <button type="button" id="fbNextBtn" class="mw-button mw-primary">Continue</button>
+            <button type="button" id="fbPayNowBtn" class="mw-button mw-primary" hidden>Review and pay</button>
+          </div>
           <section id="secureCheckoutStatus" class="hidden mw-card space-y-2" aria-live="polite"></section>
         </div>
 
@@ -1021,13 +1032,15 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <div id="pricingAdminModal" class="fixed inset-0 z-[9998] hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="font-bold text-lg">Rates &amp; Availability</h3>
-        <button type="button" id="closePricingAdmin" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700"><i class="fas fa-times"></i></button>
+        <h3 id="pricingAdminTitle" class="font-bold text-lg">Pricing</h3>
+        <button type="button" id="closePricingAdmin" aria-label="Close" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700"><i class="fas fa-times"></i></button>
       </div>
-      <p class="text-xs text-slate-500">Edit hourly rates, package discounts, and working hours for both learning tracks.</p>
+      <section id="pricingAdminRates" class="space-y-3">
+        <p class="text-xs text-slate-500">Edit hourly rates and package discounts for both learning tracks.</p>
       <div id="pricingAdminFields" class="space-y-4"></div>
       <button type="button" id="savePricingAdmin" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold">Save to Firebase</button>
-      <section id="mentorAvailability" class="av-admin"></section>
+      </section>
+      <section id="mentorAvailability" class="av-admin" hidden></section>
     </div>
   </div>
 

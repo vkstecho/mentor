@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v31-interactive-learning';
+const CACHE = 'mentor-pwa-v33-career-tools';
 const PRECACHE = [
   './',
   './mentor.html',
@@ -67,36 +67,36 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('mentor-pwa-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
-self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  const url = e.request.url || '';
-  const netFirst = /\.(html|m?js)(\?|$)/i.test(url) || url.endsWith('/') || url.includes('mentor.html') || url.includes('manifest.json');
-  if (netFirst) {
-    e.respondWith(
-      fetch(e.request).then((res) => {
-        try {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-        } catch (err) {}
-        return res;
-      }).catch(() => caches.match(e.request))
-    );
+const staticPaths = new Set(PRECACHE.map(path => new URL(path, self.location.href).pathname));
+const staticAsset = /^\/(?:assets|css|icons|js|modules|landing|MR_Skill|Met_Train_Pro)\/[a-z0-9_./-]+\.(?:css|m?js|png|jpe?g|svg|ico|webp|html|xlsx|woff2)$/i;
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || request.headers.has('authorization')) return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || /^\/resume(?:\/|$)/.test(url.pathname)) return;
+  if (!staticPaths.has(url.pathname) && !staticAsset.test(url.pathname)) return;
+
+  // The static public shell is safe to reuse. Query strings may contain booking
+  // references or attribution, so only query-free resources enter Cache Storage.
+  const clean = new Request(url.origin + url.pathname);
+  if (url.search) {
+    if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => caches.match(clean)));
     return;
   }
-  e.respondWith(
-    caches.match(e.request).then((hit) => {
-      if (hit) return hit;
-      return fetch(e.request).then((res) => {
-        try {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-        } catch (err) {}
-        return res;
-      }).catch(() => hit);
-    })
-  );
+  const load = async () => {
+    const response = await fetch(request);
+    if (response.ok && !response.redirected && !/private|no-store/i.test(response.headers.get('cache-control') || '')) {
+      const cache = await caches.open(CACHE);
+      await cache.put(clean, response.clone()).catch(() => {});
+    }
+    return response;
+  };
+  const fresh = request.mode === 'navigate' || /\.(?:html|m?js)$/.test(url.pathname);
+  event.respondWith(fresh
+    ? load().catch(() => caches.match(clean))
+    : caches.match(clean).then(hit => hit || load()));
 });
