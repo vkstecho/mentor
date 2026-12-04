@@ -114,7 +114,7 @@ const titles = { paid_booking:'New paid booking', payment_verified:'Payment veri
   meeting_link_updated:'Meeting link available', rescheduling_requested:'Rescheduling requested', rescheduling_accepted:'Replacement accepted',
   rescheduling_declined:'Replacement declined', booking_cancelled:'Booking cancelled', refunded:'Payment refunded',
   refund_review:'Refund requires review', session_completed:'Session completed',
-  session_review:'Session outcome needs review', booking_resource:'New learning resource' };
+  session_review:'Session outcome needs review', booking_resource:'New learning resource', enquiry_received:'New student enquiry' };
 
 function notifications(body = id('mentorWorkspaceBody')) {
   if (state.tab !== 'notifications' || !currentPanel()?.open) return;
@@ -141,7 +141,8 @@ function notifications(body = id('mentorWorkspaceBody')) {
     details.append(copy(node('strong'), titles[item.type] || 'Booking update'), node('p', [item.studentName, item.topic, time(item.at)].filter(Boolean).join(' · ')));
     row.append(details);
     if (isUnread(item)) row.append(button('Mark read', () => mark({ id: item.key })));
-    if (item.bookingId) row.append(button('Open booking', async () => { await mark({ id: item.key }); MG.openSessionBooking(item.bookingId); }));
+    if (item.enquiryId && state.owner?.admin && MG.openStudentsEnquiries) row.append(button('Open enquiry',async()=>{await mark({id:item.key}); MG.openStudentsEnquiries(item.enquiryId);}));
+    else if (item.bookingId) row.append(button('Open booking', async () => { await mark({ id: item.key }); MG.openSessionBooking(item.bookingId); }));
     else if (['refund_review','refunded'].includes(item.type)) row.append(button('Open Payments', async () => { await mark({ id: item.key }); MG.openPaymentLedger({ status: item.type === 'refunded' ? 'refunded' : 'refund_review' }); }));
     body.append(row);
   }
@@ -191,10 +192,11 @@ function navigation() {
       ['My Learning','graduation-cap',() => MG.navigate ? MG.navigate({ view:'learning' }) : MG.renderLearningWorkspace?.(id('mentorLearningCentre'),state)],
       ['Sessions','calendar-check',() => MG.openSessionBooking()],
       ['Profile','user',() => MG.navigate ? MG.navigate({ view:'profile' }) : manage()]];
+  if (admin && MG.openStudentsEnquiries) items.splice(4,0,['Students & Enquiries','users',()=>MG.navigate ? MG.navigate({view:'students'}) : MG.openStudentsEnquiries()]);
   host.replaceChildren(...items.map(([text, icon, action]) => {
     const element = button(null, action, 'mw-nav-item');
     element.dataset.view = ({ Dashboard:'home', Home:'home', Explore:'explore', Bookings:'sessions',
-      Sessions:'sessions', 'My Learning':'learning', Chats:'chats', Payments:'payments', Profile:'profile', Manage:'profile' })[text] || '';
+      Sessions:'sessions', 'My Learning':'learning', Chats:'chats', Payments:'payments', 'Students & Enquiries':'students', Profile:'profile', Manage:'profile' })[text] || '';
     element.setAttribute('aria-label', label(text));
     const graphic = node('i', null, 'fas fa-' + icon);
     graphic.setAttribute('aria-hidden', 'true');
@@ -206,7 +208,7 @@ function navigation() {
   changeCounts();
 }
 MG.updateActiveRoute = view => {
-  const active = ['track','topic','book'].includes(view) ? 'explore' : view === 'lesson' ? 'learning' : view === 'chats' && !state.owner?.admin ? 'sessions' : view;
+  const active = view === 'confirmation' ? 'sessions' : ['track','topic','book'].includes(view) ? 'explore' : view === 'lesson' ? 'learning' : view === 'chats' && !state.owner?.admin ? 'sessions' : view;
   id('mentorWorkspaceNav')?.querySelectorAll('[data-view]').forEach(item => {
     if (item.dataset.view === active) item.setAttribute('aria-current','page');
     else item.removeAttribute('aria-current');
@@ -461,6 +463,10 @@ MG.startWorkspace = async function(force = false) {
   void call('getWorkspaceChatInbox').catch(error => { if (version === start) state.chatError = error; });
   await refreshDashboard();
   MG.renderCatalog?.();
+  if (!admin) {
+    void MG.recordLearningActivity?.();
+    setTimeout(()=>void MG.consumeEnquiryLink?.(uid),200);
+  }
 };
 
 MG.workspaceUi = { id,node,copy,button,clock,time,day,money,state,bridge,call,watch,matches,message,errorPanel,skeleton,openPanel,onClose,

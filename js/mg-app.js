@@ -231,7 +231,7 @@ MG.startApp = async function(mob) {
   MG.$('#mentorStartup')?.remove();
   MG.renderCatalog();
   const workspaceReady = MG.startWorkspace?.().catch(() => {});
-  if (['chats','payments','profile'].includes(MG.currentMentorRoute?.().view)) await workspaceReady;
+  if (['chats','payments','profile','students'].includes(MG.currentMentorRoute?.().view)) await workspaceReady;
   if (run !== appStart) return;
   MG.renderMentorRoute?.();
   try { MG.renderFreePackSection(); } catch (eF) {}

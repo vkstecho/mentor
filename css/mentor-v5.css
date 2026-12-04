@@ -108,3 +108,20 @@ html[lang=hi] :is(.ml-hero h1,.mw-page-heading,.hero h1) { line-height:1.22; let
 }
 .mw-layout .topic-card .card-body :is(.book-btn,.enter-ws-btn) { color:#fff; background:#1c4d9d; border:1px solid #1c4d9d; }
 .mw-layout .topic-card .card-body .topic-detail-btn { color:var(--ml-ink); background:var(--ml-paper); border:1px solid var(--ml-line); }
+
+.ml-home-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; margin-block:.35rem; max-width:36rem; }
+.ml-home-actions .mw-button { display:flex; align-items:center; justify-content:center; text-align:center; min-height:44px; text-decoration:none; color:#fff; background:#263d60; border-color:#73839c; }
+.ml-home-actions .mw-primary { background:#f3bd58; color:#121d32; border-color:#f3bd58; }
+@media(min-width:850px) { .ml-home-actions { grid-template-columns:repeat(4,minmax(0,1fr)); max-width:44rem; } }
+
+.ml-admin-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:.55rem; }
+.ml-admin-form .mw-field { min-width:0; }
+.ml-admin-form :is(select,input,textarea) { width:100%; min-width:0; }
+.ml-admin-details { display:grid; grid-template-columns:minmax(7rem,.4fr) minmax(0,1fr); gap:.42rem .85rem; align-items:start; }
+.ml-admin-details dt { font-weight:700; }.ml-admin-details dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media(max-width:767px) {
+  .mw-nav:has([data-view="students"]) { grid-template-columns:repeat(6,minmax(0,1fr)); gap:0; }
+  .mw-nav [data-view="students"] { font-size:.61rem; white-space:normal; }
+}
+
+.ml-video { display:block; width:100%; aspect-ratio:16/9; border:0; border-radius:.6rem; }

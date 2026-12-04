@@ -134,9 +134,11 @@ MG.createAppointmentPicker = function(host, getHours, options = {}) {
         item.setAttribute('aria-label', item.textContent + ', ' + local(day.available ? 'Available' : 'No available slots'));
         return item;
       }));
+      const selectedGroup = model.groups.find(group=>group.slots.some(slot=>slot.startsAt===chosen?.startsAt)) ||
+        model.groups.find(group=>group.slots.some(allowed)) || model.groups[0];
       times.replaceChildren(...model.groups.map(group => {
         const section = element('details', null, 'av-group');
-        section.open = true;
+        section.open = group === selectedGroup;
         const grid = element('div', null, 'av-time-grid');
         section.append(element('summary', group.label + ' Sessions', 'av-group-title'), grid);
         group.slots.forEach(slot => {
@@ -205,6 +207,105 @@ const offLabel = item => item.startMinute === 0 && item.endMinute === 1440
   ? (item.from === item.to ? item.from + ' · Full day' : item.from + ' to ' + item.to + ' · Inclusive')
   : item.from + ' · ' + toClock(item.startMinute) + '–' + toClock(item.endMinute) + ' IST';
 
+
+function scheduleEditor(reload, openBooking) {
+  const host = element('details',null,'av-admin-list');
+  const form = element('form',null,'av-form');
+  const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const weekly=[];
+  const dates=element('div',null,'av-admin-list');
+  const result=live();
+  const preview=element('div',null,'av-conflicts');
+  const duration=element('select');
+  const length=element('label','Preview session duration','av-field');
+  for (const hours of [.25,.5,1,3,5]) {
+    const option=element('option',MG.formatBookingDuration(hours)); option.value=hours; duration.append(option);
+  }
+  length.append(duration);
+  const previewDate=field(form,'Preview date','date'); previewDate.required=true;
+  const parse = value => value.trim() ? value.trim().split(/\s*,\s*/).map(pair => {
+    const time=/^(\d{2}:\d{2})\s*[-–]\s*(\d{2}:\d{2})$/.exec(pair);
+    if (!time || time.slice(1).some(t=>Number(t.slice(3))>59)) throw new Error(local('Use HH:MM–HH:MM for each working window.'));
+    return {start:toMinutes(time[1]),end:toMinutes(time[2])};
+  }) : [];
+  const format = rows => (rows || []).map(row=>toClock(row.start)+'–'+toClock(row.end)).join(', ');
+  for (const day of days) {
+    const row=element('div',null,'av-form-fields');
+    const open=field(row,day,'checkbox'), hours=field(row,'Working windows (IST)','text');
+    hours.placeholder='07:00–12:00, 14:00–19:00';
+    open.addEventListener('change',()=>{hours.disabled=!open.checked;});
+    weekly.push({open,hours});
+    form.append(row);
+  }
+  function add(item={}) {
+    const row=element('div',null,'av-form-fields');
+    const date=field(row,'Override date','date'), hours=field(row,'Working windows (IST)','text');
+    date.required=true;
+    date.min=dateOf(Date.now());
+    date.value=item.date || '';
+    hours.value=format(item.windows);
+    hours.placeholder=local('Leave blank for a holiday');
+    row.append(button('Remove',()=>row.remove()));
+    row.values=()=>({date:date.value,windows:parse(hours.value)});
+    dates.append(row);
+  }
+  form.append(dates,button('Add date override',()=>add()),length);
+  const show=element('button','Preview schedule changes','av-primary');
+  show.type='submit';
+  const reset=button('Preview default schedule',()=>change({action:'reset_schedule',preview:true,date:previewDate.value,hours:Number(duration.value)}));
+  form.append(show,reset,preview,result);
+  let revision;
+  host.setSchedule = (model,today) => {
+    previewDate.min=today;
+    if (!previewDate.value) previewDate.value=today;
+    if (!model || model.revision===revision) return;
+    revision=model.revision;
+    model.weekly.forEach((rows,i)=>{
+      weekly[i].open.checked=Boolean(rows.length);
+      weekly[i].hours.disabled=!rows.length;
+      weekly[i].hours.value=format(rows);
+    });
+    dates.replaceChildren();
+    model.overrides.forEach(add);
+    host.hidden=false;
+  };
+  host.hidden=true;
+  host.append(element('summary','Edit weekly working hours'),form);
+  form.addEventListener('input',()=>preview.replaceChildren());
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    try {
+      const rows=weekly.map(row=>row.open.checked ? parse(row.hours.value) : []);
+      if (rows.some((row,i)=>weekly[i].open.checked && !row.length)) throw new Error(local('Enter working hours for every selected day.'));
+      change({action:'schedule',preview:true,date:previewDate.value,hours:Number(duration.value),
+        weekly:rows,overrides:Array.from(dates.children,row=>row.values())});
+    } catch (error) { result.textContent=error.message; }
+  });
+  async function change(data) {
+    show.disabled=reset.disabled=true;
+    Array.from(form.elements).forEach(control=>{if (control.type==='submit') control.disabled=true;});
+    preview.replaceChildren();
+    try {
+      const answer=await api('updateMentorAvailability',data);
+      if (answer.ok) {
+        putLabel(result,'Working schedule saved.');
+        await reload();
+        return;
+      }
+      preview.append(element('strong',answer.canConfirm ? 'Affected bookings stay in place.' : 'Active holds or proposed appointments block this change.'));
+      if (!answer.conflicts.length) preview.append(element('p','No current bookings are affected.'));
+      answer.conflicts.forEach(row=>preview.append(button(stamp(row.startsAt,row.endsAt)+' · '+row.id,()=>openBooking(row.id))));
+      if (answer.availableSlots) {
+        const ranges=answer.availableSlots.map(slot=>range(slot.startsAt,slot.endsAt)).join(', ');
+        preview.append(element('h4','Preview available appointments'),element('p',ranges || local('No slots available on this date.')));
+      }
+      if (answer.canConfirm) preview.append(button('Save working schedule',()=>change({...data,preview:false,confirmation:answer.confirmation}),'av-primary'));
+    } catch (error) { result.textContent=local(errorText(error,'The calendar change could not be saved.')); }
+    finally { show.disabled=reset.disabled=false; }
+  }
+  return host;
+}
+
 MG.openMentorAvailability = function() {
   const host = document.getElementById('mentorAvailability');
   if (!host) return;
@@ -254,8 +355,9 @@ MG.openMentorAvailability = function() {
   controls.children[2].setAttribute('aria-label', local('Next month'));
   window.MentorLocale?.attribute(controls.children[2], 'aria-label', 'Next month');
   const title = element('h3', 'Availability & Time Off', 'av-admin-title');
-  host.append(title, element('p', 'Monday–Sunday · 07:00–12:00 · 14:00–19:00 · 21:00–23:00 IST · 15-minute gap between sessions', 'av-muted'),
-    controls, grid, legend, status, appointments, dayCapacity, upcoming, form, conflicts, timeOff, settings);
+  const schedule = scheduleEditor(load,openBooking);
+  host.append(title, element('p', 'All times are IST. Sessions have a 15-minute gap.', 'av-muted'),
+    controls, grid, legend, status, appointments, dayCapacity, schedule, upcoming, form, conflicts, timeOff, settings);
   function month(offset) {
     const [year, period] = current.slice(0, 7).split('-').map(Number);
     current = dateOf(Date.UTC(year, period - 1 + offset, 1, 12));
@@ -301,6 +403,7 @@ MG.openMentorAvailability = function() {
       if (request !== sequence) return;
       heading.textContent = monthName.format(midnight(current));
       hold.value = model.holdMinutes;
+      schedule.setSchedule(model.schedule,model.today);
       grid.replaceChildren(...['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => element('span', day, 'av-day-head')));
       const first = new Date(model.days[0].date + 'T12:00:00Z').getUTCDay();
       for (let blank = 0; blank < (first + 6) % 7; blank++) grid.appendChild(element('span'));

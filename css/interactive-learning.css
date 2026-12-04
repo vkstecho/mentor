@@ -1,0 +1,18 @@
+.mil-lesson{font:inherit;color:inherit;background:var(--mw-paper,#fff);border:1px solid var(--mw-line,#cedaeb);border-radius:1rem;padding:clamp(.85rem,3vw,1.55rem);margin-block:1rem;line-height:1.58}
+.mil-lesson :where(h2,h3,p){margin-block:.35rem .7rem}.mil-lesson h3{font-size:1.09rem}.mil-meta{color:var(--mw-muted,#4c6079);font-weight:700}
+.mil-diagram{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;padding:0;list-style:none}
+.mil-diagram li{padding:.45rem .65rem;border:1px solid #ad7b2d;border-radius:.6rem;background:#fdf0d9;color:#31220e;font-weight:700}
+.mil-diagram li:not(:last-child)::after{content:' →';color:#845315}
+.mil-form{border-top:1px solid var(--mw-line,#cfdbea);padding-top:.7rem}
+.mil-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.55rem;margin:.4rem 0}
+.mil-lesson fieldset{border:1px solid var(--mw-line,#cbd6e6);border-radius:.65rem;padding:.55rem;min-width:0}
+.mil-lesson legend {font-weight:700}
+.mil-input{display:grid;gap:.3rem;margin:.45rem 0;font-weight:650}.mil-input :is(input,textarea){width:100%;min-height:44px;border:1px solid #abbad0;border-radius:.5rem;padding:.45rem;color:#14213a;background:#fff;font:inherit}
+.mil-choice{display:flex;align-items:center;gap:.5rem;min-height:44px}.mil-choice input{width:1.1rem;height:1.1rem}
+.mil-tools{display:flex;flex-wrap:wrap;gap:.55rem;margin:.6rem 0}
+.mil-button{display:inline-flex;align-items:center;min-height:44px;padding:.45rem .7rem;border:1px solid #2d5395;border-radius:.6rem;background:#234a88;color:#fff;font:700 .87rem/1.35 system-ui;text-decoration:none;cursor:pointer}
+.mil-button:disabled{opacity:.55;cursor:default}.mil-button:focus-visible,.mil-lesson input:focus-visible{outline:2px solid #e0992a;outline-offset:2px}
+.mil-meter{display:grid;grid-template-columns:minmax(5rem,1fr) minmax(5rem,2fr) 3.5rem;gap:.35rem;align-items:center}
+.mil-meter meter{width:100%;height:1.2rem}.mil-result{min-height:1.5rem}.mil-module-standalone{max-width:76rem;margin-inline:auto}
+
+.dark .mil-lesson,[data-theme="dark"] .mil-lesson {background:#142441;color:#edf5ff}.dark .mil-meta,[data-theme="dark"] .mil-meta{color:#c4d5eb}

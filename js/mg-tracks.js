@@ -488,7 +488,11 @@ MG.launchSecureCheckout = async function(bookingId, options = {}) {
     user = options.user || await bookingStudent();
     const result = await runCheckout(user, { productType: 'booking', bookingId, idempotencyKey: 'booking_' + bookingId }, options);
     if (window.MentorFB?.auth?.currentUser?.uid === user.uid) saveCheckoutStatus(user.uid, bookingId, result, options);
-    await reportCheckout(result, user, bookingId, options.onPaid, false);
+    const refresh = reportCheckout(result, user, bookingId, options.onPaid, false);
+    if (result.status === 'paid' && window.MentorFB?.auth?.currentUser?.uid === user.uid && !MG.state.viewingAs) {
+      MG.navigate?.({ view:'confirmation', booking:bookingId },true);
+    }
+    await refresh;
     return result;
   } catch (error) {
     if (options.reconcileOnly || paymentVerificationMarker('booking_' + bookingId)) {

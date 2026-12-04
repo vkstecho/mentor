@@ -74,6 +74,8 @@ function readPreferences() {
   } catch { return draft; }
 }
 
+MG.activityLearningInterests = () => readPreferences().interests;
+
 function savePreferences(values) {
   const uid = preferencesOwner();
   if (!uid) return false;
@@ -461,7 +463,7 @@ function learningPreview(id) {
   const packaging = module && id !== 'excel_expert';
   card.append(element('p',module?.desc || exercises[id][1]),
     element('small',packaging ? 'For production and process teams' : 'For students and working professionals'),
-    element('small',module ? 'Applied practice' : 'Foundations'),
+    element('small',MG.interactiveLessonMeta?.(id) || (module ? 'Applied practice' : 'Foundations')),
     element('small','Start with a short practical example'),lessonButton(id));
   return card;
 }
@@ -596,28 +598,37 @@ MG.renderLearningLesson = (host, id) => {
   const topic=practiceTopics[id] || Object.keys(moduleTopics).find(key => moduleTopics[key] === id);
   host.replaceChildren();
   const card=element('article',null,'mw-card ml-lesson');
-  card.append(element('p',module?'Free learning':'Free practice','mw-kicker'),element('h1',title,'mw-page-heading'),
-    element('h2','Worked example'),element('p',example),element('h2','Try it yourself'),element('p',exercise));
+  card.append(element('p',module?'Free learning':'Free practice','mw-kicker'),element('h1',title,'mw-page-heading'));
   const actions=element('div',null,'mw-actions');
   if (module) {
     const link=moduleLink(module);
     link.replaceChildren(window.MentorLocale?.label('Open full module') || local('Open full module'));
     actions.append(link);
   }
-  if (completed(id)) actions.append(element('strong',module?'Module complete':'Practice complete'));
-  else if (preferencesOwner()) actions.append(button(module?'Mark module complete':'Mark practice complete',async event => {
-    const control=event.currentTarget;
-    control.disabled=true;
+  async function saveCompletion() {
+    if (!preferencesOwner() || completed(id)) return;
     try {
-      const success=module ? (await MG.markModuleComplete?.(id,{ source:'self' }))?.ok :
-        savePreferences({ practice:[...new Set([...readPreferences().practice,id])] });
+      const success=module ? (await MG.markModuleComplete?.(id,{source:'self'}))?.ok :
+        savePreferences({practice:[...new Set([...readPreferences().practice,id])]});
       if (!success) throw Error('Completion was not saved');
       MG.renderLearningLesson(host,id);
-      host.querySelector('h1')?.focus();
-    } catch { MG.showToast('Could not save completion. Try again.'); }
-    finally { if (control.isConnected) control.disabled=false; }
-  }));
-  else actions.append(button('Sign in to save progress', () => MG.navigate({ view:'learning' })));
+      const heading=host.querySelector('h1');
+      if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+    } catch {MG.showToast('Could not save completion. Try again.');}
+  }
+  const interactive=element('section');
+  if (MG.renderInteractiveLesson?.(interactive,id,{finish:preferencesOwner()?saveCompletion:undefined,completed:completed(id)})) card.append(interactive);
+  else {
+    card.append(element('h2','Worked example'),element('p',example),element('h2','Try it yourself'),element('p',exercise));
+    if (preferencesOwner() && !completed(id)) actions.append(button(module?'Mark module complete':'Mark practice complete',saveCompletion));
+  }
+  if (completed(id)) actions.append(element('strong',module?'Module complete':'Practice complete'));
+  else if (!preferencesOwner()) actions.append(button('Sign in to save progress', () => MG.navigate({ view:'learning' })));
+  if(topic && MG.renderPublishedLearningContent) {
+    const resources=element('section',null,'ml-stack');
+    card.append(resources);
+    MG.renderPublishedLearningContent(resources,topic);
+  }
   if (topic) actions.append(button('Get 1-to-1 help with this',() => MG.navigate({ view:'topic',topic })));
   card.append(actions);
   const next=recommendation();
@@ -637,6 +648,14 @@ MG.renderStudentHome = (host,workspace) => {
   const hero=element('section',null,'ml-hero');
   if (name) { const hello=element('p','Welcome'); hello.append(', ' + name); hero.append(hello); }
   hero.append(title,element('p','Start with a real question. Learn a skill you can use at work or in your studies.'));
+  const actions = element('div',null,'ml-home-actions');
+  const resume = prefs.module && !completed(prefs.module) ? prefs.module : recommendation(false);
+  const ask = element('a','Ask a Question','mw-button');
+  ask.href = '/enquiry?source=home';
+  actions.append(button('Fast Booking',()=>MG.openFastBooking?.() || MG.navigate({view:'book'}),'mw-button mw-primary'),
+    button('My Sessions',()=>MG.openSessionBooking()),ask,
+    button('Continue Learning',()=>MG.navigate(resume ? {view:'lesson',lesson:resume} : {view:'learning'})));
+  hero.append(actions);
   const search=element('form',null,'ml-home-search');
   const query=searchField();
   const submit=element('button','Search learning','mw-button mw-primary');

@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v30-personal-learning';
+const CACHE = 'mentor-pwa-v31-interactive-learning';
 const PRECACHE = [
   './',
   './mentor.html',
@@ -10,8 +10,11 @@ const PRECACHE = [
   './css/appointments.css',
   './css/workspace.css',
   './css/mentor-v5.css',
+  './css/enquiry.css',
+  './css/interactive-learning.css',
   './css/public-info.css',
   './assets/mentor-icon.jpg',
+  './assets/mentor-excel-practice.xlsx',
   './icons/icon-512-maskable.png',
   './icons/icon-192-maskable.png',
   './icons/icon-512.png',
@@ -41,6 +44,11 @@ const PRECACHE = [
   './js/mg-attribution.js',
   './js/mg-learning.js',
   './js/mg-router.js',
+  './js/mg-student-admin.js',
+  './js/mg-interactive-learning.js',
+  './js/mg-enquiry-public.js',
+  './enquiry.html',
+  './enquiry',
   './js/public-catalog.js',
   './js/firebase-config-guard.js',
   './index.html',

@@ -410,6 +410,15 @@ MG.openPaidBookingNotification = openPaidBookingNotification;
 
 function render() {
   content.replaceChildren();
+  if (tab === 'confirmation' && !scope.admin) {
+    const row = dashboard.bookings.find(item=>item.id===activeId);
+    content.append(localeEl('h2','Booking confirmation','mw-page-heading'));
+    if (row) content.append(renderBooking(row));
+    else content.append(localeEl('p','Refresh to check this booking.','mw-empty'));
+    action(content,'Refresh',()=>openPanel('confirmation',activeId));
+    action(content,'My Sessions',()=>MG.openSessionBooking());
+    return;
+  }
   const controls = el('div', null, 'flex flex-wrap gap-2 mb-3');
   content.appendChild(controls);
   if (scope.admin) action(controls, 'Bookings', () => openPanel('bookings'));
@@ -547,6 +556,7 @@ async function openPanel(next = 'bookings', selected = '') {
   announce(dashboard ? '' : 'Verify your phone to view sessions.');
   if (dashboard) render();
 }
+MG.openBookingConfirmation = id => openPanel('confirmation',id);
 MG.openSessionBooking = (id = '') => MG.navigate && !MG.isRenderingMentorRoute?.()
   ? MG.navigate({ view:'sessions', booking:id }) : openPanel('bookings', id);
 

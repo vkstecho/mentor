@@ -711,7 +711,19 @@ MG.initFastBooking = function () {
   var payBtn = document.getElementById('fbPayNowBtn');
 
   if (!card || !durSel || !trackSel) return;
-  let draftKey = '', draftOwner = '', bookingTopic = '';
+  let draftKey = '', draftOwner = '', bookingTopic = '', freshFastBooking = false;
+  const preferenceKey = uid => 'mentor-booking-preference:' + uid;
+  const readBookingPreference = uid => {
+    if (!uid) return {};
+    try { return JSON.parse(localStorage.getItem(preferenceKey(uid)) || '{}') || {}; } catch { return {}; }
+  };
+  MG.openFastBooking = () => {
+    const owner = window.MentorFB?.auth?.currentUser?.uid;
+    const { track } = readBookingPreference(owner);
+    freshFastBooking = true;
+    MG.navigate({ view:'book', track });
+    return true;
+  };
   const picker = MG.createAppointmentPicker?.(document.getElementById('fastAppointmentPicker'), () => Number(durSel.value), { onSelection: saveDraft });
 
   function saveDraft() {
@@ -771,14 +783,18 @@ MG.initFastBooking = function () {
     MG.showBookingRoute = route => {
       const owner = window.MentorFB?.auth?.currentUser?.uid;
       const key = 'mentor-booking-draft:' + owner + ':' + (route.topic || route.track);
-      if (key !== draftKey) {
+      if (key !== draftKey || freshFastBooking) {
+        const fresh = freshFastBooking;
+        freshFastBooking = false;
         let saved;
-        if (owner) try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch {}
+        if (owner && !fresh) try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch {}
         draftKey = owner ? key : '';
         draftOwner = owner;
         bookingTopic = route.topic;
         trackSel.value = ['career_ai','packaging'].includes(saved?.track) ? saved.track : route.track;
-        durSel.value = ['0.25','0.5','1','3','5'].includes(saved?.duration) ? saved.duration : '1';
+        const duration = saved?.duration || (!route.topic ? readBookingPreference(owner).duration : '');
+        durSel.value = ['0.25','0.5','1','3','5'].includes(duration) ? duration : '1';
+        if (fresh) picker?.clear();
         if (probInput) probInput.value = typeof saved?.problem === 'string' ? saved.problem.slice(0,160)
           : (() => { const topic = MG.TOPICS?.find(item => item.id === route.topic);
             return topic ? (MG.topicTitle?.(topic) || topic.title).slice(0,160) : ''; })();
@@ -816,8 +832,12 @@ MG.initFastBooking = function () {
       refreshLabels();
       if (payBtn && !payBtn.disabled) payBtn.innerHTML = payLabel;
     }
-    durSel.addEventListener('change', () => { refreshForm(); saveDraft(); picker?.refresh(); });
-    trackSel.addEventListener('change', () => { refreshForm(); saveDraft(); });
+    function rememberBookingPreference() {
+      if (!draftOwner || draftOwner !== window.MentorFB?.auth?.currentUser?.uid) return;
+      try { localStorage.setItem(preferenceKey(draftOwner),JSON.stringify({track:trackSel.value,duration:durSel.value})); } catch {}
+    }
+    durSel.addEventListener('change', () => { refreshForm(); saveDraft(); rememberBookingPreference(); picker?.refresh(); });
+    trackSel.addEventListener('change', () => { refreshForm(); saveDraft(); rememberBookingPreference(); });
     probInput?.addEventListener('input', () => { saveDraft(); if (payBtn && !payBtn.disabled) payBtn.innerHTML = payLabel; });
     noteInput?.addEventListener('input', saveDraft);
 
