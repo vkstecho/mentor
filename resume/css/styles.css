@@ -889,3 +889,9 @@ button:disabled { opacity:.55; cursor:default; }
 }
 
 .resume-privacy-note { color:var(--muted); font-size:.875rem; margin:.5rem 0 1rem; }
+
+.resume-brand img { flex-shrink:0; }
+.form-input, .resume-primary { min-height:44px; }
+.form-input { font-size:1rem; }
+form .form-input:focus-visible, .resume-primary:focus-visible { outline:3px solid #126a63; outline-offset:2px; }
+

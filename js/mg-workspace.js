@@ -336,15 +336,16 @@ MG.openPricingAdmin = function(section = 'rates') {
     const availability=document.getElementById('mentorAvailability');
     const title=document.getElementById('pricingAdminTitle');
     if (!modal || !rates || !availability || !title) return;
-    const isAvailability=section==='availability';
+    const availabilityTitle = { availability:'Availability', 'working-hours':'Weekly working hours', 'time-off':'Time off' }[section];
+    const isAvailability = !!availabilityTitle;
     rates.hidden=isAvailability;
     availability.hidden=!isAvailability;
-    title.textContent=MG.launchText?.(isAvailability?'Availability':'Pricing') || (isAvailability?'Availability':'Pricing');
+    title.textContent=MG.launchText?.(availabilityTitle || 'Pricing') || availabilityTitle || 'Pricing';
     modal.classList.remove('hidden');
     modal.classList.add('flex');
     modal.style.display='flex';
     document.getElementById('closePricingAdmin')?.focus();
-    if (isAvailability) return MG.openMentorAvailability?.();
+    if (isAvailability) return MG.openMentorAvailability?.(section);
     var openModal = function () {
       if (rates.hidden || modal.classList.contains('hidden') ||
           (MG.SECURE_DATA_ENABLED && window.MentorFB?.auth?.currentUser?.uid!==owner)) return;

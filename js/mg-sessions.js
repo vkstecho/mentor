@@ -362,6 +362,15 @@ function renderBooking(row) {
     else if (check && !eligible) action(buttons,'Check payment status',()=>recover(true),'mw-button mw-primary');
     if (eligible) {
       if (row.appointment?.proposal || row.appointment?.history?.length) renderRescheduling(card, row);
+      if (MG.notificationFeatures?.().rescheduling && !row.appointment?.proposal &&
+          (row.appointment?.startsAt || row.session?.startsAt) > Date.now() &&
+          row.status === 'approved' && !closedChat) {
+        action(secondary, 'Ask to reschedule', async () => {
+          if (!MG.notificationFeatures?.().rescheduling) return;
+          await call('requestMentorReschedule', { bookingId: row.id, expectedUid: scope.uid });
+          announce('Your Mentor received your request. Your current appointment is unchanged.');
+        }, 'mw-button');
+      }
       action(secondary, 'View payment receipt', async () => {
         const receipt = await call('getBookingPaymentReceipt', params(row));
         extra.replaceChildren(localeEl('h4', 'Verified payment receipt', 'font-semibold'),

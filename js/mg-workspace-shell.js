@@ -103,7 +103,10 @@ function openPanel(kind, title, subtitle = '') {
   const inline = MG.showMentorRoutePanel?.(dialog);
   if (inline === undefined && !dialog.open) dialog.showModal();
   if (!inline) document.body.classList.add('mw-modal-open');
-  id('mentorWorkspaceClose')?.focus();
+  if (inline) {
+    body.tabIndex = -1;
+    body.focus({ preventScroll: true });
+  } else id('mentorWorkspaceClose')?.focus();
   return body;
 }
 MG.closeWorkspacePanel = () => { if (currentPanel()?.open) currentPanel().close(); };
@@ -125,7 +128,7 @@ function agendaCount(value, complete) {
 }
 const titles = { paid_booking:'New paid booking', payment_verified:'Payment verified', appointment_confirmed:'Appointment confirmed',
   meeting_link_updated:'Meeting link available', rescheduling_requested:'Rescheduling requested', rescheduling_accepted:'Replacement accepted',
-  rescheduling_declined:'Replacement declined', booking_cancelled:'Booking cancelled', refunded:'Payment refunded',
+  rescheduling_declined:'Replacement declined', student_rescheduling_requested:'Student requested rescheduling', booking_cancelled:'Booking cancelled', refunded:'Payment refunded',
   refund_review:'Refund requires review', session_completed:'Session completed',
   session_review:'Session outcome needs review', booking_resource:'New learning resource', enquiry_received:'New student enquiry' };
 
@@ -147,6 +150,7 @@ function notifications(body = id('mentorWorkspaceBody')) {
   status.setAttribute('role', 'alert');
   body.append(status);
   if (items.some(isUnread)) body.append(button('Mark all read', () => mark({ all: true })));
+  body.append(button('Notification preferences', () => MG.navigate({ view: 'profile' })));
   if (!items.length) body.append(node('p', 'You’re all caught up. Booking updates will appear here.', 'mw-empty'));
   for (const item of items.slice(0, noticeLimit)) {
     const row = node('article', null, 'mw-line' + (isUnread(item) ? ' mw-unread' : ''));
@@ -203,10 +207,24 @@ const scroll = name => {
   id(name)?.scrollIntoView({ block:'start', behavior:'smooth' });
 };
 
+const navIcons = {
+  grip:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  'calendar-check':'M4 6h16v14H4zM8 3v5m8-5v5M4 10h16m-11 5 2 2 4-4',
+  comments:'M4 4h16v12H9l-5 4zM8 9h8m-8 3h5',
+  users:'M16 21v-3a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v3m6-10a3 3 0 1 0 0-6 3 3 0 0 0 0 6m7-7a3 3 0 0 1 0 6m5 11v-3a4 4 0 0 0-3-4',
+  sliders:'M5 4v16M12 4v16m7-16v16M3 9h4m3 6h4m3-7h4',
+  house:'m3 10 9-7 9 7v10h-6v-6H9v6H3z',
+  compass:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm4-14-2 6-6 2 2-6z',
+  'graduation-cap':'m2 9 10-5 10 5-10 5zM6 11v6l6 3 6-3v-6m4-2v8',
+  user:'M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'
+};
 function navigation() {
   const host = id('mentorWorkspaceNav');
   if (!host) return;
   const admin = state.owner?.admin || MG.state.isMentor;
+  const signature = String(Boolean(admin)) + ':' + document.documentElement.lang;
+  if (host.dataset.navigationSignature === signature && host.childElementCount) return;
+  host.dataset.navigationSignature = signature;
   const items = admin
     ? [['Today','grip',() => scroll('mentorDashboard')],['Sessions','calendar-check',() => MG.openSessionBooking()],
       ['Inbox','comments',() => MG.navigate({view:'chats'})],
@@ -221,8 +239,12 @@ function navigation() {
     element.dataset.view = ({Today:'home',Home:'home',Explore:'explore',Sessions:'sessions',
       'My Learning':'learning',Inbox:'chats',Students:'students',Profile:'profile',More:'profile'})[text] || '';
     element.setAttribute('aria-label', label(text));
-    const graphic = node('i', null, 'fas fa-' + icon);
+    const graphic = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    graphic.setAttribute('viewBox', '0 0 24 24');
     graphic.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', navIcons[icon]);
+    graphic.append(path);
     element.append(graphic, node('span', label(text)));
     if (text === 'Inbox' || (!admin && text === 'Sessions')) { const badge = node('b', '', 'mw-nav-count'); badge.id = 'mwChatBadge'; element.append(badge); }
     return element;
@@ -243,26 +265,55 @@ function manage() {
   const admin = state.owner?.admin;
   const body = openPanel('manage', admin ? 'Manage workspace' : 'Profile & settings', 'Account and application preferences');
   if (!body) return;
-  const connect = (text, target) => button(text, () => {
+  const setting = (text, callback) => button(text, callback, 'mentor-settings-row');
+  const target = (text, targetId) => setting(text, () => {
     if (!currentPanel()?.hasAttribute('data-mentor-inline')) MG.closeWorkspacePanel();
-    id(target)?.click();
+    id(targetId)?.click();
   });
-  const actions = [connect('Edit profile', 'profileAvatarBtn'),
-    connect('Language', 'mentorLangBtn'), connect('Light / dark theme', 'themeToggle'), connect('Sign out', 'siteLogoutBtn')];
-  if (admin) actions.unshift(button('Availability',()=>MG.openPricingAdmin?.('availability')),
-    button('Payments',()=>MG.navigate({view:'payments'})),connect('Pricing','pricingAdminBtn'),
-    button('Learning content',()=>MG.openStudentsEnquiries?.('', 'content')),
-    button('View a student', () => MG.openStudentWorkspacePreview()));
-  else actions.unshift(button('Payments & receipts', () => MG.navigate ? MG.navigate({ view:'payments' }) : MG.openPaymentLedger()),
-    button('Explore learning', () => MG.navigate ? MG.navigate({ view:'explore' }) : scroll('categoryPicker')));
-  body.append(node('div', null, 'mw-actions'));
-  body.firstChild.append(...actions);
+  const group = (name, items) => {
+    const section = node('section', null, 'mentor-settings-group');
+    section.append(translated('h3', name), ...items);
+    return section;
+  };
+  const groups = node('div', null, 'mentor-setting-groups');
+  if (admin) {
+    groups.append(group('Teaching', [
+      setting('Availability calendar', () => MG.openPricingAdmin?.('availability')),
+      setting('Weekly working hours', () => MG.openPricingAdmin?.('working-hours')),
+      setting('Time off', () => MG.openPricingAdmin?.('time-off')),
+      setting('Pricing', () => MG.openPricingAdmin?.('rates')),
+      setting('Learning content', () => MG.openStudentsEnquiries?.('', 'content'))
+    ]), group('Administration', [
+      setting('Payments', () => MG.navigate({view:'payments'})),
+      setting('Students', () => MG.navigate({view:'students'})),
+      setting('Enquiries', () => MG.openStudentsEnquiries?.('', 'enquiries')),
+      setting('View a student', () => MG.openStudentWorkspacePreview())
+    ]));
+  } else {
+    groups.append(group('Learning and account', [
+      target('Personal information', 'profileAvatarBtn'),
+      setting('Payments & receipts', () => MG.navigate({view:'payments'})),
+      setting('Explore learning', () => MG.navigate({view:'explore'}))
+    ]));
+  }
+  const privacy = node('a', 'Account and privacy', 'mentor-settings-row');
+  privacy.href = './privacy.html';
+  groups.append(group('Preferences', [
+    target('Language', 'mentorLangBtn'), target('Appearance', 'themeToggle'),
+    ...(admin ? [target('Profile', 'profileAvatarBtn')] : []), privacy, target('Sign out', 'siteLogoutBtn')
+  ]));
+  const push = node('section');
+  push.id = 'mentorPushSettings';
+  groups.append(push);
+  body.append(groups);
+  MG.renderPushSettings?.(push);
   if (!admin) MG.renderLearningPreferences?.(body);
   for (const sourceId of ['vksEcosystem','mentorLegalLinks']) {
     const source = id(sourceId);
     if (!source) continue;
     const links = source.cloneNode(true);
     links.removeAttribute('id');
+    links.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
     links.classList.remove('hidden');
     body.append(links);
     window.MentorLocale?.scan(links);
@@ -346,24 +397,33 @@ function dashboard() {
   }
   const grid = node('div', null, 'mw-metrics');
   const complete=state.agendaCoverage?.appointmentsComplete;
-  if (admin) grid.append(
-    metric('Today’s appointments',agendaCount(state.todayDate===day.format(now) ? state.todayCount : null,complete),
+  let summary;
+  if (admin) {
+    const exceptionCount = eventRows().filter(item => item.type === 'refund_review' && isUnread(item)).length;
+    const enquiryCount = eventRows().filter(item => item.type === 'enquiry_received' && isUnread(item)).length;
+    const priorities = [
+      [state.pendingFromQueue, metric('Awaiting approval', agendaCount(state.pendingFromQueue,state.agendaCoverage?.pendingComplete),
+        'Verified paid bookings', () => MG.openSessionBooking(upcoming.find(row => row.status==='pending')?.id))],
+      [unreadChats(), metric('Unread messages', unreadChats(), 'Booking chat', () => MG.navigate({view:'chats'}))],
+      [enquiryCount, metric('New enquiries', enquiryCount, 'Student follow-up', () => MG.openStudentsEnquiries?.('', 'enquiries'))],
+      [exceptionCount, metric('Payment exceptions', exceptionCount, 'Refund review', () => MG.openPaymentLedger({status:'refund_review'}))]
+    ];
+    grid.append(...priorities.filter(([count]) => count > 0).map(([,card]) => card));
+    summary = node('details', null, 'mentor-summary');
+    summary.append(translated('summary','Workspace summary'));
+    const counts = node('div', null, 'mw-metrics');
+    counts.append(metric('Today’s appointments', agendaCount(state.todayDate===day.format(now) ? state.todayCount : null,complete),
       'Asia/Kolkata', () => MG.openSessionBooking()),
-    metric('Awaiting approval',agendaCount(state.pendingFromQueue,state.agendaCoverage?.pendingComplete),
-      'Verified paid bookings', () => MG.openSessionBooking(upcoming.find(row => row.status==='pending')?.id)),
-    metric('Upcoming',agendaCount(state.upcomingCount,complete),'Paid appointments', () => MG.openSessionBooking(nearest?.id)),
-    metric('Unread messages', unreadChats(), 'Booking chat', () => MG.navigate({view:'chats'})),
-    metric('New enquiries',eventRows().filter(item=>item.type==='enquiry_received' && isUnread(item)).length,
-      'Student follow-up',()=>MG.openStudentsEnquiries?.('', 'enquiries')),
-    metric('Needs review',agendaCount(state.attentionCount,complete),'Session outcomes and rescheduling',
-      ()=>MG.openSessionBooking(bookings.find(row=>['awaiting_outcome','needs_review','rescheduling'].includes(row.lifecycle))?.id)),
-    metric('Payment exceptions',eventRows().filter(item=>item.type==='refund_review' && isUnread(item)).length,
-      'Refund review notifications',()=>MG.openPaymentLedger({status:'refund_review'})));
+      metric('Upcoming', agendaCount(state.upcomingCount,complete), 'Paid appointments', () => MG.openSessionBooking(nearest?.id)),
+      metric('Needs review', agendaCount(state.attentionCount,complete), 'Session outcomes and rescheduling',
+        () => MG.openSessionBooking(bookings.find(row => ['awaiting_outcome','needs_review','rescheduling'].includes(row.lifecycle))?.id)));
+    summary.append(counts);
+  }
   else grid.append(metric('Awaiting confirmation', bookings.filter(row => row.status === 'pending').length, 'Paid bookings', () => MG.openSessionBooking()),
     metric('Unread messages', unreadChats(), 'Booking chat', () => MG.openWorkspaceChats()),
     metric('Payments', 'Receipts', 'View your history', () => MG.openPaymentLedger()));
   if (admin) {
-    host.append(grid);
+    host.append(grid, summary);
     if (state.agendaCoverage && !complete) {
       host.append(translated('p','Some booking counts cover only the records checked. Open Sessions for more.','mw-muted'));
     }
@@ -398,7 +458,8 @@ function dashboard() {
       admin && !complete ? 'No upcoming appointment in the records checked.' : 'No upcoming appointment'),
       button(admin ? 'Manage availability' : 'Find an appointment', admin ? () => MG.openPricingAdmin?.('availability') : fast));
   }
-  host.append(next);
+  if (admin) host.insertBefore(next, grid);
+  else host.append(next);
   if (!admin) {
     host.append(grid);
 
@@ -411,7 +472,8 @@ function paint() {
     paintFrame=null;
     changeCounts();
     const view=MG.currentMentorRoute?.().view;
-    if (!view || ['home','learning','lesson'].includes(view)) dashboard();
+    if (!view || view === 'home') dashboard();
+    else if (['learning','lesson'].includes(view)) MG.refreshLearningDestination?.();
   });
 }
 
@@ -422,6 +484,7 @@ function refreshDashboard() {
   const request={owner};
   dashboardRequest=request;
   request.promise=(async()=>{
+    const started = performance.now();
     try {
       const result=await call('getBookingSessionDashboard',owner.admin ? {todayOnly:true} : {});
       if (!matches(owner)) return;
@@ -433,6 +496,10 @@ function refreshDashboard() {
       state.todayDate=result.todayDate ?? null;
       state.agendaCoverage=result.coverage || null;
       state.failed=null; state.dashboardReady=true;
+      if (new URLSearchParams(location.search).get('mentorTiming') === '1') {
+        performance.measure(owner.admin ? 'Mentor Today request' : 'Mentor student dashboard request',
+          { start: started, end: performance.now() });
+      }
     } catch(error) {
       if (matches(owner)) state.failed=error;
     } finally {
@@ -505,6 +572,7 @@ MG.startWorkspace = function(force = false) {
     document.body.classList.add('mw-workspace');
     navigation();
     dashboard();
+    MG.refreshPushSettings?.();
     const base='mentor_v3/';
     watchScope(base+(admin?'workspaceMentorInbox':'workspaceChatInbox/'+uid),{},value=>{ state.inbox=value; });
     watchScope(base+(admin?'workspaceMentorEvents':'workspaceEvents/'+uid),{},value=>{

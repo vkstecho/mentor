@@ -177,7 +177,10 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
     hide('categoryPicker', route.view !== 'explore');
     hide('catalogIntro', true);
     hide('vksEcosystem', true);
-    hide('vksYoutubeShowcase', true);
+    hide('vksYoutubeShowcase', route.view !== 'explore');
+    hide('mentorTestimonials', route.view !== 'explore' || !byId('mentorTestimonialsScroll')?.hasChildNodes());
+    if (route.view === 'explore') MG.observeYoutubeShowcase?.();
+    else MG.closeYoutubeShowcase?.();
     hide('mentorTopicDetail', true);
     hide('fastBookingCard', route.view !== 'book');
     if (route.view === 'book') {

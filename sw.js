@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v33-career-tools';
+const CACHE = 'mentor-pwa-v34-premium-push';
 const PRECACHE = [
   './',
   './mentor.html',
@@ -10,6 +10,14 @@ const PRECACHE = [
   './css/appointments.css',
   './css/workspace.css',
   './css/mentor-v5.css',
+  './css/mentor-v53.css',
+  './css/landing-v53.css',
+  './css/mentor-showcase.css',
+  './js/landing-v53.js',
+  './js/mg-public-showcase.js',
+  './js/mg-push-settings.js',
+  './js/mg-push-device.js',
+  './js/mg-callable-contract.mjs',
   './css/enquiry.css',
   './css/interactive-learning.css',
   './css/public-info.css',
@@ -100,3 +108,69 @@ self.addEventListener('fetch', event => {
     ? load().catch(() => caches.match(clean))
     : caches.match(clean).then(hit => hit || load()));
 });
+
+// A failed optional push module leaves the existing PWA cache and navigation intact.
+try { importScripts('./js/mg-push-device.js'); } catch {}
+const mentorPushViews = new Set(['sessions', 'chats', 'payments', 'students']);
+const mentorPushCopy = {
+  new_booking: ['New paid booking', 'नई भुगतान वाली बुकिंग'],
+  session_review: ['Session needs your attention', 'सत्र के अपडेट पर ध्यान दें'],
+  paid: ['Payment or booking update', 'भुगतान या बुकिंग का अपडेट'],
+  confirmed: ['Appointment confirmed', 'अपॉइंटमेंट की पुष्टि हुई'],
+  link: ['Meeting link available', 'मीटिंग लिंक उपलब्ध है'],
+  proposal: ['Appointment change', 'अपॉइंटमेंट में बदलाव'],
+  rescheduled: ['Appointment rescheduled', 'अपॉइंटमेंट का समय बदला'],
+  cancelled: ['Appointment cancelled', 'अपॉइंटमेंट रद्द हुआ'],
+  refund: ['Payment status updated', 'भुगतान की स्थिति बदली'],
+  review: ['An update needs your attention', 'एक अपडेट पर ध्यान दें'],
+  completed: ['Session completed', 'सत्र पूरा हुआ'],
+  resource: ['New learning resource', 'सीखने की नई सामग्री'],
+  enquiry: ['New learning enquiry', 'सीखने से जुड़ा नया सवाल'],
+  message: ['New Mentor message', 'Mentor पर नया संदेश'],
+  reminder: ['Upcoming Mentor session', 'Mentor का सत्र जल्द शुरू होगा']
+};
+const pushDevices = self.MentorPushDevice;
+const activePushBinding = async () => pushDevices?.ready() ? pushDevices.active(await pushDevices.read())?.binding : null;
+const trustedPush = data => data?.mentorPush === '1' && /^[a-f0-9-]{36}$/.test(data.binding || '') &&
+  /^[a-f0-9]{64}$/.test(data.event || '') && mentorPushViews.has(data.view) && Object.hasOwn(mentorPushCopy, data.kind);
+const mentorAppWindow = client => {
+  const url = new URL(client.url);
+  return url.origin === self.location.origin && url.pathname === '/mentor.html';
+};
+
+self.addEventListener('push', event => {
+  event.waitUntil((async () => {
+    let data;
+    try { data = event.data?.json()?.data; } catch { return; }
+    if (!trustedPush(data) || !pushDevices?.ready()) return;
+    const hindi = data.lang === 'hi';
+    // One OS alert in either visibility state. The in-app centre remains a history.
+    await pushDevices.display(data, tag => self.registration.showNotification(mentorPushCopy[data.kind][hindi ? 1 : 0], {
+      body: hindi ? 'अपडेट देखने के लिए Mentor खोलें।' : 'Open Mentor to view the update.',
+      icon: '/icons/icon-192.png', badge: '/favicon-192.png', tag, renotify: false,
+      data: { mentorPush: '1', binding: data.binding, event: data.event, kind: data.kind, view: data.view,
+        booking: /^[A-Za-z0-9_-]{1,100}$/.test(data.booking || '') ? data.booking : '' }
+    }));
+  })());
+});
+
+self.addEventListener('notificationclick', event => {
+  const data = event.notification.data;
+  if (!trustedPush(data)) return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    if (await activePushBinding() !== data.binding) return;
+    const eligible = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(mentorAppWindow);
+    const existing = eligible.find(client => new URL(client.url).searchParams.get('view') !== 'book');
+    if (existing) {
+      await existing.focus();
+      existing.postMessage({ type: 'mentor-push-open', binding: data.binding, view: data.view, booking: data.booking });
+      return;
+    }
+    const url = new URL('/mentor.html', self.location.origin);
+    url.searchParams.set('view', data.view);
+    if (data.booking && ['sessions', 'chats'].includes(data.view)) url.searchParams.set('booking', data.booking);
+    await self.clients.openWindow(url.href);
+  })());
+});
+

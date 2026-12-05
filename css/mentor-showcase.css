@@ -1,0 +1,15 @@
+.ms-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; margin:.7rem 0; }
+.ms-control, .ms-link { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:.48rem .7rem; border-radius:.58rem; font:inherit; font-size:.9rem; font-weight:720; text-align:center; color:inherit; }
+.ms-control { border:1px solid #aabace; background:transparent; cursor:pointer; }
+.ms-control[aria-pressed="true"] { color:white; background:#146b63; border-color:#146b63; }
+.ms-link { text-decoration:underline; text-underline-offset:.2em; }
+.ms-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:.75rem; }
+.ms-grid > button { justify-self:start; grid-column:1/-1; }
+.ms-video, .ms-quote { min-width:0; border:1px solid #c4d1df; border-radius:.85rem; background:#fff; color:#172e4c; overflow:hidden; margin:0; }
+.ms-video img { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; }
+.ms-video > div, .ms-quote, .ms-player { padding:.8rem; }
+.ms-video h3 { font-size:1rem; line-height:1.38; margin:0 0 .55rem; letter-spacing:0; }
+.ms-player iframe { display:block; width:100%; aspect-ratio:16/9; border:0; background:#122745; }
+.ms-quote blockquote { margin:.45rem 0; }
+.ms-quote > p, .ms-quote figcaption, .ms-status { font-size:.88rem; }
+.dark .ms-video, .dark .ms-quote { background:#17273b; color:#edf4fc; border-color:#4c6480; }

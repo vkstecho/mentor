@@ -232,6 +232,7 @@ MG.doSiteLogout = async function() {
         MG.showToast('Wait for phone verification to finish before signing out.');
         return;
       }
+      await MG.beforePushLogout?.().catch(() => {});
       await window.MentorFB.auth.signOut();
     }
   } catch (e) {

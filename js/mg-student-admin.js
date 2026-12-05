@@ -147,6 +147,9 @@ MG.openStudentsEnquiries = (initialId='',section='')=>{
       if (typeof cursors[index]!=='string') return;
       const current=requestCurrent();
       submit.disabled=previous.disabled=more.disabled=true;
+      rows.classList.add('mentor-directory-load');
+      rows.setAttribute('aria-busy','true');
+      status.setAttribute('role','status');
       status.replaceChildren(el('p',index?'Loading directory page…':'Loading students…','mw-skeleton-text'));
       try {
         const response=await api('listStudentDirectory',{...filters,cursor:cursors[index],limit:30});
@@ -170,7 +173,10 @@ MG.openStudentsEnquiries = (initialId='',section='')=>{
       } catch(error) {
         if(current()) status.replaceChildren(el('p',ui.message?.(error) || 'Could not load the student directory.'),button('Try again',()=>load(index)));
       } finally {
-        if(current()) submit.disabled=previous.disabled=more.disabled=false;
+        if(current()) {
+          submit.disabled=previous.disabled=more.disabled=false;
+          rows.setAttribute("aria-busy","false");
+        }
       }
     }
     form.addEventListener('submit',e=>{

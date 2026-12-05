@@ -331,10 +331,13 @@ function scheduleEditor(reload, openBooking) {
   return host;
 }
 
-MG.openMentorAvailability = function() {
+MG.openMentorAvailability = function(section = 'availability') {
   const host = document.getElementById('mentorAvailability');
   if (!host) return;
-  if (host.loadCalendar) return host.loadCalendar();
+  if (host.loadCalendar) {
+    host.showAvailabilitySection?.(section);
+    return host.loadCalendar();
+  }
   const controls = element('div', null, 'av-calendar-nav');
   const heading = element('h4');
   const grid = element('div', null, 'av-calendar-grid');
@@ -389,6 +392,15 @@ MG.openMentorAvailability = function() {
   holdSection.append(element('summary','Checkout reservation settings','av-group-title'),settings);
   host.append(title,element('p','All times are IST. Sessions have a 15-minute gap.','av-muted'),
     status,calendarSection,schedule,timeOffSection,holdSection);
+  host.showAvailabilitySection = tab => {
+    calendarSection.hidden = tab !== 'availability';
+    schedule.hidden = tab !== 'working-hours';
+    timeOffSection.hidden = tab !== 'time-off';
+    timeOffSection.open = tab === 'time-off';
+    holdSection.hidden = tab !== 'availability';
+    putLabel(title, { 'working-hours':'Weekly working hours', 'time-off':'Time off' }[tab] || 'Availability calendar');
+  };
+  host.showAvailabilitySection(section);
   function month(offset) {
     const [year, period] = current.slice(0, 7).split('-').map(Number);
     current = dateOf(Date.UTC(year, period - 1 + offset, 1, 12));
@@ -428,7 +440,7 @@ MG.openMentorAvailability = function() {
   }
   async function load(message = '') {
     const request = ++sequence;
-    putLabel(status, 'Loading calendar…');
+    putLabel(status, 'Loading availability…');
     try {
       const model = await api('getMentorAvailability', { date: current });
       if (request !== sequence) return;
@@ -455,7 +467,10 @@ MG.openMentorAvailability = function() {
         box.append(element('strong', range(item.startsAt, item.endsAt) + ' · ' + item.studentName),
           element('p', [track, item.topic, MG.formatBookingDuration(item.hours)].filter(Boolean).join(' · ')),
           element('p', [item.paymentStatus, item.bookingStatus, item.proposed ? 'Replacement proposed' : item.sessionStatus].join(' · ')),
-          element('p', item.id, 'av-muted'), button('Open booking', () => openBooking(item.id)));
+          button('Open booking', () => openBooking(item.id)));
+        const reference = element('details', null, 'av-muted');
+        reference.append(element('summary', 'Booking reference'), element('p', item.id));
+        box.append(reference);
         if (item.meetingLink && /^https:\/\//i.test(item.meetingLink)) {
           const link = element('a', 'Open meeting link', 'av-control');
           link.href = item.meetingLink;

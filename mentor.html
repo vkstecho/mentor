@@ -5,6 +5,7 @@
   <link rel="icon" type="image/png" href="./favicon-192.png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>Mentor | One-to-One Guidance</title>
   <link rel="manifest" href="./manifest.json" />
@@ -46,6 +47,7 @@
     import { getAuth, signInAnonymously, onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, PhoneAuthProvider, linkWithCredential, signInWithCredential } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
     import { createMentorPhoneAuth } from "./js/mg-phone-auth.mjs";
+    import { supportsSecureCall, allowsPublicCall } from "./js/mg-callable-contract.mjs";
 
     try {
       const firebaseConfig = window.MENTOR_FIREBASE_CONFIG;
@@ -99,15 +101,9 @@
           return auth.currentUser;
         },
         async callSecure(name, payload, expectedUid) {
-          const allowed = ["getMyStudentRecord", "getMyV3Profile", "updateMyProfile", "createBooking", "createRazorpayOrder", "verifyRazorpayPayment", "adminReconcileBookingPayment", "getMySubscription", "listAvailableSubscriptionPlans", "getMyBookings", "getMyEntitlements", "cancelMySubscriptionRenewal", "sendTopicMessage", "listTopicMessages", "listSecureStudentTopicMessages", "adminSendTopicMessage", "adminSendLegacyTopicMessage", "getSecureStudentByMobile", "getMyLearningProgress", "getMyRecordings", "adminAddRecording", "updateLearningProgress", "getMyCertificates", "revokeCertificate", "listPendingBookings", "listRefundReviews", "resolveRefundReview", "listStudents", "approveBooking", "rejectBooking", "setMentorSettings", "approveLegacyPayment", "rejectLegacyPayment", "getYoutubeShowcase", "health"];
-          const sessionCalls = ["getBookingSessionDashboard", "markPaidBookingNotificationRead", "manageBookingSession", "getBookingSessionLink",
-            "getBookingPaymentReceipt", "markBookingConfirmationRead", "getBookingConversation", "sendBookingMessage", "submitBookingFeedback",
-            "listBookingResources", "publishBookingResource"];
-          const appointmentCalls = ["getAppointmentAvailability", "getMentorAvailability", "updateMentorAvailability", "respondToAppointmentProposal"];
-          const workspaceCalls = ["getPaymentLedger", "getStudentWorkspacePreview", "openBookingChat", "getWorkspaceChatInbox", "markBookingChatRead", "markWorkspaceNotifications"];
-          if (![...allowed, ...sessionCalls, ...appointmentCalls, ...workspaceCalls].includes(name)) throw new Error("Unsupported secure operation");
+          if (!supportsSecureCall(name)) throw new Error("Unsupported secure operation");
           const user = await this.waitForAuth();
-          const publicRead = name === "getYoutubeShowcase" || (name === "getAppointmentAvailability" && payload?.asAdmin !== true);
+          const publicRead = allowsPublicCall(name, payload);
           if (!publicRead && (!user || user.isAnonymous || (expectedUid && user.uid !== expectedUid))) {
             throw Object.assign(new Error("Phone verification required"), { code: "functions/unauthenticated" });
           }
@@ -313,6 +309,8 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <link rel="stylesheet" href="css/workspace.css">
   <link rel="stylesheet" href="css/mentor-v5.css">
   <link rel="stylesheet" href="css/interactive-learning.css">
+  <link rel="stylesheet" href="css/mentor-v53.css">
+  <link rel="stylesheet" href="css/mentor-showcase.css">
   <style>
     .mentor-recaptcha-host { display:none; }
     .mentor-recaptcha-visible { display:flex; justify-content:center; margin-top:.5rem; position:relative; z-index:10001; }
@@ -688,39 +686,14 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
         </div>
 
 
-        <!-- YouTube Channel Showcase (VKS Tech (@vkstechpro)) -->
-        <div id="vksYoutubeShowcase" class="mb-6 p-4 rounded-2xl bg-white dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
-            <div class="min-w-0">
-              <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-red-600 dark:text-red-400 truncate">
-                <i class="fab fa-youtube mr-1"></i> VKS Tech (@vkstechpro)
-              </p>
-              <h3 class="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100">Videos &amp; Playlists</h3>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-              <button type="button" id="ytTabVideos" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-red-600 text-white shrink-0">Videos</button>
-              <button type="button" id="ytTabPlaylists" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 shrink-0">Playlists</button>
-              <a href="https://www.youtube.com/@vkstechpro" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:border-red-400 shrink-0 whitespace-nowrap">
-                <span>Channel</span><i class="fas fa-external-link-alt text-[9px]"></i>
-              </a>
-            </div>
-          </div>
-
-          <!-- Inline Video/Playlist Player -->
-          <div id="ytShowcasePlayerWrap" class="hidden mb-3 rounded-xl overflow-hidden bg-slate-950 border border-slate-700">
-            <div class="flex items-center justify-between px-3 py-1.5 bg-slate-900 text-white text-xs">
-              <span id="ytShowcasePlayerTitle" class="font-semibold truncate pr-2">Playing…</span>
-              <button type="button" id="ytShowcasePlayerClose" class="text-slate-400 hover:text-white px-1.5 py-0.5"><i class="fas fa-times"></i></button>
-            </div>
-            <div class="aspect-video w-full">
-              <iframe id="ytShowcaseIframe" class="w-full h-full" src="" title="YouTube player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-            </div>
-          </div>
-
-          <div id="ytShowcaseScroll" class="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory" style="scrollbar-width:thin">
-            <div class="shrink-0 w-64 p-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-500">Loading VKS Tech (@vkstechpro) videos…</div>
-          </div>
-        </div>
+        <section id="vksYoutubeShowcase" class="mw-card hidden" aria-label="Free videos and playlists">
+          <h2>Free video learning</h2>
+          <a href="https://www.youtube.com/@vkstechpro" target="_blank" rel="noopener noreferrer">VKS Tech on YouTube</a>
+        </section>
+        <section id="mentorTestimonials" class="mw-card hidden">
+          <h2>Mentor learner feedback</h2>
+          <div id="mentorTestimonialsScroll"></div>
+        </section>
 
         <!-- VKS ecosystem apps -->
         <div id="vksEcosystem" class="mb-6">
@@ -1053,6 +1026,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <script src="js/mg-auth.js"></script>
   <script src="js/mg-data.js"></script>
   <script src="js/mg-ui.js"></script>
+    <script defer src="js/mg-public-showcase.js"></script>
   <script src="js/mg-pwa.js"></script>
   <script src="js/mg-tracks.js"></script>
   <script src="js/mg-workspace.js"></script>
@@ -1060,6 +1034,8 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <script src="js/mg-appointments.js"></script>
   <script src="js/mg-sessions.js"></script>
   <script src="js/mg-workspace-shell.js"></script>
+    <script defer src="js/mg-push-device.js"></script>
+    <script defer src="js/mg-push-settings.js"></script>
   <script src="js/mg-live-chat.js"></script>
   <script src="js/mg-payment-ledger.js"></script>
   <script src="js/mg-profile.js"></script>
