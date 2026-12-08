@@ -119,11 +119,6 @@ html[lang=hi] :is(.ml-hero h1,.mw-page-heading,.hero h1) { line-height:1.22; let
 .ml-admin-form :is(select,input,textarea) { width:100%; min-width:0; }
 .ml-admin-details { display:grid; grid-template-columns:minmax(7rem,.4fr) minmax(0,1fr); gap:.42rem .85rem; align-items:start; }
 .ml-admin-details dt { font-weight:700; }.ml-admin-details dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
-@media(max-width:767px) {
-  .mw-nav:has([data-view="students"]) { grid-template-columns:repeat(6,minmax(0,1fr)); gap:0; }
-  .mw-nav [data-view="students"] { font-size:.61rem; white-space:normal; }
-}
-
 .ml-video { display:block; width:100%; aspect-ratio:16/9; border:0; border-radius:.6rem; }
 
 /* V5.2 compact booking, sessions and workspace controls. */

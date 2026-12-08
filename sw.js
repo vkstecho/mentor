@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v34-premium-push';
+const CACHE = 'mentor-pwa-v35-mobile-layout';
 const PRECACHE = [
   './',
   './mentor.html',
