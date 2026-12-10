@@ -30,6 +30,7 @@ const state = { owner: null, stops: [], bookings: [], inbox: {}, events: {}, pai
 let start = 0, reloadTimer, paintFrame, closePanel, previousFocus, noticeLimit = 100;
 let initializing, dashboardRequest, dashboardDirty = false;
 const lists = new Map();
+const refundUpdates = new Map();
 const bridge = () => window.MentorFB;
 
 function message(error) {
@@ -71,6 +72,7 @@ function reset() {
   dashboardRequest = null;
   dashboardDirty = false;
   lists.clear();
+  refundUpdates.clear();
   state.stops.splice(0).forEach(stop => stop());
   MG.closeWorkspacePanel?.();
   Object.assign(state, { owner: null, bookings: [], inbox: {}, events: {}, paid: {}, reads: {}, oldReads: {}, payment: null, failed: null,
@@ -351,12 +353,16 @@ function dashboard() {
   const now = Date.now();
   const profile = MG.state.data?.profile || {};
   const name = String(profile.name || profile.fullName || '');
-  const bookings = state.bookings.filter(isPaid);
+  const bookings = state.bookings.map(bookingState).filter(row=>isPaid(row) && row.refundRequest?.status!=='pending');
   const upcoming = bookings.filter(row => row.status === 'approved' && startOf(row) > now &&
     !['cancelled','completed','needs_review','rescheduling','awaiting_outcome'].includes(row.lifecycle || row.session?.status))
     .sort((a,b) => startOf(a) - startOf(b));
   const nearest = upcoming[0];
   if (!admin && MG.renderStudentHome?.(host,state)) {
+    if (MG.currentMentorRoute?.().view === 'home') {
+      for (const name of ['vksYoutubeShowcase','mentorTestimonials','mentorFounder']) id(name)?.classList.remove('hidden');
+      MG.observeYoutubeShowcase?.();
+    }
     const requested = state.bookings.find(row => {
       const recent = now - Number(row.createdAt || 0) < 24 * 60 * 60 * 1000;
       return recent && ['verification_pending','support_required','needs_payment_check'].includes(row.paymentState);
@@ -372,7 +378,7 @@ function dashboard() {
       card.append(copy(node('h2'),'Your next appointment'),node('p',appointment.topic),node('p',interval(appointment)),
         copy(node('p'),appointment.lifecycle === 'confirmed_ready' || appointment.session?.status === 'scheduled' ? 'Meeting link available' : 'Awaiting meeting link'),
         button('View session',() => MG.openSessionBooking(appointment.id)));
-      host.append(card);
+      host.insertBefore(card,host.children[1] || null);
     }
     const newNotices=eventRows().filter(isUnread).length;
     if (newNotices) {
@@ -389,10 +395,12 @@ function dashboard() {
   const title = node('h1');
   if (admin || !name) copy(title, admin ? 'Today' : 'Welcome to Mentor');
   else title.append(window.MentorLocale?.label('Welcome') || 'Welcome', ', ' + name.split(' ')[0]);
-  text.append(copy(node('p', null, 'mw-kicker'), admin ? 'Mentor workspace' : 'Your learning workspace'), title,
-    copy(node('p'), admin ? 'Manage appointments, student conversations and payments.' : 'Your appointments, conversations and learning paths in one place.'));
+  text.append(title);
   const actions = node('div', null, 'mw-actions');
-  if (admin) actions.append(button('View sessions', () => MG.openSessionBooking(), 'mw-button mw-primary'));
+  if (admin) actions.append(
+    button('Messages',()=>MG.navigate({view:'chats'}),'mw-button mw-on-hero'),
+    button('Availability',()=>MG.openPricingAdmin?.('availability'),'mw-button mw-on-hero'),
+    button('Students',()=>MG.navigate({view:'students'}),'mw-button mw-on-hero'));
   else actions.append(button(label('Fast Booking'), fast, 'mw-button mw-primary'), button('Explore learning', () => MG.navigate ? MG.navigate({ view:'explore' }) : scroll('categoryPicker'), 'mw-button mw-on-hero'));
   hero.append(text, actions);
   host.replaceChildren(hero);
@@ -410,16 +418,14 @@ function dashboard() {
   const complete=state.agendaCoverage?.appointmentsComplete;
   let summary;
   if (admin) {
-    const exceptionCount = eventRows().filter(item => item.type === 'refund_review' && isUnread(item)).length;
-    const enquiryCount = eventRows().filter(item => item.type === 'enquiry_received' && isUnread(item)).length;
-    const priorities = [
-      [state.pendingFromQueue, metric('Awaiting approval', agendaCount(state.pendingFromQueue,state.agendaCoverage?.pendingComplete),
-        'Verified paid bookings', () => MG.openSessionBooking(bookings.find(row => row.status==='pending')?.id))],
-      [unreadChats(), metric('Unread messages', unreadChats(), 'Booking chat', () => MG.navigate({view:'chats'}))],
-      [enquiryCount, metric('New enquiries', enquiryCount, 'Student follow-up', () => MG.openStudentsEnquiries?.('', 'enquiries'))],
-      [exceptionCount, metric('Payment exceptions', exceptionCount, 'Refund review', () => MG.openPaymentLedger({status:'refund_review'}))]
-    ];
-    grid.append(...priorities.filter(([count]) => count > 0).map(([,card]) => card));
+    const queue = availableList()?.data?.bookings;
+    const countFor = group => queue ? queue.filter(row => MG.mentorSessionGroup?.(bookingState(row))===group).length : null;
+    for (const [title,group,filter] of [['Awaiting approval','approval','needs'],['Overdue approval','overdue','needs'],
+      ['Approved','approved','approved'],['Refund pending','refund','refund']]) {
+      const number = countFor(group);
+      grid.append(metric(title,number ?? '—',number === null ? 'Open Sessions to check' : 'Loaded sessions',
+        () => MG.openMentorSessionFilter?.(filter)));
+    }
     summary = node('details', null, 'mentor-summary');
     summary.append(translated('summary','Workspace summary'));
     const counts = node('div', null, 'mw-metrics');
@@ -551,6 +557,17 @@ function availableList(selected = '') {
   return !selected || full?.data?.bookings.some(row => row.id === selected) ? full : lists.get(selected);
 }
 
+function bookingState(row) {
+  const current = availableList(row.id)?.data?.bookings.find(item=>item.id===row.id) || row;
+  return refundUpdates.has(row.id) ? {...current,refundRequest:{status:'pending',intent:refundUpdates.get(row.id)}} : current;
+}
+MG.syncSessionRefundPending = (bookingId,intent) => {
+  if (!state.owner?.admin || !matches(state.owner)) return;
+  refundUpdates.set(bookingId,intent);
+  paint();
+  MG.refreshWorkspaceChatInbox?.();
+};
+
 function sessionList(selected='') {
   const owner=state.owner;
   if (!owner || !matches(owner) || MG.state.viewingAs) return Promise.reject(Object.assign(new Error(),{code:'unauthenticated'}));
@@ -568,6 +585,10 @@ function sessionList(selected='') {
     if (!matches(owner)) throw Object.assign(new Error(),{code:'unauthenticated'});
     entry.at=Date.now();
     entry.data=result;
+    for (const row of result.bookings || []) {
+      if (row.refundRequest?.status === 'pending' || row.paymentStatus === 'refunded') refundUpdates.delete(row.id);
+    }
+    if (owner.admin) paint();
     return result;
   }).catch(error=>{
     if (lists.get(key)===entry) lists.delete(key);
@@ -607,6 +628,11 @@ MG.startWorkspace = function(force = false) {
     });
     watchScope(base+'workspaceNotificationReads/'+uid,{},value=>{ state.reads=value; });
     await refreshDashboard();
+    if (admin && matches(owner)) {
+      const prefetch = () => { if (matches(owner) && !document.hidden) void sessionList().catch(()=>{}); };
+      if (window.requestIdleCallback) requestIdleCallback(prefetch,{timeout:1600});
+      else setTimeout(prefetch,1000);
+    }
     if (!admin && matches(owner)) {
       void MG.recordLearningActivity?.();
       setTimeout(()=>{ if (matches(owner)) void MG.consumeEnquiryLink?.(uid); },200);
@@ -617,7 +643,7 @@ MG.startWorkspace = function(force = false) {
 };
 
 MG.workspaceUi = { id,node,copy,button,clock,time,day,money,state,bridge,call,watch,matches,message,errorPanel,skeleton,openPanel,onClose,
-  refreshDashboard,sessionList,invalidateSessions:()=>lists.clear(),renderDashboard:dashboard,refreshNoticeCounts:changeCounts,interval,unreadChats };
+  refreshDashboard,sessionList,bookingState,invalidateSessions:()=>lists.clear(),renderDashboard:dashboard,refreshNoticeCounts:changeCounts,interval,unreadChats };
 document.addEventListener('DOMContentLoaded', () => {
   const dialog = currentPanel();
   if (!dialog) return;
@@ -642,7 +668,9 @@ document.addEventListener('DOMContentLoaded', () => {
       void refreshDashboard();
     }
   });
-  window.addEventListener('pagehide', () => { initializing=null; reset(); });
+  window.addEventListener('pagehide', event => {
+    if (!event.persisted) { initializing=null; reset(); }
+  });
   window.addEventListener('pageshow', () => { if (!id('app')?.classList.contains('hidden')) void MG.startWorkspace().catch(() => {}); });
   new MutationObserver(navigation).observe(document.documentElement, { attributes:true, attributeFilter:['lang'] });
   document.addEventListener('mentor-language-changed', dashboard);

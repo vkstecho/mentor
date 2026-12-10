@@ -2,16 +2,12 @@
 'use strict';
 
 const channel = 'https://www.youtube.com/@vkstechpro';
-const fallback = {
-  videos: [
-    { id: 'AfMVfQhAK6o', title: '1 Minute main Excel Complete FREE chatGPT se | FREE Complete Excel Course #excel' },
-    { id: 'j1O49QR4lGw', title: '3 Ghante Ki PPT Sirf 1 Minute Mein! FREE Claude AI Voice Prompt Trick 🤖 #Shorts' },
-    { id: 'ktcKdvgfzxQ', title: 'No Manager Tells This: Metalliser Capacity Kaise Nikale | Real MT/Day Calculation' }
-  ],
-  playlists: []
-};
+const channelId = 'UCSJiDqOZiwIQBBsXjxFwSSg';
+const storageKey = 'mentor:vks-tech-public-videos:v1';
+const refreshAfter = 60 * 60 * 1000;
+const discardAfter = 7 * 24 * refreshAfter;
 const mounted = new WeakMap();
-let catalogue;
+let catalogue, request, retryAfter=0;
 const text = value => window.MentorLocale?.text?.(value) || value;
 
 function node(tag, label, css) {
@@ -38,7 +34,11 @@ function button(label, click) {
 
 function viewWhenNear(host, work, anchor = host) {
   if (!host || !anchor || mounted.has(host)) return;
-  if (!('IntersectionObserver' in window)) { work(host); return; }
+  if (!('IntersectionObserver' in window)) {
+    mounted.set(host, {});
+    work(host);
+    return;
+  }
   const observer = new IntersectionObserver(entries => {
     if (!entries.some(entry => entry.isIntersecting)) return;
     observer.disconnect();
@@ -54,37 +54,51 @@ function normalize(items, playlist) {
     typeof item.title === 'string' && item.title.trim() && item.title.length <= 220).slice(0, 12).map(item => {
       let thumbnail = !playlist ? 'https://i.ytimg.com/vi/' + item.id + '/mqdefault.jpg' : '';
       try {
-        const url = new URL(item.thumb);
+        const url = new URL(item.thumb || item.thumbnail);
         if (url.origin === 'https://i.ytimg.com' && /^\/vi\/[A-Za-z0-9_-]{11}\/[a-z]+\.jpg$/i.test(url.pathname)) thumbnail = url.href;
       } catch {}
-      return { id: item.id, title: item.title, thumbnail };
+      const publishedAt = !playlist && typeof item.publishedAt === 'string' && Number.isFinite(Date.parse(item.publishedAt))
+        ? item.publishedAt : null;
+      return { id: item.id, title: item.title, thumbnail, publishedAt };
     });
 }
 
-function load() {
-  catalogue ||= (async () => {
-    try {
-      if (!window.mentorFirebaseConfigIsSafe?.(window.MENTOR_FIREBASE_CONFIG)) throw new Error('Missing configuration');
-      const project = window.MENTOR_FIREBASE_CONFIG.projectId;
-      const url = 'https://asia-south1-' + project + '.cloudfunctions.net/getYoutubeShowcase';
-      const res = await fetch(url, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"data":{}}',
-        signal: AbortSignal.timeout(7000)
-      });
-      if (!res.ok) throw new Error('Metadata unavailable');
-      const data = (await res.json()).result;
-      if (data?.channelId !== 'UCSJiDqOZiwIQBBsXjxFwSSg') throw new Error('Unexpected channel');
-      const videos = normalize(data.videos, false);
-      return { videos: videos.length ? videos : normalize(fallback.videos, false), playlists: normalize(data.playlists, true) };
-    } catch {
-      return { videos: normalize(fallback.videos, false), playlists: [] };
-    }
-  })();
-  return catalogue;
+function currentCatalogue() {
+  if (!catalogue) {
+    try { catalogue = JSON.parse(localStorage.getItem(storageKey)); } catch {}
+  }
+  const age = Date.now() - catalogue?.fetchedAt;
+  if (!(age >= 0 && age < discardAfter) || catalogue?.channelId !== channelId) return null;
+  return { videos: normalize(catalogue.videos, false).sort((a,b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0)),
+    playlists: normalize(catalogue.playlists, true), fresh: age < refreshAfter };
 }
 
-async function build(host) {
-  const state = { mode: 'videos', limit: 3 };
+async function load(force = false) {
+  const cached = currentCatalogue();
+  if (!force && (cached?.fresh || Date.now() < retryAfter)) return cached;
+  if (!request) request = (async () => {
+    if (!window.mentorFirebaseConfigIsSafe?.(window.MENTOR_FIREBASE_CONFIG)) throw new Error('Missing configuration');
+    const project = window.MENTOR_FIREBASE_CONFIG.projectId;
+    const url = 'https://asia-south1-' + project + '.cloudfunctions.net/getYoutubeShowcase';
+    const res = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"data":{}}',
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!res.ok) throw new Error('Metadata unavailable');
+    const data = (await res.json()).result;
+    if (data?.channelId !== channelId) throw new Error('Unexpected channel');
+    catalogue = {channelId, fetchedAt:Date.now(), videos:normalize(data.videos,false), playlists:normalize(data.playlists,true)};
+    try { localStorage.setItem(storageKey, JSON.stringify(catalogue)); } catch {}
+    return currentCatalogue();
+  })().catch(() => {
+    retryAfter = Date.now() + 120000;
+    return cached;
+  }).finally(() => { request = null; });
+  return request;
+}
+
+function build(host) {
+  const state = { mode: 'videos' };
   mounted.set(host, state);
   const toolbar = node('div', null, 'ms-toolbar');
   const gallery = node('div', null, 'ms-grid');
@@ -92,15 +106,27 @@ async function build(host) {
   const status = node('p', 'Loading free videos…', 'ms-status');
   status.setAttribute('role', 'status');
   player.hidden = true;
-  const channelLink = link('VKS Tech on YouTube ↗', channel);
+  const channelLink = link('View all on YouTube ↗', channel + '/videos');
   const videos = button('Videos', () => switchTab('videos'));
   const lists = button('Playlists', () => switchTab('playlists'));
   toolbar.append(videos, lists, channelLink);
   const heading = host.querySelector(':scope > h2');
   host.replaceChildren(...(heading ? [heading] : []), toolbar, status, player, gallery);
-  const data = await load();
-  if (!host.isConnected) return;
-  status.remove();
+  let data = currentCatalogue();
+  if (data) render();
+
+  async function refresh(force = false) {
+    if (state.refreshing) return state.refreshing;
+    state.refreshing = load(force).then(updated => {
+      if (data !== updated) {
+        data = updated;
+        if (host.isConnected) render();
+      } else if (!updated) render();
+    }).finally(() => { state.refreshing = null; });
+    return state.refreshing;
+  }
+  state.refresh = refresh;
+  void refresh();
 
   function clearPlayer() {
     player.replaceChildren();
@@ -110,7 +136,6 @@ async function build(host) {
   function switchTab(mode) {
     clearPlayer();
     state.mode = mode;
-    state.limit = 3;
     render();
   }
   function watch(item, playlist, opener) {
@@ -135,13 +160,18 @@ async function build(host) {
     const playlist = state.mode === 'playlists';
     videos.setAttribute('aria-pressed', String(!playlist));
     lists.setAttribute('aria-pressed', String(playlist));
-    const items = data[state.mode];
+    channelLink.href = channel + (playlist ? '/playlists' : '/videos');
+    const items = data?.[state.mode] || [];
+    status.hidden = Boolean(data?.fresh && items.length);
+    status.replaceChildren(node('span', !data ? 'Videos are temporarily unavailable.'
+      : !data.fresh ? 'Showing previously loaded videos.' : 'No items are available.'),
+      ...(!data || !data.fresh ? [button('Try again', () => refresh(true))] : []));
     gallery.replaceChildren();
-    if (!items.length) {
+    if (!items.length && playlist) {
       gallery.append(link('Browse playlists on the VKS Tech channel ↗', channel + '/playlists'));
       return;
     }
-    for (const item of items.slice(0, state.limit)) {
+    for (const item of items.slice(0, 6)) {
       const card = node('article', null, 'ms-video');
       if (item.thumbnail) {
         const image = node('img');
@@ -156,13 +186,18 @@ async function build(host) {
       const details = node('div');
       const play = button(playlist ? 'Watch playlist' : 'Watch video', () => watch(item, playlist, play));
       play.setAttribute('aria-label', (playlist ? 'Watch playlist: ' : 'Watch video: ') + item.title);
-      details.append(node('h3', item.title), play);
+      details.append(node('h3', item.title));
+      if (item.publishedAt) {
+        const date = node('time', new Intl.DateTimeFormat(document.documentElement.lang || 'en-IN',
+          {dateStyle:'medium',timeZone:'Asia/Kolkata'}).format(new Date(item.publishedAt)));
+        date.dateTime = item.publishedAt;
+        details.append(date);
+      }
+      details.append(play);
       card.append(details);
       gallery.append(card);
     }
-    if (items.length > state.limit) gallery.append(button('Show more', () => { state.limit += 3; render(); }));
   }
-  render();
 }
 
 let feedback;
@@ -170,12 +205,16 @@ async function buildFeedback(host) {
   feedback ||= fetch('/assets/mentor-approved-feedback.json', { signal: AbortSignal.timeout(5000) })
     .then(response => response.ok ? response.json() : null).catch(() => null);
   const data = await feedback;
-  if (!data?.items?.length) return;
-  const approved = data.items.filter(row =>
+  const approved = (Array.isArray(data?.items) ? data.items : []).filter(row =>
     ['Mentor learner feedback', 'VKS Tech professional feedback'].includes(row.scope) &&
     typeof row.quote === 'string' && row.quote.trim() && row.quote.length <= 1600 &&
     typeof row.author === 'string' && row.author.length <= 100 && typeof row.context === 'string' && row.context.length <= 160);
-  if (!approved.length) return;
+  if (!approved.length) {
+    const action = host.id === 'landingTestimonials' ? link('Share feedback', '/enquiry')
+      : button('Open your sessions', () => window.MG?.openSessionBooking?.());
+    host.replaceChildren(node('p','Completed a Mentor session? Tell us how it went.'), action);
+    return;
+  }
   const grid = node('div', null, 'ms-grid');
   for (const row of approved.slice(0, 8)) {
     const figure = node('figure', null, 'ms-quote');
@@ -197,11 +236,23 @@ async function buildFeedback(host) {
   host.replaceChildren(grid);
   const section = host.closest('section');
   if (section?.id === 'testimonials') section.hidden = false;
-  if (section?.id === 'mentorTestimonials' && window.MG?.currentMentorRoute?.().view === 'explore') section.classList.remove('hidden');
 }
 window.MentorShowcase = {
-  observe: host => viewWhenNear(host, build),
+  observe(host) {
+    const active = host && mounted.get(host);
+    if (active?.refresh && !currentCatalogue()?.fresh) void active.refresh();
+    else viewWhenNear(host, build);
+  },
   close: host => mounted.get(host)?.close?.(),
   feedback: (host, anchor) => viewWhenNear(host, buildFeedback, anchor)
 };
+function refreshVisible() {
+  if (document.hidden) return;
+  document.querySelectorAll('#vksYoutubeShowcase, #landingVideoShowcase').forEach(host => {
+    if (host.getClientRects().length && mounted.get(host)?.refresh && !currentCatalogue()?.fresh) void mounted.get(host).refresh();
+  });
+}
+window.addEventListener('online', refreshVisible);
+document.addEventListener('visibilitychange', refreshVisible);
+setInterval(refreshVisible, refreshAfter);
 })();

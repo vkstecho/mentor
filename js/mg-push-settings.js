@@ -16,7 +16,7 @@ const currentAuthTime = async () => {
 const call = (name, data, uid) => window.MentorFB.callSecure(name, { ...data, expectedUid: uid }, uid);
 const serviceWorker = () => navigator.serviceWorker.getRegistration();
 const local = text => MG.launchText?.(text) || text;
-const appBuild = 'V5.4';
+const appBuild = 'V5.5';
 const retryMs = [0, 1500, 5000];
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const refreshAfter = 24 * 60 * 60 * 1000;
@@ -151,6 +151,9 @@ function stateText() {
   if (!isCurrent(owner)) return 'Sign in to check notification eligibility.';
   if (!browserSupportsPush()) return 'Push notifications are unsupported in this browser.';
   if (Notification.permission === 'denied') return 'Allow notifications in the browser or installed app settings and check system notification settings.';
+  if (config === null && configFailure === 'private-unavailable') return observed?.registration?.refreshed
+    ? 'This device is registered. Push delivery requires an authorized private test.'
+    : 'Push registration is available during an authorized private test.';
   if (config === null) return configFailure === 'unavailable'
     ? 'This account could not verify notification access. Reopen Settings or retry.' : 'Notifications are disabled for this account.';
   if (!eligible()) return 'Checking notification availability…';
@@ -175,7 +178,8 @@ function render() {
   if (host) {
     const status = element('dl', null, 'mw-push-status');
     for (const [name, value] of [
-      ['Account eligibility', enabled ? 'Eligible' : config === null && configFailure !== 'unavailable' ? 'Disabled' : 'Unverified'],
+      ['Account eligibility', enabled ? 'Eligible' : configFailure === 'private-unavailable' ? 'Private push unavailable'
+        : config === null && configFailure !== 'unavailable' ? 'Disabled' : 'Unverified'],
       ['Browser permission', {granted:'Allowed', denied:'Permission blocked', default:'Not requested'}[permission] || 'Unavailable'],
       ['Device registration', registered ? 'Server confirmed' : 'No active registration confirmed']
     ]) status.append(element('dt', name), element('dd', value));
@@ -306,7 +310,9 @@ async function fetchConfig(uid, epoch, refresh = false) {
     let data, failure;
     try { data = await call('registerMentorPushDevice', { action:'config' }, uid); }
     catch (error) {
-      failure = error?.code === 'functions/permission-denied' || error?.code === 'functions/unauthenticated'
+      failure = error?.code === 'functions/unavailable' && error?.message === 'This notification feature is currently unavailable.' && !availability.push
+        ? 'private-unavailable'
+        : error?.code === 'functions/permission-denied' || error?.code === 'functions/unauthenticated'
         ? 'restricted' : 'unavailable';
     }
     if (!isCurrent(uid, epoch)) return null;

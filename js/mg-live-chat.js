@@ -4,7 +4,7 @@ const { node, copy, button, state, day, time, call, watch, bridge, message, open
 const label = value => MG.launchText?.(value) || value;
 const messageTime = new Intl.DateTimeFormat('en-IN', { timeZone:'Asia/Kolkata', hour:'numeric', minute:'2-digit' });
 const historySize = 35;
-let inboxHost, chatFilters, requestedChat, inboxOwner, inboxRows=[], inboxReady=false;
+let inboxHost, chatFilters, requestedChat, pendingChatRoute, inboxOwner, inboxRows=[], inboxReady=false;
 const drafts=new Map();
 const positions=new Map();
 const chatOpenings=new Map();
@@ -15,6 +15,7 @@ function remember(map,key,value) {
 }
 window.addEventListener('mentor-auth-changed',()=>{
   if (inboxOwner?.uid===bridge()?.auth.currentUser?.uid) return;
+  pendingChatRoute=null;
   inboxOwner=null; inboxRows=[]; inboxReady=false;
   drafts.clear(); positions.clear(); chatOpenings.clear();
 });
@@ -47,15 +48,20 @@ function inbox() {
     inboxHost.replaceChildren(copy(node('p', null, 'mw-empty'), inboxReady ? (archived ? 'No archived booking chats.' : 'No active booking chats.') : 'Loading conversations…'));
     return;
   }
-  inboxHost.replaceChildren(...conversations.map(row => {
+  inboxHost.replaceChildren(...conversations.map(original => {
+    const row = ui.bookingState?.(original) || original;
     const item = state.inbox[row.id];
     const unread = !archived && Number(item?.unread) > 0;
     const entry = button(null, () => MG.openBookingChat(row), 'mw-line mw-chat-entry' + (unread ? ' mw-unread' : ''));
     const name = state.owner.admin ? row.studentName || 'Student' : 'Mentor';
+    const initials = node('span',name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase(),'mw-chat-avatar');
+    initials.setAttribute('aria-hidden','true');
     const detail = node('div');
+    const bookingLabel = row.refundRequest?.status === 'pending' ? 'Refund pending'
+      : archived ? 'Completed' : row.status === 'approved' ? 'Confirmed' : 'Awaiting approval';
     detail.append(node('strong', name + ' · ' + row.topic), node('p', item?.last?.body || label(archived ? 'Read-only history' : 'Start the conversation')),
-      node('small', interval(row) + ' · ' + label(archived ? 'Completed' : row.status === 'approved' ? 'Confirmed' : 'Awaiting approval')));
-    entry.append(detail);
+      node('small', interval(row) + ' · ' + label(bookingLabel)));
+    entry.append(initials,detail);
     const meta = node('div', null, 'mw-chat-entry-meta');
     if (item?.last && item.at) {
       const stamp = node('small', messageTime.format(item.at));
@@ -81,7 +87,9 @@ MG.openWorkspaceChats = (bookingId = '', mode = 'active') => {
   state.chatError=null;
   requestedChat = typeof bookingId === 'string' ? bookingId : '';
   chatMode = mode;
-  const selected = requestedChat && (inboxReady ? inboxRows : state.bookings).find(row => row.id === requestedChat);
+  const routeRow = pendingChatRoute?.owner === owner && pendingChatRoute.row.id === requestedChat ? pendingChatRoute.row : null;
+  pendingChatRoute = null;
+  const selected = requestedChat && (routeRow || (inboxReady ? inboxRows : state.bookings).find(row => row.id === requestedChat));
   if (selected?.paymentStatus === 'paid' && selected.paymentFinalizedAt && ['pending','approved'].includes(selected.status)) {
     requestedChat = '';
     void MG.openBookingChat(selected);
@@ -116,6 +124,7 @@ MG.openWorkspaceChats = (bookingId = '', mode = 'active') => {
 MG.openBookingChat = async function(row) {
   if (!state.owner || MG.state.viewingAs) return;
   if (MG.navigate && MG.currentMentorRoute?.().view !== 'chats') {
+    pendingChatRoute = {owner:state.owner,row};
     MG.navigate({ view:'chats', booking:row.id });
     return;
   }

@@ -88,15 +88,19 @@ MG.openStudentsEnquiries = (initialId='',section='')=>{
     requestCurrent(); page.replaceChildren(el('h2','Student directory'));
     const form=el('form',null,'ml-admin-form'), rows=el('div',null,'ml-grid'), status=el('div');
     status.setAttribute('role','status');
+    const search=field(form,'Search name, mobile, company or designation',{kind:'search',max:120});
+    const advanced=el('details',null,'mw-directory-filters');
+    advanced.append(el('summary','Advanced filters'));
+    form.append(advanced);
     const fields={
-      search:field(form,'Search name, mobile, company or designation',{kind:'search',max:120}),
-      language:field(form,'Preferred language',{values:[['','All'],['en','English'],['hi','हिन्दी']]}),
-      interest:field(form,'Learning interest',{values:[['','All'],['ai','AI and ChatGPT'],['office','Excel and PowerPoint'],
+      search,
+      language:field(advanced,'Preferred language',{values:[['','All'],['en','English'],['hi','हिन्दी']]}),
+      interest:field(advanced,'Learning interest',{values:[['','All'],['ai','AI and ChatGPT'],['office','Excel and PowerPoint'],
         ['packaging','Flexible Packaging'],['career','Career Growth'],['digital','Digital Skills'],['content','Content Creation'],['career_ai','Career & AI']]}),
-      from:field(form,'Registration from (IST)',{kind:'date'}),
-      through:field(form,'Registration through (IST)',{kind:'date'})
+      from:field(advanced,'Registration from (IST)',{kind:'date'}),
+      through:field(advanced,'Registration through (IST)',{kind:'date'})
     };
-    const submit=el('button','Apply filters','mw-button mw-primary'); submit.type='submit';
+    const submit=el('button','Search students','mw-button mw-primary'); submit.type='submit';
     form.append(submit);
     const paging=el('div',null,'mw-actions');
     const previous=button('Previous page',()=>load(pageNumber-1));

@@ -671,18 +671,21 @@ MG.renderStudentHome = (host,workspace) => {
   const uid=preferencesOwner();
   if (!uid) return false;
   const prefs=readPreferences();
-  const title=element('h1','Learn. Apply. Grow.');
+  const title=element('h1','Your learning');
   const name=String(MG.state.data?.profile?.name || MG.state.data?.profile?.fullName || '').trim().split(/\s+/)[0];
   const hero=element('section',null,'ml-hero');
   if (name) { const hello=element('p','Welcome'); hello.append(', ' + name); hero.append(hello); }
-  hero.append(title,element('p','Start with a real question. Learn a skill you can use at work or in your studies.'));
+  hero.append(title);
   const actions = element('div',null,'ml-home-actions');
   const next = prefs.module && !completed(prefs.module) ? prefs.module : recommendation(false);
   if (next) actions.append(lessonButton(next, 'Continue learning','mw-button mw-primary'));
   else actions.append(button('Start free learning', () => MG.navigate({view:'explore'}), 'mw-button mw-primary'));
   const ask = element('a','Ask a Question','mw-button');
   ask.href = '/enquiry?source=home';
-  actions.append(button('Fast Booking', () => MG.openFastBooking?.() || MG.navigate({view:'book'})), ask);
+  actions.append(button('Book a Mentor', () => {
+    if (MG.openFastBooking) MG.openFastBooking();
+    else MG.navigate({view:'book'});
+  }), ask);
   hero.append(actions);
   host.replaceChildren(hero);
   const row = element('div',null,'ml-grid');
@@ -692,6 +695,11 @@ MG.renderStudentHome = (host,workspace) => {
     button('Open My Learning',() => MG.navigate({view:'learning'})));
   row.append(progress, careerTools('home'));
   host.append(row);
+  const tracks = section('Learning tracks');
+  const links = element('div',null,'ml-home-actions');
+  links.append(button('Packaging',()=>MG.showCategory('packaging')),button('Career & AI',()=>MG.showCategory('career')));
+  tracks.append(links);
+  host.append(tracks);
   if (!prefs.setup) preferencesCard(host,true);
   return true;
 };

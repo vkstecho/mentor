@@ -177,9 +177,13 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
     hide('categoryPicker', route.view !== 'explore');
     hide('catalogIntro', true);
     hide('vksEcosystem', true);
-    hide('vksYoutubeShowcase', route.view !== 'explore');
-    hide('mentorTestimonials', route.view !== 'explore' || !byId('mentorTestimonialsScroll')?.hasChildNodes());
-    if (route.view === 'explore') MG.observeYoutubeShowcase?.();
+    const studentHome = route.view === 'home' && !signedOut &&
+      Boolean(MG.workspaceUi?.state.owner && !MG.workspaceUi.state.owner.admin);
+    const showcase = route.view === 'explore' || studentHome;
+    hide('vksYoutubeShowcase', !showcase);
+    hide('mentorTestimonials', !showcase);
+    hide('mentorFounder', !studentHome);
+    if (showcase) MG.observeYoutubeShowcase?.();
     else MG.closeYoutubeShowcase?.();
     hide('mentorTopicDetail', true);
     hide('fastBookingCard', route.view !== 'book');

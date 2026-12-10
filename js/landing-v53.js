@@ -38,7 +38,7 @@
   window.addEventListener('hashchange', restoreAnchor);
   document.getElementById('footerYear').textContent = new Date().getFullYear();
   window.MentorShowcase?.observe(document.getElementById('landingVideoShowcase'));
-  window.MentorShowcase?.feedback(document.getElementById('landingTestimonials'), document.getElementById('mentor-profile'));
+  window.MentorShowcase?.feedback(document.getElementById('landingTestimonials'), document.getElementById('testimonials'));
   if ('serviceWorker' in navigator) {
     const register = () => navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
     if (document.readyState === 'complete') register();

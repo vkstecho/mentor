@@ -3,7 +3,7 @@
 'use strict';
 const ist = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 const platforms = { google_meet: 'Google Meet', microsoft_teams: 'Microsoft Teams', zoom: 'Zoom' };
-let panel, content, status, dashboard, tab = 'bookings', activeId = '', seenByActor, scope;
+let panel, content, status, dashboard, dashboardAt=0, tab = 'bookings', activeId = '', seenByActor, scope;
 let selectedGroup = '', panelRequest = 0, sessionDialog;
 let listSearch = '', listLimit = 12, listScroll = 0;
 const resourceCache = new Map();
@@ -243,6 +243,7 @@ function mentorCategory(row) {
   return row.appointment?.status === 'needs_reschedule' || ((end || start) > 0 && (end || start) <= Date.now())
     ? 'overdue' : 'approval';
 }
+MG.mentorSessionGroup = mentorCategory;
 
 function verifiedHttps(value) {
   try {
@@ -325,9 +326,10 @@ function appointmentModal(row, operation) {
   const operationId=crypto.randomUUID();
   const reschedule = operation === 'reschedule_approve';
   const linkOnly = operation === 'meeting_link';
+  const legacySchedule = operation === 'legacy_schedule';
   const interval = appointmentWindow(row);
-  bookingModal(row, reschedule ? 'Reschedule session' : linkOnly ? 'Edit Google Meet link' : 'Approve session',
-    reschedule ? 'Confirm reschedule and approval' : linkOnly ? 'Save meeting link' : 'Confirm approval',
+  bookingModal(row, legacySchedule ? 'Schedule session' : reschedule ? 'Reschedule session' : linkOnly ? 'Edit Google Meet link' : 'Approve session',
+    legacySchedule ? 'Confirm appointment' : reschedule ? 'Confirm reschedule and approval' : linkOnly ? 'Save meeting link' : 'Confirm approval',
     form => {
       let picker;
       if (reschedule || !interval.start && !linkOnly) {
@@ -338,8 +340,10 @@ function appointmentModal(row, operation) {
       } else if (interval.start) {
         form.append(el('p', MG.formatAppointment(interval.start,interval.end)));
       }
-      const link = field(form, 'Google Meet link (optional)', 'input', 'link', row.session?.meetingLink || '', 'url');
+      const link = field(form, legacySchedule ? 'Google Meet link' : 'Google Meet link (optional)', 'input', 'link', row.session?.meetingLink || '', 'url');
       link.maxLength = 1024;
+      link.required = legacySchedule;
+      if (legacySchedule) form.append(localeEl('p','The existing scheduling workflow needs a meeting link for historical bookings.'));
       const notes = linkOnly ? null : field(form, 'Mentor remarks (optional)', 'textarea', 'notes', row.mentorNotes || '');
       if (notes) notes.maxLength = 700;
       return {picker,link,notes};
@@ -353,13 +357,13 @@ function appointmentModal(row, operation) {
       if (operation === 'approve' && !picker && !meetingLink) {
         await call('approveBooking', {...params(row),notes:remarks});
       } else {
-        const next = !linkOnly && !reschedule && meetingLink && !picker ? 'schedule'
+        const next = legacySchedule || !linkOnly && !reschedule && meetingLink && !picker ? 'schedule'
           : linkOnly && meetingLink ? 'schedule' : operation;
         await call('manageBookingSession', {...params(row), operation:next, operationId, platform:'google_meet', meetingLink, notes:remarks,
           ...(startsAt ? {startsAt} : {})});
       }
       return {message:reschedule ? 'New appointment confirmed and shared with the student.'
-        : linkOnly ? 'Meeting link updated.' : 'Session approved.'};
+        : legacySchedule ? 'Appointment scheduled.' : linkOnly ? 'Meeting link updated.' : 'Session approved.'};
     });
 }
 
@@ -404,35 +408,38 @@ const refundMessage = [
   'Regards,\nVivek Kumar\nVKS Tech Mentor'
 ].join('\n\n');
 function refundModal(row, reject) {
-  bookingModal(row, reject ? 'Reject session' : 'Request refund', 'Confirm refund request', form => {
+  const actor = scope;
+  const contact = /^[A-Za-z0-9_-]{1,128}$/.test(row.uid || '') && !row.uid.startsWith('legacy_')
+    ? call('getStudentDirectoryDetail',{uid:row.uid}).then(record => {
+      const number = String(record?.mobile || '').trim().replace(/^\+91/, '');
+      return record?.id === row.uid && /^[6-9]\d{9}$/.test(number) ? '91' + number : '';
+    }).catch(() => '') : Promise.resolve('');
+  const dialog = bookingModal(row, reject ? 'Reject session' : 'Request refund', 'Confirm refund request', form => {
     form.append(localeEl('p','This opens a refund review for the verified payment. The refund remains pending until verified.'));
+    const recipient = localeEl('p','Checking the Student’s verified WhatsApp number…','mw-muted');
+    recipient.setAttribute('role','status');
+    form.append(recipient);
+    void contact.then(number => {
+      if (!recipient.isConnected || actor !== scope) return;
+      if (number) recipient.replaceChildren(localeEl('span','Verified Student mobile'),document.createTextNode(' · ••••' + number.slice(-4)));
+      else copy(recipient,'No verified WhatsApp number is available. Check the Student record before contacting them.');
+    });
   }, async () => {
-    const phone = '91' + row.mobile;
-    const hasContact = /^91[6-9]\d{9}$/.test(phone);
-    const actor=scope;
-    const link = el('a',local('Open WhatsApp message'),'mw-button mw-primary');
+    const result=await call('manageBookingSession',{...params(row),operation:'request_refund',intent:reject ? 'reject' : 'refund'});
+    if (result?.status!=='refund_pending') throw new Error(local('This refund review is already resolved. Check payment history.'));
+    if (actor!==scope || window.MentorFB?.auth?.currentUser?.uid!==actor.uid) return;
+    MG.syncSessionRefundPending?.(row.id,reject ? 'reject' : 'refund');
+    const phone = await contact;
+    if (actor!==scope || window.MentorFB?.auth?.currentUser?.uid!==actor.uid) return;
+    if (!phone) return {message:'Refund review opened. The student has no verified WhatsApp contact.'};
+    const link = localeEl('a','Open WhatsApp message','mw-button mw-primary');
     link.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(refundMessage);
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    const tab = hasContact ? window.open('', '_blank') : null;
-    if (tab) tab.opener = null;
-    try {
-      const result=await call('manageBookingSession',{...params(row),operation:'request_refund',intent:reject ? 'reject' : 'refund'});
-      if (result?.status!=='refund_pending') throw new Error(local('This refund review is already resolved. Check payment history.'));
-    } catch (error) {
-      tab?.close();
-      throw error;
-    }
-    if (actor!==scope || window.MentorFB?.auth?.currentUser?.uid!==actor.uid) {
-      tab?.close();
-      return;
-    }
-    if (!hasContact) return {message:'Refund review opened. The student has no verified WhatsApp contact.'};
-    if (tab && !tab.closed) {
-      try { tab.location.replace(link.href); } catch { tab.close(); }
-    }
+    link.referrerPolicy = 'no-referrer';
     return {message:'Refund review opened. The WhatsApp message is ready to send.',followup:link};
   });
+  return dialog;
 }
 
 function refundReceiptAction(host, row) {
@@ -480,8 +487,16 @@ function mentorActions(host, row, detail = false) {
   } else if (group === 'approved') {
     const complete = action(controls,'Mark complete',()=>completeModal(row),'mw-button mw-primary');
     const end = appointmentWindow(row).end;
-    complete.disabled = !end || end > Date.now() || !!row.appointment?.proposal || row.appointment?.status === 'needs_reschedule';
-    if (complete.disabled && detail) complete.title = local('Available after the confirmed appointment ends.');
+    const awaitingNewTime = Boolean(row.appointment?.proposal || row.appointment?.status === 'needs_reschedule');
+    complete.disabled = !end || end > Date.now() || awaitingNewTime;
+    if (complete.disabled) {
+      const hint = awaitingNewTime ? 'Confirm the replacement appointment before marking this session complete.'
+        : !end ? 'No confirmed appointment time. Open session details to review scheduling.'
+        : 'Completion is available after the confirmed appointment ends.';
+      const reason = localeEl('p',hint,'mw-muted mw-completion-reason');
+      if (end > Date.now() && !awaitingNewTime) reason.append(' ',MG.formatSessionIst(end));
+      host.append(reason);
+    }
     const refund = action(controls,'Refund',()=>refundModal(row,false),'mw-button mw-destructive');
     refund.disabled = !ready;
   } else if (group === 'refund') {
@@ -491,8 +506,13 @@ function mentorActions(host, row, detail = false) {
   }
   if (controls.childElementCount) host.append(controls);
   if (group === 'approved' && detail) {
-    action(host,row.session?.meetingLink ? 'Edit meeting link' : 'Add meeting link',
-      ()=>appointmentModal(row,'meeting_link'),'mw-session-secondary');
+    if (!appointmentWindow(row).start && !row.appointment?.proposal && row.appointment?.status !== 'needs_reschedule') {
+      action(host,'Schedule session',()=>appointmentModal(row,'legacy_schedule'),'mw-session-secondary');
+      host.append(localeEl('p','If this session already took place, ask support to reconcile the missing appointment time.','mw-muted'));
+    } else if (appointmentWindow(row).start) {
+      action(host,row.session?.meetingLink ? 'Edit meeting link' : 'Add meeting link',
+        ()=>appointmentModal(row,'meeting_link'),'mw-session-secondary');
+    }
   }
 }
 
@@ -750,9 +770,20 @@ function shortBooking(row) {
   const current=category(row);
   const open=()=>MG.openSessionBooking(row.id);
   if (scope.admin) {
+    const summary = card.firstElementChild;
+    const title = summary.querySelector('h3');
+    if (title) {
+      const topic = title.textContent;
+      title.replaceChildren();
+      const openDetails = action(title,'View session',open,'mw-session-card-link');
+      openDetails.textContent = topic;
+    }
     mentorActions(card,row);
     if (mentorCategory(row) === 'completed') action(card,'View details',open,'mw-button mw-primary');
-    else action(card,'View session',open,'mw-session-secondary');
+    card.addEventListener('click',event => {
+      if (event.target.closest('button, a, input, summary, [role="status"]') || getSelection()?.toString()) return;
+      open();
+    });
     return card;
   }
   let label='View session';
@@ -858,7 +889,7 @@ MG.openPaidBookingNotification = openPaidBookingNotification;
 
 function render() {
   content.replaceChildren();
-  panel.querySelector('[data-session-close]').hidden=false;
+  panel.querySelector('[data-session-close]').hidden=scope.admin && tab==='bookings';
   if (tab === 'confirmation' && !scope.admin) {
     const row = dashboard.bookings.find(item=>item.id===activeId);
     content.append(localeEl('h2','Booking confirmation','mw-page-heading'));
@@ -896,19 +927,22 @@ function render() {
     return;
   }
   const groups = scope.admin ? [
-    ['overdue','Overdue approval'],['approval','Awaiting approval'],['approved','Approved'],
-    ['completed','Completed'],['refund','Refund pending'],['closed','Cancelled or refunded']
+    ['needs','Needs action'],['approved','Approved'],['completed','Completed'],
+    ['refund','Refund pending'],['closed','History']
   ] : [
     ['upcoming','Upcoming'], ['current','In progress'], ['approval','Awaiting Mentor approval'],
     ['overdue','Overdue approval'], ['outcome',scope.admin ? 'Needs attention' : 'Other session updates'],
     ['completed','Completed'], ['payment',scope.admin ? 'Unpaid attempts and payment issues' : 'Payment action'],
     ['closed','Cancelled or refunded']
   ];
-  const groupOf = scope.admin ? mentorCategory : category;
+  const groupOf = scope.admin ? row => {
+    const group = mentorCategory(row);
+    return group === 'approval' || group === 'overdue' ? 'needs' : group;
+  } : category;
   const rows = dashboard.bookings;
   if (!groups.some(([id]) => id===selectedGroup)) {
-    const order = scope.admin ? ['overdue','approval','refund','approved','completed','closed'] : ['current','upcoming','approval','overdue','payment','outcome'];
-    selectedGroup = order.find(group=>rows.some(row=>groupOf(row)===group)) || (scope.admin ? 'approval' : 'upcoming');
+    const order = ['current','upcoming','approval','overdue','payment','outcome'];
+    selectedGroup = scope.admin ? 'needs' : order.find(group=>rows.some(row=>groupOf(row)===group)) || 'upcoming';
   }
   const switches = el('div', null, 'mw-session-filters');
   const search = field(content, 'Find a booking', 'input', 'booking-search', listSearch, 'search');
@@ -917,7 +951,8 @@ function render() {
   const mobileFilter = localeEl('label','Filter sessions','mw-session-filter-select mw-field');
   const selectGroup = el('select');
   mobileFilter.append(selectGroup);
-  content.append(mobileFilter);
+  if (!scope.admin) content.append(mobileFilter);
+  else switches.classList.add('mw-mentor-session-filters');
   selectGroup.addEventListener('change', () => { selectedGroup = selectGroup.value; activeId = ''; listLimit = 12; renderGroup(); });
   const body = el('div');
   content.append(switches, body);
@@ -928,7 +963,9 @@ function render() {
     const term = search.value.trim().toLowerCase();
     const matches = rows.filter(row => groupOf(row) === selectedGroup &&
       (!term || [row.topic,row.id,row.studentName].some(value => String(value || '').toLowerCase().includes(term))))
-      .sort((a,b) => selectedGroup === 'upcoming' || selectedGroup === 'approved'
+      .sort((a,b) => selectedGroup === 'needs' && mentorCategory(a) !== mentorCategory(b)
+        ? (mentorCategory(a) === 'overdue' ? -1 : 1)
+        : selectedGroup === 'upcoming' || selectedGroup === 'approved'
         ? appointmentWindow(a).start - appointmentWindow(b).start
         : (b.createdAt || 0) - (a.createdAt || 0));
     const target = matches.find(row => row.id === activeId);
@@ -999,27 +1036,37 @@ async function load(selected = '', countsOnly = false) {
 }
 
 async function openPanel(next = 'bookings', selected = '') {
+  const panelWasOpen = panel.open;
   if (tab==='bookings' && !activeId && panel.open && content.querySelector('.mw-session-filters')) listScroll=window.scrollY;
   MG.closeWorkspacePanel?.();
   if (MG.showMentorRoutePanel?.(panel) === undefined && !panel.open) panel.showModal();
   const serial=++panelRequest;
-  if (tab!==next || activeId!==selected || !content.childNodes.length) {
+  const samePage = panelWasOpen && tab===next && activeId===selected && content.childNodes.length>0;
+  const owner = window.MentorFB?.auth?.currentUser;
+  const hasCache = dashboard && Date.now()-dashboardAt<120000 && owner && !MG.state.viewingAs && scope?.uid === owner.uid &&
+    (!selected || dashboard.bookings.some(row=>row.id===selected));
+  const reused = hasCache && dashboard;
+  tab=next;
+  activeId=selected;
+  if (reused && !samePage) {
+    render();
+  } else if (!reused) {
     content.replaceChildren(localeEl('p','Loading sessions…','mw-loading'));
   }
   content.setAttribute('aria-busy','true');
-  tab=next;
-  activeId=selected;
   try {
     const result=await load(selected);
     if (serial!==panelRequest || !panel.open) return;
     dashboard=result;
+    dashboardAt=Date.now();
     announce(dashboard ? '' : 'Verify your phone to view sessions.');
-    if (dashboard) render();
-    else content.replaceChildren();
+    if (!dashboard) content.replaceChildren();
+    else if (dashboard !== reused) render();
   } catch (error) {
     if (serial!==panelRequest || !panel.open) return;
     const retry=()=>{ MG.workspaceUi?.invalidateSessions(); return openPanel(next,selected); };
-    if (MG.workspaceUi) MG.workspaceUi.errorPanel(content,error,retry);
+    if (reused) announce('Could not refresh sessions. Showing the last loaded records.');
+    else if (MG.workspaceUi) MG.workspaceUi.errorPanel(content,error,retry);
     else { content.replaceChildren(); action(content,'Try again',retry); }
   } finally {
     if (serial===panelRequest) content.removeAttribute('aria-busy');
@@ -1028,6 +1075,12 @@ async function openPanel(next = 'bookings', selected = '') {
 MG.openBookingConfirmation = id => openPanel('confirmation',id);
 MG.openSessionBooking = (id = '') => MG.navigate && !MG.isRenderingMentorRoute?.()
   ? MG.navigate({ view:'sessions', booking:id }) : openPanel('bookings', id);
+MG.openMentorSessionFilter = group => {
+  selectedGroup = group;
+  listLimit = 12;
+  listScroll = 0;
+  return MG.openSessionBooking();
+};
 
 function init() {
   const button = document.getElementById('mentorSessionsButton');
@@ -1048,6 +1101,7 @@ function init() {
     panelRequest++;
     seenByActor = null;
     dashboard = null;
+    dashboardAt = 0;
     scope = null;
     sessionDialog?.close();
     resourceCache.clear();

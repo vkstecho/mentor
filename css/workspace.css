@@ -196,8 +196,7 @@
 .mw-layout #app[data-mentor-view]:not([data-mentor-view="home"]) #mentorInstallBar,
 .mw-layout #app[data-mentor-view]:not([data-mentor-view="home"]) #addNameBanner,
 .mw-layout #app[data-mentor-view] #mentorLegalLinks,
-.mw-layout #app[data-mentor-view] #vksEcosystem,
-.mw-layout #app[data-mentor-view] #vksYoutubeShowcase { display: none; }
+.mw-layout #app[data-mentor-view] #vksEcosystem { display: none; }
 .mw-page-heading { color: var(--mw-ink); font-size: clamp(1.35rem, 4vw, 2.1rem); font-weight: 800; margin-bottom: .8rem; }
 @media (max-width: 640px) {
   .mw-layout #mentorRoutePanel > dialog[data-mentor-inline] .mw-panel-header { padding: .7rem .75rem; }
@@ -270,6 +269,42 @@
 .mw-session-primary-actions { margin-block:.65rem .2rem; }
 .mw-session-primary-actions .mw-button { white-space:nowrap; }
 .mw-session-search input, .mw-session-filter-select select { min-height:44px; }
+
+.mw-hero { gap: .75rem; }
+.mw-hero .mw-actions { gap: .5rem; }
+.mw-mentor-session-filters { display:flex; flex-wrap:wrap; gap:.42rem; margin:.65rem 0 1rem; }
+.mw-mentor-session-filters button {
+  display:inline-flex; gap:.3rem; align-items:center; min-height:44px; padding:.42rem .7rem;
+  border:1px solid var(--mw-line); border-radius:1.1rem; background:var(--mw-paper); color:var(--mw-ink);
+}
+.mw-mentor-session-filters button[aria-pressed="true"] { background:var(--mw-accent); color:#fff; border-color:transparent; }
+.mw-mentor-session-filters button span { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.v52-session-card { cursor:default; }
+.mw-session-card-link {
+  min-height:44px; padding:0; text-align:start; font:inherit; color:inherit; display:inline-flex; align-items:center;
+}
+.mw-session-card-link:is(:focus-visible,:hover) { color:var(--mw-accent); text-decoration:underline; }
+.mw-completion-reason { margin:.55rem 0 .2rem; font-size:.83rem; line-height:1.4; }
+.mw-directory-filters {
+  border:1px solid var(--mw-line); border-radius:.75rem; padding:.1rem .7rem .65rem;
+}
+.mw-directory-filters summary { min-height:44px; align-content:center; cursor:pointer; font-weight:600; }
+.mw-directory-filters:not([open]) { padding-bottom:.1rem; }
+.mw-chat-entry { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.6rem; align-items:center; }
+.mw-chat-avatar {
+  width:2.05rem; height:2.05rem; border-radius:50%; display:grid; place-items:center; flex:none;
+  background:var(--mw-accent); color:#fff; font-size:.72rem; font-weight:700;
+}
+.mw-home-showcase { margin-top:.8rem; content-visibility:auto; contain-intrinsic-size:auto 240px; }
+.mw-home-showcase time,.ms-video time { display:block; margin:.3rem 0; font-size:.82rem; color:var(--mw-muted,#475569); }
+.ms-status .ms-control { margin-inline-start:.45rem; }
+
+@media (max-width:767px) {
+  .mw-session-filters.mw-mentor-session-filters { display:flex; }
+  .v52-session-card { padding:.8rem; }
+  .mw-mentor-session-filters button { font-size:.8rem; }
+  .mw-chat-avatar { width:1.85rem; height:1.85rem; }
+}
 .mw-session-overview > * + * { margin-top:.45rem; }
 .mw-session-feedback { color:var(--mw-muted); font-size:.9rem; }
 @media (max-width:36rem) {

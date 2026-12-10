@@ -497,7 +497,7 @@ MG.renderCatalog = function() {
 }
 
 // These sections mount only when the user reaches Explore.
-MG.loadMentorTestimonials = () => window.MentorShowcase?.feedback(document.getElementById('mentorTestimonialsScroll'), document.getElementById('vksYoutubeShowcase'));
+MG.loadMentorTestimonials = () => window.MentorShowcase?.feedback(document.getElementById('mentorTestimonialsScroll'), document.getElementById('mentorTestimonials'));
 MG.loadYoutubeShowcase = () => window.MentorShowcase?.observe(document.getElementById('vksYoutubeShowcase'));
 MG.observeYoutubeShowcase = () => { MG.loadYoutubeShowcase(); MG.loadMentorTestimonials(); };
 MG.closeYoutubeShowcase = () => window.MentorShowcase?.close(document.getElementById('vksYoutubeShowcase'));
