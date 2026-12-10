@@ -16,6 +16,7 @@ const currentAuthTime = async () => {
 const call = (name, data, uid) => window.MentorFB.callSecure(name, { ...data, expectedUid: uid }, uid);
 const serviceWorker = () => navigator.serviceWorker.getRegistration();
 const local = text => MG.launchText?.(text) || text;
+const appBuild = 'V5.3.2';
 const retryMs = [0, 1500, 5000];
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const refreshAfter = 24 * 60 * 60 * 1000;
@@ -35,6 +36,9 @@ let configTimer;
 let configRequest;
 let registrationRun;
 let registrationFailed = false;
+let registrationError;
+let workerVersion = '';
+let workerCheck;
 let watchingAvailability = false;
 let observed;
 let subscribed = false;
@@ -57,6 +61,7 @@ function clearEligibility() {
   configRequest = undefined;
   registrationRun = undefined;
   registrationFailed = false;
+  registrationError = undefined;
   subscribed = false;
 }
 
@@ -98,6 +103,50 @@ function action(text, click, primary = false) {
   return button;
 }
 
+async function checkWorkerVersion() {
+  if (!document.getElementById('mentorPushSettings')) return;
+  const worker = navigator.serviceWorker?.controller;
+  const check = {};
+  workerCheck = check;
+  workerVersion = '';
+  render();
+  if (worker?.scriptURL !== new URL('/sw.js', location.origin).href) return;
+  const { port1, port2 } = new MessageChannel();
+  try {
+    const reply = new Promise(resolve => { port1.onmessage = event => resolve(event.data); });
+    worker.postMessage({ type: 'mentor-worker-version' }, [port2]);
+    const data = await Promise.race([reply, pause(1500)]);
+    if (workerCheck !== check || navigator.serviceWorker.controller !== worker) return;
+    if (data?.type === 'mentor-worker-version' && /^mentor-pwa-v\d{1,4}-[a-z0-9-]{1,48}$/.test(data.version)) {
+      workerVersion = data.version;
+      render();
+    }
+  } catch {
+    // An older worker can be active without supporting this read-only check.
+  } finally {
+    port1.close();
+  }
+}
+
+function registrationHelp(code) {
+  switch (code) {
+    case 'functions/permission-denied':
+    case 'functions/unauthenticated':
+      return 'Check that you are signed in to the approved account, then retry notifications.';
+    case 'functions/resource-exhausted':
+      return 'Wait a few minutes before retrying. If this continues, disable notifications on an old device.';
+    case 'functions/failed-precondition':
+      return 'Disable notifications on this device, then enable them again with the approved account.';
+    case 'functions/unavailable':
+    case 'functions/deadline-exceeded':
+      return 'The registration service did not finish. Check your connection and tap Retry notifications.';
+    case 'mentor/push-worker-not-ready':
+      return 'Reopen Mentor while online, then tap Retry notifications.';
+    default:
+      return 'Device registration was unsuccessful. Try again from this screen.';
+  }
+}
+
 function stateText() {
   if (!isCurrent(owner)) return 'Sign in to check notification eligibility.';
   if (!browserSupportsPush()) return 'Push notifications are unsupported in this browser.';
@@ -106,8 +155,9 @@ function stateText() {
     ? 'This account could not verify notification access. Reopen Settings or retry.' : 'Notifications are disabled for this account.';
   if (!eligible()) return 'Checking notification availability…';
   if (registrationRun) return 'Registering notifications…';
-  if (registrationFailed) return 'Device registration was unsuccessful. Try again from this screen.';
-  if (observed?.uid === owner && devices.active(observed) && subscribed && Notification.permission === 'granted') {
+  if (registrationFailed) return registrationHelp(registrationError);
+  if (observed?.uid === owner && observed.registration?.refreshed && devices.active(observed) &&
+      subscribed && Notification.permission === 'granted') {
     return 'Notifications enabled on this device.';
   }
   return Notification.permission === 'granted' ? 'Device registration is needed.' : 'Notification permission has not been requested.';
@@ -118,17 +168,33 @@ function render() {
   const supported = browserSupportsPush();
   const enabled = eligible();
   const current = isCurrent(owner) && observed?.uid === owner && observed?.desired;
-  const permission = supported ? Notification.permission : null;
-  const registered = current && devices.active(observed) && subscribed;
+  const permission = window.Notification?.permission;
+  // This timestamp is recorded only after the registration callable acknowledges this account and installation.
+  const confirmation = current && observed.registration?.refreshed;
+  const registered = confirmation && devices.active(observed) && subscribed;
   if (host) {
     const status = element('dl', null, 'mw-push-status');
     for (const [name, value] of [
       ['Account eligibility', enabled ? 'Eligible' : config === null && configFailure !== 'unavailable' ? 'Disabled' : 'Unverified'],
       ['Browser permission', {granted:'Allowed', denied:'Permission blocked', default:'Not requested'}[permission] || 'Unavailable'],
-      ['Device registration', registered ? 'Registered on this browser' : 'Device not registered']
+      ['Device registration', registered ? 'Server confirmed' : 'No active registration confirmed']
     ]) status.append(element('dt', name), element('dd', value));
     const help = element('p', stateText());
     help.setAttribute('role', 'status');
+    const details = element('details');
+    details.open = host.querySelector('details')?.open || false;
+    const diagnostic = element('dl', null, 'mw-push-status');
+    const locale = document.documentElement.lang === 'hi' ? 'hi-IN' : 'en-IN';
+    const lastResult = registrationRun ? 'Registering notifications…' : registrationFailed
+      ? 'Registration failed' : confirmation ? 'Accepted by the server' : 'No server confirmation';
+    for (const [name, value] of [
+      ['Application build', appBuild],
+      ['Active service worker', workerVersion || 'Version unverified'],
+      ['Last registration result', lastResult],
+      ['Last server confirmation', confirmation ? new Date(confirmation).toLocaleString(locale) : 'No server confirmation']
+    ]) diagnostic.append(element('dt', name), element('dd', value));
+    details.append(element('summary', 'Device diagnostics'), diagnostic);
+    if (!workerVersion) details.append(element('p', 'Reopen Mentor while online to load the latest version.', 'mw-muted'));
     host.replaceChildren(element('h3','Notifications'), status, help);
     if (supported && current) {
       if (enabled) {
@@ -163,6 +229,7 @@ function render() {
         } catch { MG.showToast?.(local('This device could not display the test alert.')); }
       }), element('p', 'This checks device display. Server delivery is tested separately.', 'mw-muted'));
     }
+    host.append(details);
   }
   const banner = document.getElementById('mentorPushInvite');
   if (!banner) return;
@@ -269,7 +336,9 @@ async function register(intent, publicKey, epoch) {
   const api = await messaging();
   if (!await api.isSupported()) throw new Error('Unsupported');
   const worker = await Promise.race([navigator.serviceWorker.ready, pause(8000)]);
-  if (!worker || worker.scope !== new URL('/',location.origin).href) throw new Error('Service worker not ready');
+  if (!worker || worker.scope !== new URL('/',location.origin).href) {
+    throw Object.assign(new Error('Service worker not ready'), { code: 'mentor/push-worker-not-ready' });
+  }
   if (!await valid()) return;
   const token = await api.getToken(api.getMessaging(window.MentorFB.auth.app), { serviceWorkerRegistration: worker, vapidKey: publicKey });
   if (!await valid()) {
@@ -299,7 +368,7 @@ async function begin(prompt, reminders = true, expected = null) {
   let permission = Notification.permission;
   if (permission === 'default' && prompt) {
     try { permission = await Notification.requestPermission(); }
-    catch { registrationFailed = true; render(); return; }
+    catch { if (isCurrent(uid, epoch)) { registrationFailed = true; render(); } return; }
     if (permission !== 'granted') dismiss(uid);
   }
   if (permission !== 'granted' || !isCurrent(uid, epoch)) return render();
@@ -323,9 +392,13 @@ async function begin(prompt, reminders = true, expected = null) {
       await redraw();
       try {
         await devices.network(() => register(change.intent, publicKey, epoch));
-        if (isCurrent(uid, epoch)) registrationFailed = false;
+        if (isCurrent(uid, epoch)) {
+          registrationFailed = false;
+          registrationError = undefined;
+        }
         return;
       } catch (error) {
+        if (isCurrent(uid, epoch)) registrationError = error?.code;
         if (!transient(error)) break;
       }
     }
@@ -375,7 +448,11 @@ async function recover(explicit = false) {
       (explicit || !registrationFailed && expired && (state.processingUntil || 0) <= Date.now())) await begin(false, state.reminders, state);
 }
 
-MG.renderPushSettings = () => { render(); void recover().catch(() => {}); };
+MG.renderPushSettings = () => {
+  render();
+  void checkWorkerVersion();
+  void recover().catch(() => {});
+};
 MG.beforePushLogout = async () => {
   loggingOut = verified();
   clearEligibility();
@@ -388,6 +465,8 @@ window.addEventListener('mentor-auth-changed', MG.refreshPushSettings);
 window.addEventListener('mentor-fb-ready', MG.refreshPushSettings);
 document.addEventListener('DOMContentLoaded', MG.refreshPushSettings);
 window.addEventListener('pageshow', MG.refreshPushSettings);
+window.addEventListener('pageshow', () => void checkWorkerVersion());
+navigator.serviceWorker?.addEventListener('controllerchange', () => void checkWorkerVersion());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (config === null) configUntil = 0;

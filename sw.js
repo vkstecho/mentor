@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v37-mobile-chat';
+const CACHE = 'mentor-pwa-v38-device-diagnostics';
 const PRECACHE = [
   './',
   './mentor.html',
@@ -137,6 +137,12 @@ const mentorAppWindow = client => {
   const url = new URL(client.url);
   return url.origin === self.location.origin && url.pathname === '/mentor.html';
 };
+
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'mentor-worker-version' || !event.ports[0] ||
+      event.origin !== self.location.origin || !event.source?.url || !mentorAppWindow(event.source)) return;
+  event.ports[0].postMessage({ type: 'mentor-worker-version', version: CACHE });
+});
 
 self.addEventListener('push', event => {
   event.waitUntil((async () => {

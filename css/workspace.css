@@ -248,7 +248,7 @@
 .mw-push-settings :is(h3,p,dl) { margin:0; }
 .mw-push-status { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.35rem .75rem; }
 .mw-push-status dt { color:var(--mw-muted); }
-.mw-push-status dd { margin:0; font-weight:700; }
+.mw-push-status dd { margin:0; font-weight:700; overflow-wrap:anywhere; }
 .mw-push-settings .mw-button { min-height:44px; justify-self:start; }
 @media (max-width: 640px) {
   .mw-session-filters { display:none; }
