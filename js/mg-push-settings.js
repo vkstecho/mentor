@@ -16,7 +16,7 @@ const currentAuthTime = async () => {
 const call = (name, data, uid) => window.MentorFB.callSecure(name, { ...data, expectedUid: uid }, uid);
 const serviceWorker = () => navigator.serviceWorker.getRegistration();
 const local = text => MG.launchText?.(text) || text;
-const appBuild = 'V5.3.2';
+const appBuild = 'V5.4';
 const retryMs = [0, 1500, 5000];
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const refreshAfter = 24 * 60 * 60 * 1000;
@@ -433,6 +433,8 @@ async function recover(explicit = false) {
   if (!browserSupportsPush()) return render();
   await redraw();
   if (!isCurrent(uid) || MG.state.viewingAs) return;
+  if (!document.getElementById('mentorPushSettings') && !availability.push &&
+      !(observed?.uid === uid && observed.desired)) return;
   if (!document.getElementById('mentorPushInvite')) {
     const dashboard = document.getElementById('mentorDashboard');
     if (dashboard) {

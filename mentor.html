@@ -13,21 +13,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Mentor" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            brand: { 50:'#eff6ff',100:'#dbeafe',200:'#bfdbfe',300:'#93c5fd',400:'#60a5fa',500:'#3b82f6',600:'#2563eb',700:'#1d4ed8',800:'#1e40af',900:'#1e3a8a' },
-            accent: { 500:'#8b5cf6',600:'#7c3aed' }
-          },
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
-        }
-      }
-    }
-  </script>
+  <link rel="stylesheet" href="css/mentor-tailwind.css" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   
   <link rel="stylesheet" href="css/guidance.css" />
@@ -1021,34 +1008,33 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-3 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium shadow-2xl transform translate-y-24 opacity-0 transition-all duration-300 z-[99999] pointer-events-none max-w-[min(92vw,420px)] text-center leading-snug whitespace-normal" style="word-break:break-word;"></div>
 
   <!-- Mentor feature modules (order matters). See AI_INDEX.md -->
-  <script src="js/mg-config.js"></script>
-  <script src="js/mg-state.js"></script>
-  <script src="js/mg-auth.js"></script>
-  <script src="js/mg-data.js"></script>
-  <script src="js/mg-ui.js"></script>
+  <script defer src="js/mg-config.js"></script>
+  <script defer src="js/mg-state.js"></script>
+  <script defer src="js/mg-auth.js"></script>
+  <script defer src="js/mg-data.js"></script>
+  <script defer src="js/mg-ui.js"></script>
     <script defer src="js/mg-public-showcase.js"></script>
-  <script src="js/mg-pwa.js"></script>
-  <script src="js/mg-tracks.js"></script>
-  <script src="js/mg-workspace.js"></script>
-  <script src="js/mg-mentor.js"></script>
-  <script src="js/mg-appointments.js"></script>
-  <script src="js/mg-sessions.js"></script>
-  <script src="js/mg-workspace-shell.js"></script>
+  <script defer src="js/mg-pwa.js"></script>
+  <script defer src="js/mg-tracks.js"></script>
+  <script defer src="js/mg-workspace.js"></script>
+  <script defer src="js/mg-mentor.js"></script>
+  <script defer src="js/mg-appointments.js"></script>
+  <script defer src="js/mg-sessions.js"></script>
+  <script defer src="js/mg-workspace-shell.js"></script>
     <script defer src="js/mg-push-device.js"></script>
     <script defer src="js/mg-push-settings.js"></script>
-  <script src="js/mg-live-chat.js"></script>
-  <script src="js/mg-payment-ledger.js"></script>
-  <script src="js/mg-profile.js"></script>
-  <script src="js/mg-i18n.js"></script>
-  <script>window.MG.requireVerifiedPricing = true;</script>
-  <script src="js/mg-launch-text.js"></script>
-  <script src="js/mg-topic-copy.js"></script>
-  <script src="js/mg-attribution.js"></script>
-  <script src="js/mg-learning.js"></script>
-  <script src="js/mg-router.js"></script>
-  <script src="js/mg-student-admin.js"></script>
-  <script src="js/mg-interactive-learning.js"></script>
-  <script src="js/mg-app.js"></script>
+  <script defer src="js/mg-live-chat.js"></script>
+  <script defer src="js/mg-payment-ledger.js"></script>
+  <script defer src="js/mg-profile.js"></script>
+  <script defer src="js/mg-i18n.js"></script>
+  <script>window.MG = window.MG || {}; window.MG.requireVerifiedPricing = true;</script>
+  <script defer src="js/mg-launch-text.js"></script>
+  <script defer src="js/mg-topic-copy.js"></script>
+  <script defer src="js/mg-attribution.js"></script>
+  <script defer src="js/mg-learning.js"></script>
+  <script defer src="js/mg-router.js"></script>
+  <script defer src="js/mg-student-admin.js"></script>
+  <script defer src="js/mg-app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

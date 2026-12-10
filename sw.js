@@ -1,5 +1,6 @@
-const CACHE = 'mentor-pwa-v38-device-diagnostics';
+const CACHE = 'mentor-pwa-v39-session-workspace';
 const PRECACHE = [
+  '/css/mentor-tailwind.css',
   './',
   './mentor.html',
   './manifest.json',

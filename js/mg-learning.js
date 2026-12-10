@@ -636,10 +636,19 @@ MG.renderLearningLesson = (host, id) => {
     } catch {MG.showToast('Could not save completion. Try again.');}
   }
   const interactive=element('section');
-  if (MG.renderInteractiveLesson?.(interactive,id,{finish:preferencesOwner()?saveCompletion:undefined,completed:completed(id)})) card.append(interactive);
-  else {
-    card.append(element('h2','Worked example'),element('p',example),element('h2','Try it yourself'),element('p',exercise));
+  card.append(interactive);
+  const renderExercise = () => {
+    interactive.replaceChildren();
+    if (MG.renderInteractiveLesson?.(interactive,id,{finish:preferencesOwner()?saveCompletion:undefined,completed:completed(id)})) return;
+    interactive.append(element('h2','Worked example'),element('p',example),element('h2','Try it yourself'),element('p',exercise));
     if (preferencesOwner() && !completed(id)) actions.append(button(module?'Mark module complete':'Mark practice complete',saveCompletion));
+  };
+  if (MG.renderInteractiveLesson) renderExercise();
+  else {
+    interactive.append(element('p',local('Loading practice…'),'mw-loading'));
+    const actor=preferencesOwner();
+    const finishLoad=()=>{ if (interactive.isConnected && actor===preferencesOwner()) renderExercise(); };
+    void import('./mg-interactive-learning.js').then(finishLoad,finishLoad);
   }
   if (completed(id)) actions.append(element('strong',module?'Module complete':'Practice complete'));
   else if (!preferencesOwner()) actions.append(button('Sign in to save progress', () => MG.navigate({ view:'learning' })));

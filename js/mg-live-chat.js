@@ -7,6 +7,7 @@ const historySize = 35;
 let inboxHost, chatFilters, requestedChat, inboxOwner, inboxRows=[], inboxReady=false;
 const drafts=new Map();
 const positions=new Map();
+const chatOpenings=new Map();
 function remember(map,key,value) {
   if (map.has(key)) map.delete(key);
   map.set(key,value);
@@ -15,7 +16,7 @@ function remember(map,key,value) {
 window.addEventListener('mentor-auth-changed',()=>{
   if (inboxOwner?.uid===bridge()?.auth.currentUser?.uid) return;
   inboxOwner=null; inboxRows=[]; inboxReady=false;
-  drafts.clear(); positions.clear();
+  drafts.clear(); positions.clear(); chatOpenings.clear();
 });
 let chatMode = 'active';
 const isArchived = row => row.lifecycle === 'completed' || row.session?.status === 'completed' || !!state.inbox[row.id]?.closed;
@@ -80,6 +81,12 @@ MG.openWorkspaceChats = (bookingId = '', mode = 'active') => {
   state.chatError=null;
   requestedChat = typeof bookingId === 'string' ? bookingId : '';
   chatMode = mode;
+  const selected = requestedChat && (inboxReady ? inboxRows : state.bookings).find(row => row.id === requestedChat);
+  if (selected?.paymentStatus === 'paid' && selected.paymentFinalizedAt && ['pending','approved'].includes(selected.status)) {
+    requestedChat = '';
+    void MG.openBookingChat(selected);
+    return;
+  }
   chatFilters = node('div', null, 'mw-actions mw-chat-filters');
   for (const [value,title] of [['active','Active chats'],['archived','Archived chats']]) {
     const control = button(title, () => { chatMode = value; requestedChat = ''; inbox(); });
@@ -137,8 +144,20 @@ MG.openBookingChat = async function(row) {
     document.removeEventListener('mentor-language-changed', updateInputLabels);
   });
   host.append(ui.skeleton());
-  try { readOnly ||= !!(await call('openBookingChat', params)).closedAt; }
-  catch (error) { if (!closed) ui.errorPanel(host, error, () => MG.openBookingChat(row)); return; }
+  try {
+    let opening=chatOpenings.get(viewKey);
+    if (opening?.owner !== owner || Date.now() >= opening.until) {
+      opening={owner,until:Date.now()+30000,promise:call('openBookingChat',params)};
+      remember(chatOpenings,viewKey,opening);
+    }
+    const result=await opening.promise;
+    readOnly ||= !!result.closedAt;
+  }
+  catch (error) {
+    if (chatOpenings.get(viewKey)?.owner===owner) chatOpenings.delete(viewKey);
+    if (!closed) ui.errorPanel(host, error, () => MG.openBookingChat(row));
+    return;
+  }
   if (closed || !ui.matches(owner)) return;
   host.replaceChildren();
   const bar = node('div', null, 'mw-chat-tools');
@@ -150,11 +169,11 @@ MG.openBookingChat = async function(row) {
   const newest = button('New messages ↓', goLatest, 'mw-button mw-primary');
   newest.hidden = true;
   const actions = node('details', null, 'mw-chat-actions');
-  actions.append(copy(node('summary', null, 'mw-button'), 'Conversation options'),
-    button('Session details',()=>MG.openSessionBooking(row.id)), loadOlder);
+  actions.hidden = true;
+  actions.append(copy(node('summary', null, 'mw-button'), 'Conversation options'), loadOlder);
   bar.append(button('All chats', () => MG.navigate && MG.currentMentorRoute?.().booking
     ? MG.navigate({ view:'chats' }, true) : MG.openWorkspaceChats('', readOnly ? 'archived' : 'active')),
-    actions, connection, archive);
+    button('Session details',()=>MG.openSessionBooking(row.id)), actions, connection, archive);
   list = node('div', null, 'mw-chat-list');
   list.setAttribute('role','log');
   const historyPane = node('div', null, 'mw-chat-history');
@@ -354,6 +373,7 @@ MG.openBookingChat = async function(row) {
     Object.entries(live).forEach(([key, value]) => { if (!values[key]) history[key] = value; });
     live = values;
     if (!Object.keys(history).length) loadOlder.hidden = Object.keys(values).length < historySize;
+    actions.hidden = loadOlder.hidden;
     render();
   }, failed));
   stops.push(watch(path + '/state', {}, next => {

@@ -497,7 +497,7 @@ function refreshDashboard() {
   request.promise=(async()=>{
     const started = performance.now();
     try {
-      const result=await call('getBookingSessionDashboard',owner.admin ? {todayOnly:true} : {});
+      const result=await (owner.admin ? call('getBookingSessionDashboard',{todayOnly:true,appointmentHistoryVersion:1}) : sessionList());
       if (!matches(owner)) return;
       state.bookings=result.bookings || [];
       state.pendingFromQueue=result.pendingPaidCount ?? null;
@@ -546,17 +546,28 @@ function scheduleDashboard() {
   },250);
 }
 
+function availableList(selected = '') {
+  const full = lists.get('');
+  return !selected || full?.data?.bookings.some(row => row.id === selected) ? full : lists.get(selected);
+}
+
 function sessionList(selected='') {
   const owner=state.owner;
-  if (!owner || MG.state.viewingAs) return Promise.reject(Object.assign(new Error(),{code:'unauthenticated'}));
-  const key=owner.admin ? selected : '';
-  const previous=lists.get(key);
-  if (previous && (!previous.at || Date.now()-previous.at<15000)) return previous.promise;
+  if (!owner || !matches(owner) || MG.state.viewingAs) return Promise.reject(Object.assign(new Error(),{code:'unauthenticated'}));
+  selected=owner.admin ? selected : '';
+  const previous=availableList(selected);
+  if (previous && (!previous.at || Date.now()-previous.at<45000)) return previous.promise;
+  const key = previous && previous === lists.get('') ? '' : selected;
+  if (key && !previous && lists.get('')?.at === 0) {
+    return lists.get('').promise.then(result => result.bookings.some(row => row.id === key) ? result : sessionList(key));
+  }
   if (lists.size>=8 && !previous) lists.delete(lists.keys().next().value);
   const entry={at:0};
-  entry.promise=call('getBookingSessionDashboard',owner.admin && selected ? {bookingId:selected} : {}).then(result=>{
+  const options={appointmentHistoryVersion:1,...(owner.admin ? {workspaceQueue:true,...(key ? {bookingId:key} : {})} : {})};
+  entry.promise=call('getBookingSessionDashboard',options).then(result=>{
     if (!matches(owner)) throw Object.assign(new Error(),{code:'unauthenticated'});
     entry.at=Date.now();
+    entry.data=result;
     return result;
   }).catch(error=>{
     if (lists.get(key)===entry) lists.delete(key);
