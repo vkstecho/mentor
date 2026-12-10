@@ -30,12 +30,14 @@ let generation = 0;
 let sdk;
 let config;
 let configUntil = 0;
+let configFailure;
 let configTimer;
 let configRequest;
 let registrationRun;
 let registrationFailed = false;
 let watchingAvailability = false;
 let observed;
+let subscribed = false;
 let loggingOut = '';
 let channel;
 try { if ('BroadcastChannel' in window) channel = new BroadcastChannel('mentor-push-v2'); } catch {}
@@ -51,9 +53,11 @@ function clearEligibility() {
   clearTimeout(configTimer);
   config = undefined;
   configUntil = 0;
+  configFailure = undefined;
   configRequest = undefined;
   registrationRun = undefined;
   registrationFailed = false;
+  subscribed = false;
 }
 
 function watchAvailability() {
@@ -95,14 +99,15 @@ function action(text, click, primary = false) {
 }
 
 function stateText() {
-  if (!isCurrent(owner)) return 'Push notifications are unavailable at the moment.';
+  if (!isCurrent(owner)) return 'Sign in to check notification eligibility.';
   if (!browserSupportsPush()) return 'Push notifications are unsupported in this browser.';
-  if (config === null) return 'Push notifications are unavailable at the moment.';
-  if (Notification.permission === 'denied') return 'Notifications are blocked. Enable them in this browser’s site settings and Android notification settings.';
-  if (config === undefined || config && !eligible()) return 'Checking notification availability…';
+  if (Notification.permission === 'denied') return 'Allow notifications in the browser or installed app settings and check system notification settings.';
+  if (config === null) return configFailure === 'unavailable'
+    ? 'This account could not verify notification access. Reopen Settings or retry.' : 'Notifications are disabled for this account.';
+  if (!eligible()) return 'Checking notification availability…';
   if (registrationRun) return 'Registering notifications…';
   if (registrationFailed) return 'Device registration was unsuccessful. Try again from this screen.';
-  if (observed?.uid === owner && devices.active(observed) && Notification.permission === 'granted') {
+  if (observed?.uid === owner && devices.active(observed) && subscribed && Notification.permission === 'granted') {
     return 'Notifications enabled on this device.';
   }
   return Notification.permission === 'granted' ? 'Device registration is needed.' : 'Notification permission has not been requested.';
@@ -113,8 +118,18 @@ function render() {
   const supported = browserSupportsPush();
   const enabled = eligible();
   const current = isCurrent(owner) && observed?.uid === owner && observed?.desired;
+  const permission = supported ? Notification.permission : null;
+  const registered = current && devices.active(observed) && subscribed;
   if (host) {
-    host.replaceChildren(element('h3','Notifications'), element('p',stateText()));
+    const status = element('dl', null, 'mw-push-status');
+    for (const [name, value] of [
+      ['Account eligibility', enabled ? 'Eligible' : config === null && configFailure !== 'unavailable' ? 'Disabled' : 'Unverified'],
+      ['Browser permission', {granted:'Allowed', denied:'Permission blocked', default:'Not requested'}[permission] || 'Unavailable'],
+      ['Device registration', registered ? 'Registered on this browser' : 'Device not registered']
+    ]) status.append(element('dt', name), element('dd', value));
+    const help = element('p', stateText());
+    help.setAttribute('role', 'status');
+    host.replaceChildren(element('h3','Notifications'), status, help);
     if (supported && current) {
       if (enabled) {
         const label = element('label',null,'mentor-settings-row');
@@ -126,16 +141,27 @@ function render() {
       }
       host.append(action('Disable notifications', async () => { dismiss(owner); await stop(owner); }));
     }
-    if (isCurrent(owner) && supported && Notification.permission !== 'denied' &&
-        (enabled && registrationFailed || availability.push && config === null)) {
+    if (isCurrent(owner) && supported && permission !== 'denied' &&
+        (enabled && (registrationFailed || current && !registered) || configFailure === 'unavailable')) {
       host.append(action('Retry notifications', async () => {
         config = undefined;
         registrationFailed = false;
         await recover(true);
       }));
     }
-    if (enabled && supported && !current && !MG.state.viewingAs && Notification.permission !== 'denied') {
+    if (enabled && supported && !current && !MG.state.viewingAs && permission !== 'denied') {
       host.append(action('Enable notifications', () => begin(true), true));
+    }
+    if (enabled && registered && permission === 'granted') {
+      host.append(action('Test device display', async () => {
+        const uid = owner, epoch = generation;
+        const worker = await serviceWorker().catch(() => null);
+        if (!worker || !await fetchConfig(uid, epoch, true) || !eligible() ||
+            !devices.active(await devices.read()) || !isCurrent(uid, epoch)) return;
+        try {
+          await worker.showNotification('Mentor', { body:local('Test alert from this device.'), tag:'mentor-local-alert-test' });
+        } catch { MG.showToast?.(local('This device could not display the test alert.')); }
+      }), element('p', 'This checks device display. Server delivery is tested separately.', 'mw-muted'));
     }
   }
   const banner = document.getElementById('mentorPushInvite');
@@ -152,7 +178,14 @@ function render() {
 }
 
 async function redraw() {
-  observed = devices.ready() ? await devices.read() : undefined;
+  const epoch = generation;
+  const [record, subscription] = await Promise.all([
+    devices.ready() ? devices.read() : undefined,
+    browserSupportsPush() ? serviceWorker().then(worker => worker?.pushManager?.getSubscription()).catch(() => null) : null
+  ]);
+  if (epoch !== generation) return;
+  observed = record;
+  subscribed = Boolean(subscription);
   render();
 }
 function notifyTabs() { channel?.postMessage('changed'); }
@@ -203,9 +236,15 @@ async function fetchConfig(uid, epoch, refresh = false) {
   if (configRequest?.epoch === epoch) return configRequest.promise;
   if (!refresh && config !== undefined && Date.now() < configUntil) return config;
   const promise = (async () => {
-    const data = await call('registerMentorPushDevice', { action: 'config' }, uid).catch(() => null);
+    let data, failure;
+    try { data = await call('registerMentorPushDevice', { action:'config' }, uid); }
+    catch (error) {
+      failure = error?.code === 'functions/permission-denied' || error?.code === 'functions/unauthenticated'
+        ? 'restricted' : 'unavailable';
+    }
     if (!isCurrent(uid, epoch)) return null;
     config = typeof data?.vapidKey === 'string' && /^[A-Za-z0-9_-]{87}$/.test(data.vapidKey) ? data.vapidKey : null;
+    configFailure = config ? undefined : failure || 'unavailable';
     configUntil = Date.now() + eligibilityLifetime;
     clearTimeout(configTimer);
     if (config) configTimer = setTimeout(() => {
@@ -320,7 +359,7 @@ async function recover(explicit = false) {
   }
   if (!browserSupportsPush()) return render();
   await redraw();
-  if (!isCurrent(uid) || Notification.permission === 'denied' || MG.state.viewingAs) return;
+  if (!isCurrent(uid) || MG.state.viewingAs) return;
   if (!document.getElementById('mentorPushInvite')) {
     const dashboard = document.getElementById('mentorDashboard');
     if (dashboard) {
@@ -331,7 +370,7 @@ async function recover(explicit = false) {
   await fetchConfig(uid, generation, explicit);
   await redraw();
   const state = observed;
-  const expired = !devices.active(state || {}) || state?.registration?.refreshed < Date.now() - refreshAfter;
+  const expired = !subscribed || !devices.active(state || {}) || state?.registration?.refreshed < Date.now() - refreshAfter;
   if (eligible() && state?.uid === uid && state.desired && Notification.permission === 'granted' &&
       (explicit || !registrationFailed && expired && (state.processingUntil || 0) <= Date.now())) await begin(false, state.reminders, state);
 }

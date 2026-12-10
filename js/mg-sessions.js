@@ -203,14 +203,25 @@ const outcomeText = {
   rescheduling: 'Rescheduling requested', in_progress:'Scheduled time in progress'
 };
 
+function appointmentWindow(row) {
+  return {
+    start: Number(row.appointment?.startsAt || row.session?.startsAt || row.appointmentStart) || 0,
+    end: Number(row.appointment?.endsAt || row.session?.endsAt || row.appointmentEnd) || 0
+  };
+}
+
 function category(row) {
   const lifecycle = row.lifecycle;
   if (lifecycle === 'refunded' || lifecycle === 'cancelled' || row.status === 'rejected' || row.paymentStatus === 'refunded') return 'closed';
   if (lifecycle === 'completed' || row.session?.status === 'completed') return 'completed';
-  if (['awaiting_outcome', 'needs_review', 'rescheduling', 'confirmed_unscheduled'].includes(lifecycle)) return 'outcome';
   if (lifecycle === 'pending_payment' || row.paymentStatus !== 'paid' || !row.paymentFinalizedAt) return 'payment';
-  if (lifecycle === 'pending_approval' || row.status === 'pending') return 'approval';
-  return 'upcoming';
+  if (['awaiting_outcome', 'needs_review', 'rescheduling', 'confirmed_unscheduled'].includes(lifecycle)) return 'outcome';
+  const { start, end } = appointmentWindow(row);
+  const now = Date.now();
+  const past = (end || start) > 0 && (end || start) <= now;
+  if (lifecycle === 'pending_approval' || row.status === 'pending') return past ? 'overdue' : 'approval';
+  if (past || !start) return 'outcome';
+  return start <= now ? 'current' : 'upcoming';
 }
 
 async function learningResources(host, row) {
@@ -298,6 +309,9 @@ function renderBooking(row) {
     card.appendChild(localeEl('p', 'Slot hold expired. Choose a new appointment in Fast Booking or the topic booking form.', 'text-sm'));
   } else if (appointmentStatus === 'held') {
     card.appendChild(el('p', local('Slot reserved until') + ' ' + MG.formatSessionIst(row.appointment.expiresAt) + ' · ' + local('awaiting payment'), 'text-sm'));
+  } else if (category(row) === 'overdue') {
+    card.appendChild(localeEl('p', scope.admin ? 'The reserved time has passed. Review the booking and contact the Student about next steps.'
+      : 'The reserved time has passed and approval is still pending. Your payment is verified. You can contact the Mentor in Messages.', 'text-sm'));
   } else if (appointmentStatus === 'booked' && eligible && row.status === 'pending') {
     card.appendChild(localeEl('p', 'Appointment reserved · awaiting Mentor confirmation.', 'text-sm'));
   } else if (!appointment?.startsAt && eligible && !scope.admin) {
@@ -320,7 +334,7 @@ function renderBooking(row) {
       await openPanel('bookings', row.id);
     });
     const needsOutcome = ['awaiting_outcome','needs_review'].includes(row.lifecycle);
-    if (eligible && !closedChat && !needsOutcome && appointmentStatus !== 'needs_reschedule') renderSchedule(card, row);
+    if (eligible && !closedChat && !needsOutcome && category(row) !== 'overdue' && appointmentStatus !== 'needs_reschedule') renderSchedule(card, row);
     if (eligible && !closedChat) renderRescheduling(card, row);
     if (eligible && needsOutcome) action(buttons, 'Record session outcome', () => renderOutcome(extra, row), 'mw-button mw-primary');
     if (!eligible && row.paymentStatus !== 'refunded') action(buttons, 'Reconcile captured payment', async () => {
@@ -405,10 +419,16 @@ function renderBooking(row) {
 }
 
 function sessionStatus(row) {
+  const kind = category(row);
   if (row.paymentStatus==='refunded' || row.lifecycle==='refunded') return 'Payment refunded';
-  if (category(row)==='closed') return 'Cancelled';
-  if (category(row)==='completed') return 'Completed';
-  if (category(row)==='payment') return MG.bookingPaymentLabel(row);
+  if (kind==='closed') return 'Cancelled';
+  if (kind==='completed') return 'Completed';
+  if (kind==='payment') return MG.bookingPaymentLabel(row);
+  if (kind==='overdue') return 'Overdue approval';
+  if (kind==='current') return 'Scheduled time in progress';
+  if (kind==='outcome' && !['awaiting_outcome','needs_review','rescheduling','confirmed_unscheduled'].includes(row.lifecycle)) {
+    return appointmentWindow(row).start ? 'Past appointment · awaiting outcome' : 'Awaiting a confirmed time';
+  }
   return outcomeText[row.lifecycle] || (row.status==='pending' ? 'Awaiting Mentor approval' : 'Appointment confirmed');
 }
 
@@ -421,6 +441,7 @@ function sessionHeader(row) {
   heading.append(el('p',[scope.admin ? row.studentName || local('Student') : local('Mentor'),
     MG.formatBookingDuration(row.hours),Number.isFinite(Number(row.amount)) ? money(row.amount) : null].filter(Boolean).join(' · ')));
   heading.append(localeEl('span',sessionStatus(row),'mw-status v52-session-status'));
+  heading.dataset.sessionState = category(row);
   return heading;
 }
 
@@ -433,10 +454,11 @@ function shortBooking(row) {
   let label='View session';
   let primary=open;
   if (scope.admin) {
-    if (current==='approval') label='Review appointment';
+    if (current==='overdue') label='Review overdue approval';
+    else if (current==='approval') label='Review appointment';
     else if (row.lifecycle==='confirmed_awaiting_link') label='Add meeting link';
     else if (current==='upcoming') label='Open session';
-  } else if (row.joinEligible) {
+  } else if (row.joinEligible && ['current','upcoming'].includes(current)) {
     label='Join session';
     primary=async()=>{
       const result=await call('getBookingSessionLink',params(row));
@@ -550,24 +572,21 @@ function render() {
     });
     return;
   }
-  const groups = scope.admin ? [
-    ['attention','Needs attention'], ['upcoming','Upcoming'], ['completed','Completed'],
-    ['payment','Unpaid attempts and payment issues'], ['closed','Cancelled or refunded']
-  ] : [['upcoming','Upcoming'],['action','Action Required'],['history','History']];
-  const groupOf = row => {
-    const current = category(row);
-    if (scope.admin) return ['approval','outcome'].includes(current) ? 'attention' : current;
-    if (current==='upcoming') return current;
-    if (current === 'approval') return 'upcoming';
-    if (current === 'payment' || ['rescheduling','needs_review','confirmed_unscheduled'].includes(row.lifecycle)) return 'action';
-    return 'history';
-  };
+  const groups = [
+    ['upcoming','Upcoming'], ['current','In progress'], ['approval','Awaiting Mentor approval'],
+    ['overdue','Overdue approval'], ['outcome',scope.admin ? 'Needs attention' : 'Other session updates'],
+    ['completed','Completed'], ['payment',scope.admin ? 'Unpaid attempts and payment issues' : 'Payment action'],
+    ['closed','Cancelled or refunded']
+  ];
+  const groupOf = category;
   const rows = dashboard.bookings;
   if (!groups.some(([id]) => id===selectedGroup)) {
-    selectedGroup=scope.admin ? (['attention','upcoming'].find(group=>rows.some(row=>groupOf(row)===group)) || 'upcoming') : 'upcoming';
+    const order = scope.admin ? ['overdue','approval','outcome','current','upcoming'] : ['current','upcoming','approval','overdue','payment','outcome'];
+    selectedGroup = order.find(group=>rows.some(row=>groupOf(row)===group)) || 'upcoming';
   }
   const switches = el('div', null, 'mw-session-filters');
   const search = field(content, 'Find a booking', 'input', 'booking-search', '', 'search');
+  search.closest('label')?.classList.add('mw-session-search');
   const mobileFilter = localeEl('label','Filter sessions','mw-session-filter-select mw-field');
   const selectGroup = el('select');
   mobileFilter.append(selectGroup);
@@ -584,7 +603,7 @@ function render() {
     const matches = rows.filter(row => groupOf(row) === selectedGroup &&
       (!term || [row.topic,row.id,row.studentName].some(value => String(value || '').toLowerCase().includes(term))))
       .sort((a,b) => selectedGroup === 'upcoming'
-        ? (a.appointment?.startsAt || a.appointmentStart || 0) - (b.appointment?.startsAt || b.appointmentStart || 0)
+        ? appointmentWindow(a).start - appointmentWindow(b).start
         : (b.createdAt || 0) - (a.createdAt || 0));
     const target = matches.find(row => row.id === activeId);
     if (target) limit = Math.max(limit, matches.indexOf(target) + 1);

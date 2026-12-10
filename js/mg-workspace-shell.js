@@ -90,6 +90,7 @@ function openPanel(kind, title, subtitle = '') {
   closePanel?.();
   closePanel = null;
   state.tab = kind;
+  dialog.classList.toggle('mw-chat-panel', kind === 'chat');
   if (kind === 'chat') {
     id('mentorWorkspaceTitle').textContent = title;
     id('mentorWorkspaceSubtitle').textContent = subtitle;
@@ -180,16 +181,25 @@ MG.openWorkspaceNotifications = () => {
 
 function changeCounts() {
   const bell = id('mentorSessionBell');
-  if (bell) bell.classList.toggle('hidden', !state.owner);
+  const unreadUpdates = eventRows().filter(isUnread).length;
+  if (bell) {
+    bell.classList.toggle('hidden', !state.owner);
+    bell.setAttribute('aria-label', label('Booking and account updates') + ': ' + unreadUpdates);
+  }
   const count = id('mentorSessionUnread');
-  if (count) count.textContent = String(eventRows().filter(isUnread).length);
+  if (count) count.textContent = String(unreadUpdates);
   const marker = id('mentorSecureBookingsBadge');
   if (marker && state.owner?.admin) {
     const paid=agendaCount(state.pendingFromQueue,state.agendaCoverage?.pendingComplete);
     marker.textContent=paid==='Unavailable' ? '' : ' · '+paid+' paid pending';
   }
   const chatCount = id('mwChatBadge');
-  if (chatCount) { chatCount.textContent = unreadChats() || ''; chatCount.hidden = !unreadChats(); }
+  if (chatCount) {
+    const unread = unreadChats();
+    chatCount.textContent = unread > 99 ? '99+' : unread || '';
+    chatCount.hidden = !unread;
+    chatCount.setAttribute('aria-label', label('Unread messages') + ': ' + unread);
+  }
   notifications();
   MG.refreshWorkspaceChatInbox?.();
 }
@@ -300,11 +310,12 @@ function manage() {
   privacy.href = './privacy.html';
   groups.append(group('Preferences', [
     target('Language', 'mentorLangBtn'), target('Appearance', 'themeToggle'),
-    ...(admin ? [target('Profile', 'profileAvatarBtn')] : []), privacy, target('Sign out', 'siteLogoutBtn')
+    ...(admin ? [target('Profile', 'profileAvatarBtn')] : []), privacy
   ]));
-  const push = node('section');
+  const push = node('section', null, 'mentor-settings-group mw-push-settings');
   push.id = 'mentorPushSettings';
-  groups.append(push);
+  groups.prepend(push);
+  groups.append(group('Account', [target('Sign out', 'siteLogoutBtn')]));
   body.append(groups);
   MG.renderPushSettings?.(push);
   if (!admin) MG.renderLearningPreferences?.(body);
@@ -341,10 +352,10 @@ function dashboard() {
   const profile = MG.state.data?.profile || {};
   const name = String(profile.name || profile.fullName || '');
   const bookings = state.bookings.filter(isPaid);
-  const upcoming = bookings.filter(row => row.lifecycle === 'in_progress' ||
-    (startOf(row) > now && !['cancelled','completed','needs_review','rescheduling'].includes(row.lifecycle || row.session?.status)))
+  const upcoming = bookings.filter(row => row.status === 'approved' && startOf(row) > now &&
+    !['cancelled','completed','needs_review','rescheduling','awaiting_outcome'].includes(row.lifecycle || row.session?.status))
     .sort((a,b) => startOf(a) - startOf(b));
-  const nearest = upcoming.find(row => row.status === 'approved') || upcoming[0];
+  const nearest = upcoming[0];
   if (!admin && MG.renderStudentHome?.(host,state)) {
     const requested = state.bookings.find(row => {
       const recent = now - Number(row.createdAt || 0) < 24 * 60 * 60 * 1000;
@@ -403,7 +414,7 @@ function dashboard() {
     const enquiryCount = eventRows().filter(item => item.type === 'enquiry_received' && isUnread(item)).length;
     const priorities = [
       [state.pendingFromQueue, metric('Awaiting approval', agendaCount(state.pendingFromQueue,state.agendaCoverage?.pendingComplete),
-        'Verified paid bookings', () => MG.openSessionBooking(upcoming.find(row => row.status==='pending')?.id))],
+        'Verified paid bookings', () => MG.openSessionBooking(bookings.find(row => row.status==='pending')?.id))],
       [unreadChats(), metric('Unread messages', unreadChats(), 'Booking chat', () => MG.navigate({view:'chats'}))],
       [enquiryCount, metric('New enquiries', enquiryCount, 'Student follow-up', () => MG.openStudentsEnquiries?.('', 'enquiries'))],
       [exceptionCount, metric('Payment exceptions', exceptionCount, 'Refund review', () => MG.openPaymentLedger({status:'refund_review'}))]

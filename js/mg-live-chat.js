@@ -2,6 +2,7 @@
 'use strict';
 const { node, copy, button, state, day, time, call, watch, bridge, message, openPanel, onClose, interval } = ui;
 const label = value => MG.launchText?.(value) || value;
+const messageTime = new Intl.DateTimeFormat('en-IN', { timeZone:'Asia/Kolkata', hour:'numeric', minute:'2-digit' });
 const historySize = 35;
 let inboxHost, chatFilters, requestedChat, inboxOwner, inboxRows=[], inboxReady=false;
 const drafts=new Map();
@@ -47,14 +48,25 @@ function inbox() {
   }
   inboxHost.replaceChildren(...conversations.map(row => {
     const item = state.inbox[row.id];
-    const entry = button(null, () => MG.openBookingChat(row), 'mw-line mw-chat-entry');
+    const unread = !archived && Number(item?.unread) > 0;
+    const entry = button(null, () => MG.openBookingChat(row), 'mw-line mw-chat-entry' + (unread ? ' mw-unread' : ''));
     const name = state.owner.admin ? row.studentName || 'Student' : 'Mentor';
     const detail = node('div');
     detail.append(node('strong', name + ' · ' + row.topic), node('p', item?.last?.body || label(archived ? 'Read-only history' : 'Start the conversation')),
       node('small', interval(row) + ' · ' + label(archived ? 'Completed' : row.status === 'approved' ? 'Confirmed' : 'Awaiting approval')));
     entry.append(detail);
-    if (item?.last) entry.append(node('small', time(item.at)));
-    if (!archived && item?.unread) entry.append(node('b', String(item.unread), 'mw-chip'));
+    const meta = node('div', null, 'mw-chat-entry-meta');
+    if (item?.last && item.at) {
+      const stamp = node('small', messageTime.format(item.at));
+      stamp.title = time(item.at);
+      meta.append(stamp);
+    }
+    if (unread) {
+      const count = node('b', String(item.unread), 'mw-chip');
+      count.setAttribute('aria-label', label('Unread messages') + ': ' + item.unread);
+      meta.append(count);
+    }
+    entry.append(meta);
     return entry;
   }));
 }
@@ -114,11 +126,13 @@ MG.openBookingChat = async function(row) {
   const bubbles=new Map(), dividers=new Map(), optimistic=new Map();
   let position=positions.get(viewKey);
   let list;
+  let stopViewport = () => {};
   const handleVisibility = () => markVisible();
   onClose(() => {
     if (list && ui.matches(owner)) remember(positions,viewKey,{top:list.scrollTop,bottom:atBottom()});
     closed = true;
     stops.forEach(stop => stop());
+    stopViewport();
     document.removeEventListener('visibilitychange', handleVisibility);
     document.removeEventListener('mentor-language-changed', updateInputLabels);
   });
@@ -135,11 +149,16 @@ MG.openBookingChat = async function(row) {
   const loadOlder = button('Load older messages', more);
   const newest = button('New messages ↓', goLatest, 'mw-button mw-primary');
   newest.hidden = true;
+  const actions = node('details', null, 'mw-chat-actions');
+  actions.append(copy(node('summary', null, 'mw-button'), 'Conversation options'),
+    button('Session details',()=>MG.openSessionBooking(row.id)), loadOlder);
   bar.append(button('All chats', () => MG.navigate && MG.currentMentorRoute?.().booking
     ? MG.navigate({ view:'chats' }, true) : MG.openWorkspaceChats('', readOnly ? 'archived' : 'active')),
-    button('Session details',()=>MG.openSessionBooking(row.id)),loadOlder,connection,archive,newest);
+    actions, connection, archive);
   list = node('div', null, 'mw-chat-list');
   list.setAttribute('role','log');
+  const historyPane = node('div', null, 'mw-chat-history');
+  historyPane.append(list, newest);
   const form = node('form', null, 'mw-compose');
   const input = node('textarea');
   input.maxLength = 1000;
@@ -149,12 +168,35 @@ MG.openBookingChat = async function(row) {
     if (!ui.matches(owner)) return;
     if (input.value) remember(drafts,viewKey,input.value);
     else drafts.delete(viewKey);
+    send.disabled = !input.value.trim();
   });
-  const send = copy(node('button', null, 'mw-button mw-primary'), 'Send');
+  const send = node('button', null, 'mw-button mw-primary mw-chat-send');
+  const sendIcon = node('i', null, 'fa-solid fa-paper-plane');
+  sendIcon.setAttribute('aria-hidden', 'true');
+  send.append(sendIcon, copy(node('span'), 'Send'));
   send.type = 'submit';
+  send.disabled = !input.value.trim();
   form.append(input, send);
-  host.append(bar, list);
+  host.append(bar, historyPane);
   if (!readOnly) host.append(form);
+  const panel = host.closest('dialog');
+  const viewport = window.visualViewport;
+  const syncViewport = () => {
+    const keyboard = document.activeElement === input && viewport && window.innerHeight - viewport.height > 100;
+    panel?.classList.toggle('mw-chat-keyboard', Boolean(keyboard));
+    document.body.classList.toggle('mw-chat-keyboard-open', Boolean(keyboard));
+    if (viewport) panel?.style.setProperty('--mw-chat-viewport', viewport.height + 'px');
+  };
+  viewport?.addEventListener('resize', syncViewport);
+  input.addEventListener('focus', syncViewport);
+  input.addEventListener('blur', syncViewport);
+  syncViewport();
+  stopViewport = () => {
+    viewport?.removeEventListener('resize', syncViewport);
+    panel?.style.removeProperty('--mw-chat-viewport');
+    panel?.classList.remove('mw-chat-keyboard');
+    document.body.classList.remove('mw-chat-keyboard-open');
+  };
   function updateInputLabels() {
     list.setAttribute('aria-label', label('Booking messages'));
     input.placeholder = label('Write a message…');
@@ -171,6 +213,7 @@ MG.openBookingChat = async function(row) {
     drafts.delete(viewKey);
     const clientId = crypto.randomUUID();
     input.value = '';
+    send.disabled = true;
     submit(clientId, body);
   });
   input.addEventListener('keydown', event => {
@@ -199,7 +242,9 @@ MG.openBookingChat = async function(row) {
       bubble.tabIndex=0;
       const body=node('p',row.body), status=node('small');
       const menu=node('details',null,'v52-message-menu');
-      menu.append(copy(node('summary'),'Message options'));
+      const options = node('summary', '⋯', 'mw-message-options');
+      options.setAttribute('aria-label', label('Message options'));
+      menu.append(options);
       menu.append(button('Copy message',async()=>{
         try { await navigator.clipboard.writeText(body.textContent); copy(connection,'Copied'); }
         catch { copy(connection,'Copy unavailable'); }
@@ -214,9 +259,10 @@ MG.openBookingChat = async function(row) {
       bubbles.set(row.id,entry);
     }
     const read=(metadata.seen?.[own && role==='mentor'?'student':'mentor'] || 0) >= row.ordinal;
-    const caption=time(row.at)+(own?' · '+label(read?'Read':'Sent'):'');
+    const caption=messageTime.format(row.at)+(own?' · '+label(read?'Read':'Sent'):'');
     if (entry.body.textContent!==row.body) entry.body.textContent=row.body;
     if (entry.status.textContent!==caption) entry.status.textContent=caption;
+    entry.status.title = time(row.at);
     return entry.bubble;
   }
   function render() {
@@ -240,10 +286,11 @@ MG.openBookingChat = async function(row) {
     for (const [clientId,item] of pending) {
       if (item.id && (live[item.id] || history[item.id])) { pending.delete(clientId); continue; }
       let bubble=optimistic.get(clientId);
-      if (!bubble || bubble.dataset.failed!==String(Boolean(item.failed))) {
+      const status = item.failed ? 'Could not send' : item.id ? 'Sent' : 'Sending…';
+      if (!bubble || bubble.dataset.status!==status) {
         bubble=node('article',null,'mw-bubble mw-outgoing');
-        bubble.dataset.failed=String(Boolean(item.failed));
-        bubble.append(node('p',item.body),copy(node('small'),item.failed?'Could not send':'Sending…'));
+        bubble.dataset.status=status;
+        bubble.append(node('p',item.body),copy(node('small'),status));
         if (item.failed) bubble.append(button('Retry',()=>submit(clientId,item.body),'mw-copy'));
         optimistic.set(clientId,bubble);
       }
@@ -317,6 +364,7 @@ MG.openBookingChat = async function(row) {
       drafts.delete(viewKey);
       pending.clear();
       form.remove();
+      syncViewport();
       archive.hidden = false;
     }
     render();
