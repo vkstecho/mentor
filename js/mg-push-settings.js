@@ -19,6 +19,7 @@ const local = text => MG.launchText?.(text) || text;
 const retryMs = [0, 1500, 5000];
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const refreshAfter = 24 * 60 * 60 * 1000;
+const eligibilityLifetime = 60 * 1000;
 const transient = error => !error?.code || [
   'functions/unavailable','functions/deadline-exceeded','functions/internal','functions/aborted',
   'messaging/token-subscribe-failed','messaging/token-update-failed','messaging/token-subscribe-no-token'
@@ -28,33 +29,47 @@ let owner = '';
 let generation = 0;
 let sdk;
 let config;
+let configUntil = 0;
+let configTimer;
 let configRequest;
 let registrationRun;
 let registrationFailed = false;
 let watchingAvailability = false;
 let observed;
+let loggingOut = '';
 let channel;
 try { if ('BroadcastChannel' in window) channel = new BroadcastChannel('mentor-push-v2'); } catch {}
 
 let availability = { push: false, rescheduling: false };
-MG.notificationFeatures = () => availability;
+const isCurrent = (uid, epoch = generation) => Boolean(uid && uid === owner && uid === verified() &&
+  uid !== loggingOut && epoch === generation);
+const eligible = () => isCurrent(owner) && !MG.state.viewingAs && Boolean(config) && Date.now() < configUntil;
+MG.notificationFeatures = () => ({ ...availability, push: eligible() });
+
+function clearEligibility() {
+  generation++;
+  clearTimeout(configTimer);
+  config = undefined;
+  configUntil = 0;
+  configRequest = undefined;
+  registrationRun = undefined;
+  registrationFailed = false;
+}
 
 function watchAvailability() {
   if (watchingAvailability || !window.MentorFB?.watchWorkspace) return;
-  watchingAvailability = true;
   const apply = value => {
     const next = { push: value?.push === true, rescheduling: value?.rescheduling === true };
     if (next.push === availability.push && next.rescheduling === availability.rescheduling) return;
-    if (next.push !== availability.push) {
-      generation++;
-      config = undefined;
-      registrationFailed = false;
-    }
+    if (next.push !== availability.push) clearEligibility();
     availability = next;
     window.dispatchEvent(new Event('mentor-notification-availability'));
     MG.refreshPushSettings();
   };
-  window.MentorFB.watchWorkspace('mentor_settings/notificationsV53', {}, apply, () => apply(null));
+  try {
+    window.MentorFB.watchWorkspace('mentor_settings/notificationsV53', {}, apply, () => apply(null));
+    watchingAvailability = true;
+  } catch {}
 }
 
 function storedDismissals() {
@@ -80,13 +95,13 @@ function action(text, click, primary = false) {
 }
 
 function stateText() {
-  if (!availability.push) return 'Push notifications are unavailable at the moment.';
+  if (!isCurrent(owner)) return 'Push notifications are unavailable at the moment.';
   if (!browserSupportsPush()) return 'Push notifications are unsupported in this browser.';
+  if (config === null) return 'Push notifications are unavailable at the moment.';
   if (Notification.permission === 'denied') return 'Notifications are blocked. Enable them in this browser’s site settings and Android notification settings.';
+  if (config === undefined || config && !eligible()) return 'Checking notification availability…';
   if (registrationRun) return 'Registering notifications…';
   if (registrationFailed) return 'Device registration was unsuccessful. Try again from this screen.';
-  if (config === undefined) return 'Checking notification availability…';
-  if (!config) return 'Push notifications are unavailable at the moment.';
   if (observed?.uid === owner && devices.active(observed) && Notification.permission === 'granted') {
     return 'Notifications enabled on this device.';
   }
@@ -96,31 +111,36 @@ function stateText() {
 function render() {
   const host = document.getElementById('mentorPushSettings');
   const supported = browserSupportsPush();
-  const current = observed?.uid === owner && observed?.desired;
+  const enabled = eligible();
+  const current = isCurrent(owner) && observed?.uid === owner && observed?.desired;
   if (host) {
     host.replaceChildren(element('h3','Notifications'), element('p',stateText()));
-    if (availability.push && supported && current) {
-      const label = element('label',null,'mentor-settings-row');
-      const check = element('input'); check.type = 'checkbox'; check.checked = observed.reminders;
-      check.disabled = !!registrationRun || !config;
-      check.addEventListener('change', () => void begin(false, check.checked));
-      label.append(check, document.createTextNode(local('Appointment reminders')));
-      host.append(label, action('Disable notifications', async () => { dismiss(owner); await stop(owner); }));
+    if (supported && current) {
+      if (enabled) {
+        const label = element('label',null,'mentor-settings-row');
+        const check = element('input'); check.type = 'checkbox'; check.checked = observed.reminders;
+        check.disabled = !!registrationRun;
+        check.addEventListener('change', () => void begin(false, check.checked));
+        label.append(check, document.createTextNode(local('Appointment reminders')));
+        host.append(label);
+      }
+      host.append(action('Disable notifications', async () => { dismiss(owner); await stop(owner); }));
     }
-    if (availability.push && supported && Notification.permission !== 'denied' && (config === null || registrationFailed)) {
+    if (isCurrent(owner) && supported && Notification.permission !== 'denied' &&
+        (enabled && registrationFailed || availability.push && config === null)) {
       host.append(action('Retry notifications', async () => {
         config = undefined;
         registrationFailed = false;
         await recover(true);
       }));
     }
-    if (availability.push && supported && !current && config && Notification.permission !== 'denied') {
+    if (enabled && supported && !current && !MG.state.viewingAs && Notification.permission !== 'denied') {
       host.append(action('Enable notifications', () => begin(true), true));
     }
   }
   const banner = document.getElementById('mentorPushInvite');
   if (!banner) return;
-  const show = !!(availability.push && owner && config && supported && Notification.permission === 'default' &&
+  const show = !!(enabled && supported && Notification.permission === 'default' &&
     !storedDismissals().includes(owner) && !MG.state.viewingAs);
   banner.hidden = !show;
   if (show) {
@@ -147,7 +167,7 @@ function messaging() {
 }
 
 async function revoke(registration) {
-  if (!availability.push || !registration || verified() !== registration.uid) return;
+  if (!registration || verified() !== registration.uid) return;
   await call('revokeMentorPushDevice', {
     device: registration.device, installation: registration.installation, version: registration.version
   }, registration.uid).catch(() => {});
@@ -178,25 +198,33 @@ async function stop(uid, expected = null) {
   await Promise.race([cleanup, pause(1500)]);
 }
 
-async function fetchConfig(uid, epoch) {
-  if (!availability.push) return null;
-  if (config !== undefined) return config;
+async function fetchConfig(uid, epoch, refresh = false) {
+  if (!isCurrent(uid, epoch) || MG.state.viewingAs || navigator.onLine === false) return null;
   if (configRequest?.epoch === epoch) return configRequest.promise;
+  if (!refresh && config !== undefined && Date.now() < configUntil) return config;
   const promise = (async () => {
-    if (epoch !== generation || uid !== verified() || navigator.onLine === false) return;
     const data = await call('registerMentorPushDevice', { action: 'config' }, uid).catch(() => null);
-    if (epoch !== generation || uid !== verified()) return;
-    return config = /^[A-Za-z0-9_-]{87}$/.test(data?.vapidKey || '') ? data.vapidKey : null;
+    if (!isCurrent(uid, epoch)) return null;
+    config = typeof data?.vapidKey === 'string' && /^[A-Za-z0-9_-]{87}$/.test(data.vapidKey) ? data.vapidKey : null;
+    configUntil = Date.now() + eligibilityLifetime;
+    clearTimeout(configTimer);
+    if (config) configTimer = setTimeout(() => {
+      if (!isCurrent(uid, epoch)) return;
+      render();
+      if (document.visibilityState === 'visible') void recover().catch(() => {});
+    }, eligibilityLifetime);
+    render();
+    return config;
   })();
   configRequest = { epoch, promise };
   try { return await promise; }
   finally { if (configRequest?.promise === promise) configRequest = null; }
 }
 
-async function register(intent, publicKey) {
+async function register(intent, publicKey, epoch) {
   const valid = async () => {
     const state = await devices.read();
-    return verified() === intent.uid && state.desired && devices.matches(state, intent);
+    return isCurrent(intent.uid, epoch) && eligible() && config === publicKey && state.desired && devices.matches(state, intent);
   };
   if (!await valid() || navigator.onLine === false) return;
   const api = await messaging();
@@ -205,7 +233,10 @@ async function register(intent, publicKey) {
   if (!worker || worker.scope !== new URL('/',location.origin).href) throw new Error('Service worker not ready');
   if (!await valid()) return;
   const token = await api.getToken(api.getMessaging(window.MentorFB.auth.app), { serviceWorkerRegistration: worker, vapidKey: publicKey });
-  if (!await valid()) { await unsubscribe().catch(() => {}); return; }
+  if (!await valid()) {
+    if (!devices.active(await devices.read())) await unsubscribe().catch(() => {});
+    return;
+  }
   if (!token) throw new Error('No registration token');
   const result = await call('registerMentorPushDevice', {
     token, installation: intent.installation, sequence: intent.sequence, operation: intent.operation,
@@ -213,17 +244,17 @@ async function register(intent, publicKey) {
   }, intent.uid);
   if (!/^[a-f0-9-]{36}$/.test(result?.binding || '') || !/^[a-f0-9]{64}$/.test(result?.device || '') ||
       result.version !== intent.operation || !(result.expiresAt > Date.now())) throw new Error('Invalid registration');
-  const accepted = await devices.commit(intent, result, () => verified() === intent.uid);
+  const accepted = await devices.commit(intent, result, () => isCurrent(intent.uid, epoch) && eligible() && config === publicKey);
   if (!accepted) {
     await revoke({ ...result, uid: intent.uid, installation: intent.installation });
-    await unsubscribe().catch(() => {});
+    if (!devices.active(await devices.read())) await unsubscribe().catch(() => {});
   }
   notifyTabs();
 }
 
 async function begin(prompt, reminders = true, expected = null) {
-  const uid = verified(), epoch = generation, publicKey = config;
-  if (!availability.push || !uid || !publicKey || !browserSupportsPush() || MG.state.viewingAs) return;
+  const uid = verified(), epoch = generation;
+  if (!isCurrent(uid, epoch) || !eligible() || !browserSupportsPush() || MG.state.viewingAs) return;
   const snapshot = expected ? Promise.resolve(expected) : devices.read();
   const authTimeRequest = currentAuthTime();
   let permission = Notification.permission;
@@ -232,16 +263,18 @@ async function begin(prompt, reminders = true, expected = null) {
     catch { registrationFailed = true; render(); return; }
     if (permission !== 'granted') dismiss(uid);
   }
-  if (permission !== 'granted' || uid !== verified() || epoch !== generation) return render();
+  if (permission !== 'granted' || !isCurrent(uid, epoch)) return render();
   if (registrationRun) return registrationRun;
   const task = (async () => {
+    const publicKey = await fetchConfig(uid, epoch, true);
+    if (!publicKey) return;
     let previous = await snapshot;
     const authTime = await authTimeRequest;
     for (const delay of retryMs) {
       if (delay) await pause(delay);
-      if (uid !== verified() || epoch !== generation || navigator.onLine === false) return;
+      if (!isCurrent(uid, epoch) || !eligible() || config !== publicKey || navigator.onLine === false) return;
       const change = await devices.change(uid, true,
-        state => verified() === uid && generation === epoch &&
+        state => isCurrent(uid, epoch) &&
           (state.uid === uid && (prompt || state.desired) ||
             prompt && (!state.desired || authTime > state.authTime)),
         serviceWorker, reminders, previous, authTime);
@@ -250,14 +283,14 @@ async function begin(prompt, reminders = true, expected = null) {
       notifyTabs();
       await redraw();
       try {
-        await devices.network(() => register(change.intent, publicKey));
-        registrationFailed = false;
+        await devices.network(() => register(change.intent, publicKey, epoch));
+        if (isCurrent(uid, epoch)) registrationFailed = false;
         return;
       } catch (error) {
         if (!transient(error)) break;
       }
     }
-    if (uid === verified() && epoch === generation) registrationFailed = true;
+    if (isCurrent(uid, epoch)) registrationFailed = true;
   })();
   registrationRun = task;
   try { await task; }
@@ -269,15 +302,15 @@ async function begin(prompt, reminders = true, expected = null) {
 
 async function recover(explicit = false) {
   watchAvailability();
-  if (!availability.push) return render();
-  if (!browserSupportsPush()) return render();
   const uid = verified();
+  if (loggingOut && loggingOut !== uid) loggingOut = '';
   if (uid !== owner) {
     const prior = owner;
     owner = uid;
-    generation++;
-    config = undefined;
-    registrationFailed = false;
+    clearEligibility();
+    observed = undefined;
+    render();
+    if (!devices.ready()) return;
     // A previous tab can invalidate only its previous owner's exact state.
     const state = await devices.read();
     if (state.uid && state.uid !== uid) {
@@ -285,8 +318,9 @@ async function recover(explicit = false) {
       if (uid === verified() && (state.uid === prior || !prior && authTime > state.authTime)) await stop(state.uid, state);
     }
   }
+  if (!browserSupportsPush()) return render();
   await redraw();
-  if (!uid || uid !== verified() || Notification.permission === 'denied' || MG.state.viewingAs) return;
+  if (!isCurrent(uid) || Notification.permission === 'denied' || MG.state.viewingAs) return;
   if (!document.getElementById('mentorPushInvite')) {
     const dashboard = document.getElementById('mentorDashboard');
     if (dashboard) {
@@ -294,21 +328,32 @@ async function recover(explicit = false) {
       banner.id = 'mentorPushInvite'; banner.hidden = true; dashboard.before(banner);
     }
   }
-  await fetchConfig(uid, generation);
+  await fetchConfig(uid, generation, explicit);
   await redraw();
   const state = observed;
   const expired = !devices.active(state || {}) || state?.registration?.refreshed < Date.now() - refreshAfter;
-  if (config && state?.uid === uid && state.desired && Notification.permission === 'granted' &&
+  if (eligible() && state?.uid === uid && state.desired && Notification.permission === 'granted' &&
       (explicit || !registrationFailed && expired && (state.processingUntil || 0) <= Date.now())) await begin(false, state.reminders, state);
 }
 
-MG.renderPushSettings = target => { render(); void recover().catch(() => {}); };
-MG.beforePushLogout = async () => { generation++; await stop(verified()); };
+MG.renderPushSettings = () => { render(); void recover().catch(() => {}); };
+MG.beforePushLogout = async () => {
+  loggingOut = verified();
+  clearEligibility();
+  observed = undefined;
+  render();
+  await stop(loggingOut);
+};
 MG.refreshPushSettings = () => void recover().catch(() => {});
 window.addEventListener('mentor-auth-changed', MG.refreshPushSettings);
 window.addEventListener('mentor-fb-ready', MG.refreshPushSettings);
 document.addEventListener('DOMContentLoaded', MG.refreshPushSettings);
 window.addEventListener('pageshow', MG.refreshPushSettings);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (config === null) configUntil = 0;
+  MG.refreshPushSettings();
+});
 window.addEventListener('online', () => {
   if (config === null) config = undefined;
   if (registrationFailed) registrationFailed = false;
@@ -316,15 +361,17 @@ window.addEventListener('online', () => {
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', async event => {
   const data = event.data;
-  if (!availability.push) return;
+  const uid = verified(), epoch = generation;
+  if (data?.type !== 'mentor-push-open' || event.source?.scriptURL !== new URL('/sw.js',location.origin).href ||
+      !isCurrent(uid, epoch) || MG.state.viewingAs || !['sessions','chats','students','payments'].includes(data.view)) return;
   const state = devices.ready() ? await devices.read() : null;
-  if (data?.type !== 'mentor-push-open' || !state || state.uid !== verified() ||
-      devices.active(state)?.binding !== data.binding || !['sessions','chats','students','payments'].includes(data.view) ||
-      MG.state.viewingAs) return;
+  if (!state || state.uid !== uid || !data.binding || devices.active(state)?.binding !== data.binding) return;
   if (MG.currentMentorRoute?.().view === 'book' || document.querySelector('.razorpay-container')) return;
+  if (!await fetchConfig(uid, epoch, true)) return;
   const locks = await navigator.locks?.query?.().catch(() => null);
   const current = await devices.read();
-  if (locks?.held.some(lock => lock.name === 'mentor-razorpay-checkout') || current.uid !== verified() ||
+  if (!isCurrent(uid, epoch) || MG.state.viewingAs || MG.currentMentorRoute?.().view === 'book' ||
+      document.querySelector('.razorpay-container') || locks?.held.some(lock => lock.name === 'mentor-razorpay-checkout') || current.uid !== uid ||
       devices.active(current)?.binding !== data.binding) return;
   MG.navigate?.({ view: data.view, booking: /^[A-Za-z0-9_-]{1,100}$/.test(data.booking) ? data.booking : '' });
 });
