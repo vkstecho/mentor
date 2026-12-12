@@ -235,7 +235,9 @@ MG.renderInteractiveLesson=(host,id,{finish,completed,standalone}={})=>{
     const link=el('a','signIn','mil-button');
     link.href='/mentor.html?view=lesson&lesson='+encodeURIComponent(id);
     const booking=el('a','help','mil-button');booking.href='/mentor.html?view=book&track='+ (id==='excel_expert'?'career_ai':'packaging');
-    const options=el('div',null,'mil-tools');options.append(link,booking);host.append(options);
+    const options=el('div',null,'mil-tools');options.append(link);
+    if (!host.hasAttribute('data-guidance-below')) options.append(booking);
+    host.append(options);
   }
   return true;
 };

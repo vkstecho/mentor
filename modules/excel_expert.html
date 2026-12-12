@@ -32,7 +32,7 @@
 </head>
 <body data-mentor-language-document>
   <header>
-    <a href="../mentor.html">← Mentor</a>
+    <a id="excelBack" href="../mentor.html?view=explore&amp;format=free&amp;goal=career_ai_free">Back to Free Learning</a>
     <strong style="flex:1;text-align:center;font-size:14px">Career &amp; Packaging · Free module</strong>
     <span style="width:48px"></span>
   </header>
@@ -40,6 +40,9 @@
     <span class="badge">Free starter module</span>
     <h1>Excel Expert — Plant &amp; Office</h1>
     <p>Practical Excel for packaging plants and office work: production logs, yield, manpower, and simple dashboards. Learn patterns you will reuse every week.</p>
+
+    <a class="cta" href="#excel-practice">Jump to Excel practice</a>
+    <section id="excel-practice" class="mil-module-standalone" style="scroll-margin-top:72px" data-mentor-practice="excel_expert" data-guidance-below></section>
 
     <div class="card">
       <h2>What you will cover</h2>
@@ -101,11 +104,20 @@ XLOOKUP example:
     <div class="card">
       <strong>Go deeper with 1:1</strong>
       <p style="margin:8px 0">Career &amp; AI track covers Excel + AI workflows (ChatGPT / Gemini with spreadsheets). Packaging track applies the same tools to plant cost and yield models.</p>
-      <a class="cta" href="../mentor.html">Back to Mentor home</a>
-      <a class="cta2" href="../mentor.html">Book 1:1 session</a>
+      <a class="cta2" href="../mentor.html?view=book&amp;topic=excel_ai">Book 1:1 session</a>
     </div>
-  <section class="mil-module-standalone" data-mentor-practice="excel_expert"></section>
 </main>
+<script>
+  (() => {
+    const goal = new URLSearchParams(location.search).get('returnGoal');
+    const allowed = ['packaging','career_ai_free','office'].includes(goal);
+    if (!allowed) return;
+    const link = document.getElementById('excelBack');
+    const url = new URL(link.href);
+    url.searchParams.set('goal',goal);
+    link.href = url.href;
+  })();
+</script>
 <script src="../js/mg-interactive-learning.js"></script>
 </body>
 </html>

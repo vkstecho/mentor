@@ -266,7 +266,7 @@ function navigation() {
 }
 MG.updateActiveRoute = view => {
   if (view==='home' && state.owner && state.dashboardReady) paint();
-  const active = view === 'payments' ? 'profile' : view === 'confirmation' ? 'sessions' : ['track','topic','book'].includes(view) ? 'explore' : view === 'lesson' ? 'learning' : view === 'chats' && !state.owner?.admin ? 'sessions' : view;
+  const active = view === 'payments' ? 'profile' : view === 'confirmation' ? 'sessions' : ['track','topic','book'].includes(view) ? 'explore' : view === 'lesson' ? (MG.currentMentorRoute?.().format === 'free' ? 'explore' : 'learning') : view === 'chats' && !state.owner?.admin ? 'sessions' : view;
   id('mentorWorkspaceNav')?.querySelectorAll('[data-view]').forEach(item => {
     if (item.dataset.view === active) item.setAttribute('aria-current','page');
     else item.removeAttribute('aria-current');

@@ -1,7 +1,7 @@
 (function (MG) {
 'use strict';
 const routes = new Set(['home', 'explore', 'track', 'topic', 'book', 'confirmation', 'sessions', 'chats', 'profile', 'payments', 'students', 'learning', 'lesson']);
-const routeKeys = ['view', 'track', 'topic', 'book', 'fastbook', 'booking', 'lesson', 'goal'];
+const routeKeys = ['view', 'track', 'topic', 'book', 'fastbook', 'booking', 'lesson', 'goal', 'format'];
 const byId = id => document.getElementById(id);
 const hide = (id, hidden) => byId(id)?.classList.toggle('hidden', hidden);
 const track = value => value === 'packaging' ? value : ['career', 'career_ai'].includes(value) ? 'career_ai' : '';
@@ -14,7 +14,8 @@ function normalize(input) {
   const view = input.view === 'book' && topic && MG.topicForNewBooking?.(topic.id) === false
     ? 'topic' : routes.has(input.view) ? input.view : 'home';
   const lesson = MG.isLearningLesson?.(input.lesson) ? input.lesson : '';
-  return { view: view === 'topic' && !topic ? 'track' : view === 'lesson' && !lesson ? 'explore' : view,
+  const format = ['free','paid'].includes(input.format) ? input.format : '';
+  return { format, view: view === 'topic' && !topic ? 'track' : view === 'lesson' && !lesson ? 'explore' : view,
     lesson, goal:MG.isLearningGoal?.(input.goal) ? input.goal : '',
     track: topic?.track || track(input.track) || 'career_ai',
     topic: topic?.id || '',
@@ -26,7 +27,7 @@ function read() {
   const topic = params.get('topic');
   const view = params.get('view') || (params.has('fastbook') || params.has('book') ? 'book'
     : topic ? 'topic' : track(params.get('track')) ? 'track' : 'home');
-  return normalize({ view, topic, track:params.get('track'), booking:params.get('booking'), lesson:params.get('lesson'), goal:params.get('goal') });
+  return normalize({ view, topic, track:params.get('track'), booking:params.get('booking'), lesson:params.get('lesson'), goal:params.get('goal'), format:params.get('format') });
 }
 
 function urlFor(route) {
@@ -36,7 +37,10 @@ function urlFor(route) {
   if (['track','topic','book'].includes(route.view)) url.searchParams.set('track', route.track);
   if (route.topic && ['topic','book'].includes(route.view)) url.searchParams.set('topic', route.topic);
   if (route.view === 'lesson' && route.lesson) url.searchParams.set('lesson',route.lesson);
-  if (route.view === 'explore' && route.goal) url.searchParams.set('goal',route.goal);
+  if (route.view === 'explore' || (route.view === 'lesson' && route.format === 'free')) {
+    if (route.goal) url.searchParams.set('goal',route.goal);
+    if (route.format) url.searchParams.set('format',route.format);
+  }
   if (['sessions','confirmation','chats'].includes(route.view) && route.booking) url.searchParams.set('booking', route.booking);
   return url;
 }
@@ -174,12 +178,17 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
     hide('catalogView', !['home','explore','track','topic','book'].includes(route.view));
     hide('mentorLearningOverview', route.view !== 'home');
     hide('mentorExploreHeading', route.view !== 'explore');
-    hide('categoryPicker', route.view !== 'explore');
+    hide('categoryPicker', route.view !== 'explore' || route.format === 'free');
+    const exploreTitle = byId('mentorExploreHeading');
+    if (route.view === 'explore' && exploreTitle) {
+      const title = route.format === 'free' ? 'Free learning' : 'Explore learning';
+      exploreTitle.replaceChildren(window.MentorLocale?.label(title) || title);
+    }
     hide('catalogIntro', true);
     hide('vksEcosystem', true);
     const studentHome = route.view === 'home' && !signedOut &&
       Boolean(MG.workspaceUi?.state.owner && !MG.workspaceUi.state.owner.admin);
-    const showcase = route.view === 'explore' || studentHome;
+    const showcase = (route.view === 'explore' && route.format !== 'free') || studentHome;
     hide('vksYoutubeShowcase', !showcase);
     hide('mentorTestimonials', !showcase);
     hide('mentorFounder', !studentHome);
@@ -212,7 +221,7 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
       MG.renderLearningWorkspace?.(byId('mentorLearningCentre'),MG.workspaceUi?.state || {});
       if (focus) position('mentorLearningCentre', token);
     } else if (route.view === 'lesson') {
-      MG.renderLearningLesson?.(byId('mentorLesson'),route.lesson);
+      MG.renderLearningLesson?.(byId('mentorLesson'),route.lesson,route);
       if (focus) position('mentorLesson', token);
     } else if (route.view === 'confirmation') {
       void MG.openBookingConfirmation?.(route.booking)?.catch(() => {});
@@ -264,7 +273,7 @@ MG.renderMentorRoute = options => apply(read(), options);
 MG.isRenderingMentorRoute = () => rendering;
 MG.refreshLearningDestination = () => {
   if (shown?.view === 'learning') MG.renderLearningWorkspace?.(byId('mentorLearningCentre'),MG.workspaceUi?.state || {});
-  if (shown?.view === 'lesson') MG.renderLearningLesson?.(byId('mentorLesson'),shown.lesson);
+  if (shown?.view === 'lesson') MG.renderLearningLesson?.(byId('mentorLesson'),shown.lesson,shown);
   if (shown?.view === 'explore') MG.renderLearningDiscovery?.(byId('mentorDiscovery'),shown);
 };
 MG.showMentorRoutePanel = dialog => {

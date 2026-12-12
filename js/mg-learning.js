@@ -20,6 +20,12 @@ const packagingGoals = [
   { id:'costing', label:'Costing', topics:['pack_cost_troubleshoot'], modules:['met_cost'] },
   { id:'process', label:'Process education', topics:['pack_metalliser','pack_cost_troubleshoot'], modules:['met_train','met_cost'] }
 ];
+const freeGroups = [
+  { id:'packaging', label:'Flexible Packaging', summary:'Operator and supervisor training, plant reporting, and calculators.',
+    modules:['met_train','supskill','mr_skill','excel_expert','timestudy','kpi','met_cost'] },
+  { id:'career_ai_free', label:'Career & AI', summary:'Resume, Excel, AI prompts, and digital skills practice.',
+    modules:['excel_expert','practice-ai','practice-career','practice-digital','practice-content'] }
+];
 const catalogueGoals = [...learningGoals,...packagingGoals];
 const audiences = [
   ['student','Student or fresher'], ['professional','Working professional'],
@@ -99,7 +105,7 @@ MG.canSaveLearning = () => !!preferencesOwner();
 MG.isLearningSaved = id => readPreferences().saved.includes(id);
 MG.rememberLearningModule = id => { if (Object.hasOwn(exercises,id)) savePreferences({ module:id }); };
 MG.isLearningLesson = id => typeof id === 'string' && Object.hasOwn(exercises,id);
-MG.isLearningGoal = id => catalogueGoals.some(goal => goal.id === id);
+MG.isLearningGoal = id => catalogueGoals.some(goal => goal.id === id) || id === 'career_ai_free';
 MG.showLearningResourceNotices = () => readPreferences().resourceNotices;
 
 function element(tag, label, className) {
@@ -271,11 +277,11 @@ function section(heading, classes = 'mw-card ml-card') {
   return card;
 }
 
-function lessonButton(id, text = 'Open lesson', classes = 'mw-button') {
+function lessonButton(id, text = 'Open lesson', classes = 'mw-button', context = {}) {
   return button(text, () => {
     MG.rememberLearningModule(id);
     window.MentorFunnel?.record('module_start');
-    MG.navigate({ view:'lesson', lesson:id });
+    MG.navigate({ view:'lesson', lesson:id, ...context });
   }, classes);
 }
 
@@ -386,12 +392,12 @@ function searchField(value = '') {
   return { label, input };
 }
 
-function discoverGoals(host, selected) {
+function discoverGoals(host, selected, format) {
   const choices = element('div',null,'ml-goals');
   const selectedPackaging = packagingGoals.some(goal => goal.id === selected);
   for (const goal of learningGoals) {
     const active = selected === goal.id || (goal.id === 'packaging' && selectedPackaging);
-    const chip = button(goal.label, () => MG.navigate({ view:'explore', goal:active && !selectedPackaging ? '' : goal.id }));
+    const chip = button(goal.label, () => MG.navigate({ view:'explore', goal:active && !selectedPackaging ? '' : goal.id, format }));
     if (selected !== undefined) chip.setAttribute('aria-pressed',String(active));
     choices.append(chip);
   }
@@ -402,7 +408,7 @@ function discoverGoals(host, selected) {
   subjects.setAttribute('aria-label',local('Packaging learning topics'));
   for (const topic of packagingGoals) {
     const active = selected === topic.id;
-    const chip = button(topic.label,() => MG.navigate({ view:'explore', goal:active ? 'packaging' : topic.id }));
+    const chip = button(topic.label,() => MG.navigate({ view:'explore', goal:active ? 'packaging' : topic.id, format }));
     chip.setAttribute('aria-pressed',String(active));
     subjects.append(chip);
   }
@@ -430,12 +436,33 @@ function careerTools() {
   return card;
 }
 
+function openFreeLearning(goal = '') {
+  discoveryTerm = '';
+  MG.navigate({view:'explore',format:'free',goal});
+}
+
+function freeTrackChoices(host, selected) {
+  const group = element('div',null,'ml-grid');
+  for (const track of freeGroups) {
+    const card = section(track.label);
+    const open = button(track.label,() => openFreeLearning(track.id),
+      selected === track.id ? 'mw-button mw-primary' : 'mw-button');
+    open.setAttribute('aria-pressed',String(selected === track.id));
+    card.append(element('p',track.summary),open);
+    group.append(card);
+  }
+  host.append(group);
+}
+
 MG.renderLearningDiscovery = (host, route) => {
   if (!host) return;
   host.replaceChildren();
   const focusedGoal = catalogueGoals.find(goal => goal.id === route.goal);
-  const goals = section('Explore by learning goal','ml-stack');
-  discoverGoals(goals,route.goal);
+  const isFree = route.format === 'free';
+  const freeGroup = freeGroups.find(group => group.id === route.goal);
+  const goals = section(isFree ? 'Choose a learning track' : 'Explore by learning goal','ml-stack');
+  if (isFree) freeTrackChoices(goals,freeGroup?.id);
+  else discoverGoals(goals,route.goal,route.format);
   host.append(goals);
   const controls = element('div',null,'mw-catalogue-filters');
   const query = searchField(discoveryTerm);
@@ -444,6 +471,7 @@ MG.renderLearningDiscovery = (host, route) => {
   for (const [key,title] of [['all','All learning'],['free','Free learning'],['paid','Paid mentoring']]) {
     const option = element('option',title); option.value=key; mode.append(option);
   }
+  mode.value = route.format || 'all';
   format.append(mode);
   controls.append(query.label,format);
   const results = element('div',null,'ml-catalogue-results');
@@ -454,41 +482,60 @@ MG.renderLearningDiscovery = (host, route) => {
   function render() {
     discoveryTerm = query.input.value;
     const term = discoveryTerm.normalize('NFKC').trim().toLocaleLowerCase();
-    const wanted = focusedGoal ? focusedGoal.modules : learningGoals.flatMap(goal => goal.modules);
+    const wanted = isFree
+      ? (freeGroup?.modules || (focusedGoal ? focusedGoal.modules : freeGroups.flatMap(group => group.modules)))
+      : (focusedGoal ? focusedGoal.modules : learningGoals.flatMap(goal => goal.modules));
     const topicIds = focusedGoal ? focusedGoal.topics : learningGoals.flatMap(goal => goal.topics);
     const free = mode.value === 'paid' ? [] : [...new Set(wanted)].filter(id => {
       const mod = moduleFor(id);
       return contains([exercises[id]?.[0],local(exercises[id]?.[0]),mod?.title,mod?.desc],term);
     });
-    const paid = mode.value === 'free' ? [] : (MG.TOPICS || []).filter(topic => topicIds.includes(topic.id) &&
+    const paid = isFree ? [] : (MG.TOPICS || []).filter(topic => topicIds.includes(topic.id) &&
       MG.topicForNewBooking?.(topic.id) !== false && contains([topic.title,MG.topicTitle?.(topic),MG.topicSummary?.(topic),...(topic.tags || [])],term));
-    const shownFree = term || focusedGoal || mode.value === 'free' ? free : free.slice(0,4);
+    const shownFree = isFree || term || focusedGoal ? free : free.slice(0,4);
     const shownPaid = term || focusedGoal || mode.value === 'paid' ? paid : paid.slice(0,6);
     results.replaceChildren();
-    const showTools = mode.value !== 'paid' && (!focusedGoal || focusedGoal.id.includes('career')) &&
+    if (isFree && !route.goal && !term) {
+      announce.replaceChildren();
+      return;
+    }
+    const showTools = mode.value !== 'paid' && (freeGroup ? freeGroup.id === 'career_ai_free' : !focusedGoal || focusedGoal.id.includes('career')) &&
       (!term || contains(['career resume cv jobs résumé रिज़्यूमे करियर'],term));
     const count = shownFree.length + shownPaid.length + Number(showTools);
     if (showTools) results.append(careerTools());
     announce.replaceChildren(window.MentorLocale?.label('Results') || 'Results',' · ' + count);
-    for (const id of shownFree) results.append(learningPreview(id));
+    for (const id of shownFree) results.append(learningPreview(id,isFree ? {format:'free',goal:route.goal} : {}));
+    if (isFree && freeGroup?.id === 'packaging' && !term) {
+      const tools = section('Free calculators and downloads');
+      const calculators = element('a','Open free packaging calculators','mw-button');
+      calculators.href = 'https://www.vkstech.com/calculators';
+      const workbook = element('a','Download the Excel practice workbook','mw-button');
+      workbook.href = './assets/mentor-excel-practice.xlsx';
+      workbook.download = '';
+      tools.append(calculators,workbook);
+      results.append(tools);
+    }
     for (const topic of shownPaid) results.append(MG._buildTopicCard(topic,MG.state.data || {}));
     if (!count) results.append(element('p','No learning matches these filters.','mw-empty'));
   }
   query.input.addEventListener('input',render);
-  mode.addEventListener('change',render);
+  mode.addEventListener('change', () => {
+    const goal = mode.value !== 'free' && route.goal === 'career_ai_free' ? 'career' : route.goal;
+    MG.navigate({view:'explore',goal,format:mode.value},true);
+  });
   render();
 };
 
-function learningPreview(id) {
+function learningPreview(id, context = {}) {
   const module = moduleFor(id);
-  const card = section(exercises[id][0],'mw-card ml-card');
+  const card = section(context.format === 'free' && module ? module.title : exercises[id][0],'mw-card ml-card');
   card.classList.add('ml-lesson-preview');
   card.prepend(element('p',module ? 'Free learning' : 'Free practice','mw-kicker'));
   const packaging = module && id !== 'excel_expert';
   card.append(element('p',module?.desc || exercises[id][1]),
     element('small',packaging ? 'For production and process teams' : 'For students and working professionals'),
     element('small',MG.interactiveLessonMeta?.(id) || (module ? 'Applied practice' : 'Foundations')),
-    element('small','Start with a short practical example'),lessonButton(id));
+    element('small','Start with a short practical example'),lessonButton(id,'Open lesson','mw-button',context));
   return card;
 }
 
@@ -615,18 +662,26 @@ MG.renderLearningWorkspace = (host, workspace) => {
   host.append(grid);
 };
 
-MG.renderLearningLesson = (host, id) => {
+MG.renderLearningLesson = (host, id, route = {}) => {
   if (!host || !MG.isLearningLesson(id)) return;
   const [title,example,exercise]=exercises[id];
   const module=moduleFor(id);
   const topic=practiceTopics[id] || Object.keys(moduleTopics).find(key => moduleTopics[key] === id);
   host.replaceChildren();
   const card=element('article',null,'mw-card ml-lesson');
+  const context = route.format === 'free' ? {format:'free',goal:route.goal} : {};
+  const backGoal = route.goal || (id === 'excel_expert' || !module ? 'career_ai_free' : 'packaging');
+  card.append(button('Back to Free Learning',() => MG.navigate({view:'explore',format:'free',goal:backGoal}),'mw-link-button'));
   card.append(element('p',module?'Free learning':'Free practice','mw-kicker'),element('h1',title,'mw-page-heading'));
   const actions=element('div',null,'mw-actions');
   if (module) {
     const link=moduleLink(module);
     link.replaceChildren(window.MentorLocale?.label('Open full module') || local('Open full module'));
+    if (id === 'excel_expert' && context.format === 'free') {
+      const url = new URL(link.href);
+      url.searchParams.set('returnGoal',backGoal);
+      link.href = url.href;
+    }
     actions.append(link);
   }
   async function saveCompletion() {
@@ -635,7 +690,7 @@ MG.renderLearningLesson = (host, id) => {
       const success=module ? (await MG.markModuleComplete?.(id,{source:'self'}))?.ok :
         savePreferences({practice:[...new Set([...readPreferences().practice,id])]});
       if (!success) throw Error('Completion was not saved');
-      MG.renderLearningLesson(host,id);
+      MG.renderLearningLesson(host,id,route);
       const heading=host.querySelector('h1');
       if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
     } catch {MG.showToast('Could not save completion. Try again.');}
@@ -667,7 +722,7 @@ MG.renderLearningLesson = (host, id) => {
   const next=recommendation();
   if (completed(id) && next && next !== id) {
     const following=section('Suggested next module');
-    following.append(lessonButton(next,exercises[next][0]));
+    following.append(lessonButton(next,exercises[next][0],'mw-button',context));
     host.append(card,following);
   } else host.append(card);
 };
@@ -683,9 +738,7 @@ MG.renderStudentHome = (host,workspace) => {
   hero.append(title);
   const actions = element('div',null,'ml-home-actions');
   const next = prefs.module && !completed(prefs.module) ? prefs.module : recommendation(false);
-  const startFree = element('a','Start free learning','mw-button mw-primary');
-  startFree.href = './#free';
-  actions.append(startFree);
+  actions.append(button('Start free learning',() => openFreeLearning(),'mw-button mw-primary'));
   if (next) actions.append(lessonButton(next, 'Continue learning','mw-button'));
   hero.append(actions);
   host.replaceChildren(hero);
@@ -698,11 +751,8 @@ MG.renderStudentHome = (host,workspace) => {
   host.append(row);
   const tracks = section('Free learning');
   const freeLinks = element('div',null,'ml-home-actions');
-  const packaging = element('a','Flexible Packaging','mw-button');
-  packaging.href = './#modules';
-  const career = element('a','Career & AI','mw-button');
-  career.href = './#career-tools';
-  freeLinks.append(packaging,career);
+  freeLinks.append(button('Flexible Packaging',() => openFreeLearning('packaging')),
+    button('Career & AI',() => openFreeLearning('career_ai_free')));
   tracks.append(freeLinks);
   host.insertBefore(tracks,row);
   const guidance = section('Optional one-to-one guidance');
