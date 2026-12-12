@@ -88,6 +88,8 @@ function nav(id){
   var pg=document.getElementById('pg-'+id);
   if(!pg)return;
   pg.classList.add('on');
+  var practice=document.querySelector('#content > [data-mentor-practice="met_train"]');
+  if(practice) practice.hidden=id!=='landing';
   // AI Chatbox = full screen
   if(id==='askai'){document.body.classList.add('ai-fullscreen');}
   else{document.body.classList.remove('ai-fullscreen');}
