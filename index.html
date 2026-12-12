@@ -37,7 +37,6 @@
       <nav class="nav-links" aria-label="Main navigation">
         <a href="#free" data-hi="मुफ्त सीखें">Free learning</a>
         <a href="#career-tools" data-hi="करियर टूल्स">Career tools</a>
-        <a href="#mentoring" data-hi="पर्सनल Mentor">Personal mentoring</a>
       </nav>
       <div class="header-actions">
         <button type="button" id="landingLanguage" aria-label="Change language">हिन्दी</button>
@@ -52,10 +51,9 @@
         <div>
           <p class="eyebrow hero-eyebrow" data-hi="प्रैक्टिकल लर्निंग · हिंदी और अंग्रेज़ी">Practical learning · Hindi &amp; English</p>
           <h1><span data-hi="आज सीखें।">Learn today.</span><span class="hero-highlight" data-hi="कल आगे बढ़ें।">Grow tomorrow.</span></h1>
-          <p class="hero-copy" data-hi="काम की स्किल्स सीखें और अपना प्रोफेशनल रिज़्यूमे मुफ्त बनाएं। किसी सवाल में अटक गए हैं? आपका पर्सनल Mentor मार्गदर्शन के लिए तैयार है।">Build practical skills, create your professional resume for free, and get personal guidance when you need it.</p>
+          <p class="hero-copy" data-hi="फ्लेक्सिबल पैकेजिंग की ट्रेनिंग लें या करियर, Excel और AI का मुफ्त अभ्यास करें।">Learn flexible packaging or practise career, Excel, and AI skills for free.</p>
           <div class="actions">
-            <a class="btn btn-gold" href="#free" data-hi="मुफ्त सीखना शुरू करें">Start learning for free</a>
-            <a class="hero-link" href="#mentoring" data-hi="पर्सनल Mentor से सीखें">Explore personal mentoring</a>
+            <a class="btn btn-gold" href="#free" data-hi="मुफ्त सीखना शुरू करें">Start free learning</a>
           </div>
           <p class="hero-note" data-hi="मुफ्त शुरुआत · पर्सनल सेशन आपकी पसंद">Free to start · One-to-one sessions are optional</p>
         </div>
@@ -87,49 +85,64 @@
       </div>
     </section>
 
-    <section class="section wrap" id="free">
+    <section class="section wrap" id="free" aria-labelledby="free-title">
       <p class="eyebrow" data-hi="मुफ्त लर्निंग">Free learning</p>
-      <h2 data-hi="जहाँ से चाहें, सीखना शुरू करें">Start wherever you are.</h2>
-      <p class="section-intro" data-hi="मुफ्त मॉड्यूल, छोटे अभ्यास, वीडियो और करियर टूल्स से शुरुआत करें।">Explore free modules, interactive exercises, videos and career tools at your own pace.</p>
-      <div class="feature-grid">
-        <a class="feature" href="#modules"><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v13"/></svg></span><strong data-hi="प्रैक्टिकल मॉड्यूल">Practical modules</strong><small data-hi="Excel और मैन्युफैक्चरिंग">Excel and manufacturing</small></a>
-        <a class="feature" href="mentor.html?view=lesson&amp;lesson=practice-ai"><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6M5 20h14"/></svg></span><strong data-hi="इंटरैक्टिव अभ्यास">Interactive practice</strong><small data-hi="छोटे अभ्यास करके सीखें">Learn by doing</small></a>
-        <a class="feature" href="#videos"><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg></span><strong data-hi="मुफ्त वीडियो">Free videos</strong><small data-hi="VKS Tech से सीखें">Learn with VKS Tech</small></a>
-        <a class="feature" href="#career-tools"><img src="resume/icons/favicon-192.png" width="36" height="36" loading="lazy" alt=""><strong data-hi="करियर टूल्स">Career tools</strong><small data-hi="रिज़्यूमे और मुफ्त PDF">Resume and free PDF export</small></a>
+      <h2 id="free-title" data-hi="क्या सीखना चाहते हैं?">What do you want to learn?</h2>
+      <p class="section-intro" data-hi="पहले मुफ्त सामग्री खोलें। सीखने के लिए सेशन बुक करना ज़रूरी नहीं है।">Open the free material first. You don’t need to book a session to learn.</p>
+      <div class="feature-grid free-track-grid">
+        <a class="feature free-track" href="#modules"><strong data-hi="फ्लेक्सिबल पैकेजिंग">Flexible Packaging</strong><small data-hi="ऑपरेटर और सुपरवाइज़र ट्रेनिंग, प्लांट रिपोर्टिंग, उपकरण और कैलकुलेटर">Operator and supervisor training, plant reporting, and calculators</small><span data-hi="मुफ्त पैकेजिंग ट्रेनिंग देखें">Browse free packaging training →</span></a>
+        <a class="feature free-track" href="#career-tools"><strong data-hi="करियर और AI">Career &amp; AI</strong><small data-hi="रिज़्यूमे, Excel, AI प्रॉम्प्ट और डिजिटल स्किल्स का अभ्यास">Resume, Excel, AI prompts, and digital skills practice</small><span data-hi="मुफ्त करियर और AI अभ्यास देखें">Browse free Career &amp; AI practice →</span></a>
       </div>
     </section>
 
-    <section class="section section-tint" id="career-tools">
-      <div class="wrap resume-section">
+    <section class="section wrap" id="modules" aria-labelledby="packaging-title">
+      <p class="eyebrow" data-hi="मुफ्त पैकेजिंग ट्रेनिंग">Free packaging training</p>
+      <h2 id="packaging-title" data-hi="फ्लेक्सिबल पैकेजिंग">Flexible Packaging</h2>
+      <p class="section-intro" data-hi="कोई भी मॉड्यूल सीधे खोलें। इन ट्रेनिंग और कैलकुलेटर के लिए साइन इन या बुकिंग ज़रूरी नहीं है।">Open any module directly. No sign-in or booking is required for these lessons and calculators.</p>
+      <div class="module-grid">
+        <a class="module" href="Met_Train_Pro/met_train_pro.html?from=mentor"><strong>Met Train Pro</strong><p data-hi="ऑपरेटर और सुपरवाइज़र के लिए मेटलाइज़र, स्लिटर, SOP और सुरक्षा ट्रेनिंग।">Metalliser, slitter, SOP and safety training for operators and supervisors.</p><span data-hi="ट्रेनिंग खोलें">Open training →</span></a>
+        <a class="module" href="modules/supskill.html"><strong data-hi="SupSkill · सुपरवाइज़र ट्रेनिंग">SupSkill · Supervisor Training</strong><p data-hi="शिफ्ट हैंडओवर, टीम से संवाद और काम की प्राथमिकताएँ">Practise shift handovers, team communication, and priorities</p><span data-hi="ट्रेनिंग खोलें">Open training →</span></a>
+        <a class="module" href="MR_Skill/mr_skill.html"><strong>MR Skill</strong><p data-hi="मैनेजमेंट रिव्यू, KPI और सुधार की अगली कार्रवाई">Practise management reviews, KPI reporting, and follow-up actions</p><span data-hi="ट्रेनिंग खोलें">Open training →</span></a>
+        <a class="module" href="modules/excel_expert.html"><strong>Excel Expert</strong><p data-hi="प्लांट Excel, यील्ड, वेस्ट और रोस्टर का अभ्यास">Practise production yield, waste, and rostering in Excel</p><span data-hi="अभ्यास खोलें">Open practice →</span></a>
+        <a class="module" href="modules/timestudy.html"><strong>Time Study</strong><p data-hi="साइकिल टाइम और स्टैंडर्ड टाइम की बुनियाद">Learn cycle time and standard time</p><span data-hi="अभ्यास खोलें">Open practice →</span></a>
+        <a class="module" href="modules/kpi_dashboard.html"><strong>KPI Dashboard</strong><p data-hi="प्लांट KPI पढ़ें और प्रदर्शन की तुलना करें">Read plant KPIs and compare performance</p><span data-hi="अभ्यास खोलें">Open practice →</span></a>
+        <a class="module" href="modules/met_cost_pro.html"><strong>Met Cost Pro</strong><p data-hi="मेटलाइजिंग की कन्वर्ज़न लागत का अनुमान लगाएँ">Estimate metallising conversion cost</p><span data-hi="कैलकुलेटर और अभ्यास खोलें">Open calculator and practice →</span></a>
+      </div>
+      <div class="free-tools">
+        <h3 data-hi="कैलकुलेटर और डाउनलोड">Calculators &amp; downloads</h3>
+        <p data-hi="फिल्म रोल वज़न, GSM ↔ माइक्रोन, मेटलाइज़र क्षमता और दूसरे प्लांट कैलकुलेटर।">Film roll weight, GSM ↔ micron, metalliser capacity, and more plant calculators.</p>
+        <div class="actions section-actions">
+          <a class="btn btn-outline" href="https://www.vkstech.com/calculators" data-hi="मुफ्त पैकेजिंग कैलकुलेटर खोलें">Open free packaging calculators →</a>
+          <a class="link" href="assets/mentor-excel-practice.xlsx" download data-hi="Excel प्रैक्टिस वर्कबुक डाउनलोड करें">Download the Excel practice workbook ↓</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="career-tools" aria-labelledby="career-title">
+      <div class="wrap">
+        <p class="eyebrow" data-hi="मुफ्त करियर और AI अभ्यास">Free career and AI practice</p>
+        <h2 id="career-title" data-hi="करियर और AI">Career &amp; AI</h2>
+        <div class="module-grid">
+          <a class="module" href="mentor.html?view=lesson&amp;lesson=practice-ai"><strong data-hi="दो AI प्रॉम्प्ट की तुलना करें">Compare two AI prompts</strong><span data-hi="अभ्यास खोलें">Open practice →</span></a>
+          <a class="module" href="mentor.html?view=lesson&amp;lesson=practice-career"><strong data-hi="रिज़्यूमे का एक बुलेट बेहतर बनाएँ">Improve one résumé bullet</strong><span data-hi="अभ्यास खोलें">Open practice →</span></a>
+          <a class="module" href="mentor.html?view=lesson&amp;lesson=practice-digital"><strong data-hi="एक उपयोगी वेब पेज की योजना बनाएँ">Plan a useful web page</strong><span data-hi="अभ्यास खोलें">Open practice →</span></a>
+          <a class="module" href="mentor.html?view=lesson&amp;lesson=practice-content"><strong data-hi="छोटे शिक्षाप्रद वीडियो की रूपरेखा बनाएँ">Outline a short educational video</strong><span data-hi="अभ्यास खोलें">Open practice →</span></a>
+          <a class="module" href="modules/excel_expert.html"><strong>Excel Expert</strong><span data-hi="मुफ्त Excel अभ्यास खोलें">Open free Excel practice →</span></a>
+        </div>
+      </div>
+      <div class="wrap resume-section career-resume">
         <div>
           <div class="section-brand"><img src="resume/icons/favicon-192.png" width="52" height="52" loading="lazy" alt=""><p class="eyebrow" data-hi="मुफ्त रिज़्यूमे बिल्डर">Free Resume Builder</p></div>
-          <h2 data-hi="प्रोफेशनल रिज़्यूमे बनाएं। बिल्कुल मुफ्त।">Build a professional resume. Completely free.</h2>
+          <h3 data-hi="प्रोफेशनल रिज़्यूमे बनाएं। बिल्कुल मुफ्त।">Build a professional resume. Completely free.</h3>
           <p class="section-intro" data-hi="फ्रेशर, छात्र और अनुभवी प्रोफ़ेशनल के लिए 16 टेम्पलेट। एडिट करते समय प्रीव्यू देखें और अपना PDF मुफ्त डाउनलोड करें।">Choose from 16 templates for freshers, students and experienced professionals. See changes in the live preview and download your PDF for free.</p>
           <a class="btn btn-navy" href="https://resume.vkstech.com/resume/?from=mentor&amp;lang=en" data-resume-standalone data-hi="अपना मुफ्त रिज़्यूमे बनाएं">Create my free resume</a>
-          <p class="small-print" data-hi="Mentor खाते से साइन इन करें। ड्राफ़्ट आपके ब्राउज़र में रहता है।">Use your Mentor account. Drafts stay in your browser.</p>
+          <p class="small-print" data-hi="यह अलग रिज़्यूमे बिल्डर है। यहाँ Google से साइन इन करें; पुराने Mentor ड्राफ़्ट अपने-आप नहीं आएँगे।">This opens the separate Resume Builder. Sign in with Google; existing Mentor drafts do not transfer automatically.</p>
         </div>
         <div class="templates" aria-label="Resume template layout previews">
           <div class="template template-clean"><div class="template-paper" aria-hidden="true"><i></i><b></b><span></span><span></span><b></b><span></span><span></span></div><span>ATS Clean</span></div>
           <div class="template template-navy"><div class="template-paper" aria-hidden="true"><i></i><b></b><span></span><span></span><b></b><span></span><span></span></div><span>Navy Professional</span></div>
           <div class="template template-modern"><div class="template-paper" aria-hidden="true"><i></i><b></b><span></span><span></span><b></b><span></span><span></span></div><span>Modern Bold</span></div>
         </div>
-      </div>
-    </section>
-
-    <section class="section wrap" id="modules">
-      <p class="eyebrow" data-hi="मुफ्त मॉड्यूल">Free modules</p>
-      <h2 data-hi="काम की स्किल्स का अभ्यास करें">Practise skills you can use at work.</h2>
-      <div class="module-grid">
-        <a class="module" href="modules/excel_expert.html"><strong>Excel Expert</strong><p data-hi="प्लांट Excel, यील्ड, वेस्ट और रोस्टर टूल्स">Plant Excel, yield, waste and roster tools</p><span data-hi="मॉड्यूल खोलें">Open module ↗</span></a>
-        <a class="module" href="modules/supskill.html"><strong>SupSkill</strong><p data-hi="शिफ्ट हैंडओवर और सुपरवाइज़र स्किल्स">Shift handover and supervisor skills</p><span data-hi="मॉड्यूल खोलें">Open module ↗</span></a>
-        <a class="module" href="modules/timestudy.html"><strong>Time Study</strong><p data-hi="साइकिल टाइम और स्टैंडर्ड टाइम की बुनियाद">Cycle time and standard time basics</p><span data-hi="मॉड्यूल खोलें">Open module ↗</span></a>
-        <a class="module" href="Met_Train_Pro/met_train_pro.html"><strong>Met Train Pro</strong><p data-hi="मेटलाइज़र प्रोसेस की ट्रेनिंग">Metalliser process training</p><span data-hi="मॉड्यूल खोलें">Open module ↗</span></a>
-        <a class="module" href="MR_Skill/mr_skill.html"><strong>MR Skill</strong><p data-hi="मैनेजमेंट रिव्यू और प्रेज़ेंटेशन">Management review parameters and presentations</p><span data-hi="मॉड्यूल खोलें">Open module ↗</span></a>
-        <a class="module" href="modules/kpi_dashboard.html"><strong>KPI Dashboard</strong><p data-hi="प्लांट इंडिकेटर और प्रदर्शन की बुनियाद">Plant indicators and performance basics</p><span data-hi="मॉड्यूल खोलें">Open module ↗</span></a>
-      </div>
-      <div class="actions section-actions">
-        <a class="link" href="mentor.html?view=explore" data-hi="सभी लर्निंग पाथ देखें">Explore all learning paths ↗</a>
-        <a class="link" href="assets/mentor-excel-practice.xlsx" download data-hi="Excel प्रैक्टिस फाइल डाउनलोड करें">Download the Excel practice workbook ↘</a>
       </div>
     </section>
 
@@ -150,7 +163,7 @@
           <p class="eyebrow" data-hi="पर्सनल लर्निंग गाइडेंस">Personal learning guidance</p>
           <h2 data-hi="बस एक या दो सवालों में मदद चाहिए? आपका पर्सनल Mentor तैयार है।">Need guidance on just one or two questions? Your personal Mentor is here.</h2>
           <p class="section-intro" data-hi="काम, तकनीक, पढ़ाई या करियर से जुड़ा सवाल लेकर आएँ। अपनी ज़रूरत के हिसाब से समय चुनें।">Bring a specific workplace, technical, learning or career question. Choose the amount of time you need for personal help.</p>
-          <a class="btn btn-navy" href="mentor.html?view=book" data-hi="पर्सनल सेशन देखें">Explore personal sessions</a>
+          <a class="btn btn-navy" href="mentor.html?view=book" data-hi="वैकल्पिक: व्यक्तिगत मार्गदर्शन बुक करें">Book optional one-to-one guidance</a>
           <p><a class="link" href="/enquiry?source=landing" data-hi="पहले एक सवाल पूछें">Ask a question first ↗</a></p>
         </div>
         <div class="price-panel">

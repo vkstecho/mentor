@@ -131,3 +131,16 @@ svg { width: 1.45rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-
   .faq-grid { grid-template-columns: 1fr; }
   .about img { width: 58px; height: 58px; }
 }
+
+/* Free-first catalog */
+#free, #modules, #career-tools { scroll-margin-top: 5rem; }
+.feature-grid.free-track-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.free-track { background: #f7fbfa; }
+.free-track span { color: var(--teal); font-weight: 750; margin-top: .25rem; }
+.free-tools { margin-top: 1.5rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.free-tools p { margin-block: .5rem; color: var(--muted); }
+.career-resume { margin-top: clamp(1.5rem,4vw,3rem); }
+#career-tools .module { background: #fff; }
+@media (max-width: 520px) {
+  .feature-grid.free-track-grid { grid-template-columns: 1fr; }
+}

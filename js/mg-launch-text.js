@@ -79,6 +79,7 @@ const hi = {
   "Meeting link updated.":"मीटिंग लिंक अपडेट हुआ।",
   "Retry notifications":"नोटिफिकेशन दोबारा चालू करने की कोशिश करें",
   "Browse playlists on the VKS Tech channel ↗":"VKS Tech चैनल की प्लेलिस्ट देखें ↗",
+  "Optional one-to-one guidance":"वैकल्पिक व्यक्तिगत मार्गदर्शन",
   "Start free learning":"मुफ्त सीखना शुरू करें",
   "Continue learning":"सीखना जारी रखें",
   "Teaching":"शिक्षण",

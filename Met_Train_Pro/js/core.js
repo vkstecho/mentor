@@ -416,10 +416,10 @@ function rLanding(pg){
     ? 'ऑपरेटर / सुपरवाइज़र — Defect · SOP · PM · Quiz'
     : 'Operator / Supervisor — Defect · SOP · PM · Quiz';
   var freeBadge = hi ? '✓ फ्री' : '✓ FREE';
-  var dhakTitle = hi ? 'धाकड़ ज्ञान' : 'Dhakad Gyaan';
+  var dhakTitle = hi ? 'ऑपरेटर और सुपरवाइज़र ट्रेनिंग' : 'Operator &amp; Supervisor Training';
   var dhakSub = hi
-    ? 'उद्योग ज्ञान — Vacuum Metallisation · Slitting · Terms'
-    : 'Industry knowledge — Vacuum Metallisation · Slitting · Terms';
+    ? 'पूरा मुफ्त कोर्स: मेटलाइज़र, स्लिटर, SOP, सुरक्षा, मेंटेनेंस और क्विज़'
+    : 'Full free course: metalliser, slitter, SOPs, safety, maintenance and quiz';
   var defSub = hi
     ? '16 defects — Low OD, Pinholes, Wrinkles — चरणबद्ध समाधान'
     : '16 defects — Low OD, Pinholes, Wrinkles — step-by-step fixes';
