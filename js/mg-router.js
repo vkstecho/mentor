@@ -106,7 +106,7 @@ function topicPreview(topic) {
   detail('Available resources',freeLink || other);
   if (topic.id==='resume_interview') {
     const resume=document.createElement('a');
-    resume.href='./resume/?from=explore';
+    resume.href=MG.resumeBuilderDestination();
     resume.append(text('Build my resume'));
     detail('Free Resume Builder',resume);
   }

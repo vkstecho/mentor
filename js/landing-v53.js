@@ -5,6 +5,11 @@
   function setLanguage(value) {
     const hi = value === 'hi';
     document.documentElement.lang = hi ? 'hi' : 'en';
+    for (const link of document.querySelectorAll('[data-resume-standalone]')) {
+      const target = new URL(link.href);
+      target.searchParams.set('lang', hi ? 'hi' : 'en');
+      link.href = target.href;
+    }
     for (const [node, english] of labels) node.textContent = hi ? node.dataset.hi : english;
     language.textContent = hi ? 'English' : 'हिन्दी';
     language.setAttribute('aria-label', hi ? 'अंग्रेज़ी में देखें' : 'Read in Hindi');

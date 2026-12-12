@@ -409,10 +409,15 @@ function discoverGoals(host, selected) {
   host.append(subjects);
 }
 
-function careerTools(origin) {
+MG.resumeBuilderDestination = function () {
+  const language = window.MentorLocale?.language?.() || document.documentElement.lang;
+  return 'https://resume.vkstech.com/resume/?from=mentor&lang=' + (language === 'hi' ? 'hi' : 'en');
+};
+
+function careerTools() {
   const card=section('Free Career Tools','mw-card ml-card ml-career-tools');
   const link=element('a','Build my resume','mw-button mw-primary');
-  link.href='./resume/?from='+origin;
+  link.href=MG.resumeBuilderDestination();
   const title = element('div',null,'mentor-resume-heading');
   const logo = element('img');
   logo.src = './resume/icons/favicon-192.png';
@@ -463,7 +468,7 @@ MG.renderLearningDiscovery = (host, route) => {
     const showTools = mode.value !== 'paid' && (!focusedGoal || focusedGoal.id.includes('career')) &&
       (!term || contains(['career resume cv jobs résumé रिज़्यूमे करियर'],term));
     const count = shownFree.length + shownPaid.length + Number(showTools);
-    if (showTools) results.append(careerTools('explore'));
+    if (showTools) results.append(careerTools());
     announce.replaceChildren(window.MentorLocale?.label('Results') || 'Results',' · ' + count);
     for (const id of shownFree) results.append(learningPreview(id));
     for (const topic of shownPaid) results.append(MG._buildTopicCard(topic,MG.state.data || {}));
@@ -605,7 +610,7 @@ MG.renderLearningWorkspace = (host, workspace) => {
   if (!earned.length) certificates.append(element('p','Certificates appear after eligible learning is completed.'));
   const resources=section('Recent learning resources');
   loadResources(resources,uid,workspace.bookings || [],workspace.events);
-  grid.append(progress,saved,paths,finished,practices,certificates,resources,careerTools('learning'));
+  grid.append(progress,saved,paths,finished,practices,certificates,resources,careerTools());
   goalEditor(grid);
   host.append(grid);
 };
@@ -693,7 +698,7 @@ MG.renderStudentHome = (host,workspace) => {
   const count = goalsCount();
   progress.append(countText('Modules completed',count.done,count.total),
     button('Open My Learning',() => MG.navigate({view:'learning'})));
-  row.append(progress, careerTools('home'));
+  row.append(progress, careerTools());
   host.append(row);
   const tracks = section('Learning tracks');
   const links = element('div',null,'ml-home-actions');
