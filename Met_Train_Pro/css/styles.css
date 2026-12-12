@@ -1237,109 +1237,14 @@ html[data-theme="light"] .lb.on, body.light .lb.on{
 .tb-langs{display:flex;align-items:center;gap:3px;flex-wrap:wrap;max-width:200px}
 
 
-/* ============================================================
-   2.6.23 — DARK panels + WHITE text (matches live screenshots)
-   ============================================================ */
-.cb {
-  background: #1a1a1a !important;
-  border-color: rgba(255,255,255,.12) !important;
-  color: #ffffff !important;
-}
-.cb-h { color: #ffffff !important; }
-.cb-title { color: #ffffff !important; }
-.cb-sub { color: #94a3b8 !important; }
-.cb-body,
-.cb-body.open {
-  background: #1a1a1a !important;
-  color: #ffffff !important;
-}
-.cb-body,
-.cb-body *,
-.cb .st,
-.cb .st *,
-.cb li,
-.cb p,
-.cb td,
-.cb span:not(.sn):not(.ft):not(.tv):not(.tag):not(.stat-v) {
-  color: #ffffff !important;
-}
-.cb .st strong,
-.cb strong { color: #4ade80 !important; }
-
-/* Step list text */
-.step .st,
-.st {
-  color: #ffffff !important;
-}
-.st .en { color: #94a3b8 !important; }
-.sn {
-  color: #4ade80 !important;
-  border-color: rgba(74,222,128,.4) !important;
-  background: rgba(74,222,128,.12) !important;
-}
-
-/* Metalliser F() cards */
-.fi {
-  background: #141414 !important;
-  color: #ffffff !important;
-  border-color: rgba(255,255,255,.1) !important;
-}
-.fi .fs,
-.fi .fs *,
-.fi .en-as-main,
-.fi span {
-  color: #e8eef5 !important;
-}
-.fi .ft { color: #4ade80 !important; }
-.fi .fn {
-  color: #4ade80 !important;
-  background: rgba(74,222,128,.12) !important;
-  border-color: rgba(74,222,128,.4) !important;
-}
-
-/* Tables */
+/* Learning table and term-list layout, shared by both themes. */
 table.t { width: 100% !important; min-width: 0 !important; }
-table.t th {
-  color: #4ade80 !important;
-  background: rgba(74,222,128,.08) !important;
-}
-table.t td {
-  color: #ffffff !important;
-  white-space: normal !important;
-  word-break: break-word !important;
-}
-.tv { color: #4ade80 !important; }
-
-/* Term cards (stacked) on dark parent stay readable */
+table.t td { white-space: normal !important; word-break: break-word !important; }
 .term-list { display: flex; flex-direction: column; gap: 10px; }
-.term-row {
-  background: #222 !important;
-  border: 1px solid rgba(255,255,255,.1) !important;
-  border-radius: 10px;
-  padding: 12px 14px;
-}
-.term-a { font-weight: 700; font-size: 13px; margin-bottom: 4px; color: #4ade80 !important; }
-.term-f { font-size: 13px; font-weight: 600; color: #ffffff !important; margin-bottom: 4px; }
-.term-d { font-size: 12px; color: #cbd5e1 !important; line-height: 1.55; }
-
-/* Stats */
-.stat, .cbox { background: #1f1f1f !important; color: #fff !important; }
-.stat-v { color: #4ade80 !important; }
-.stat-l, .stat-l * { color: #cbd5e1 !important; }
-.cbox-t { color: #4ade80 !important; }
-
-/* Alerts stay light tint + dark text */
-.alert { color: #0f172a !important; }
-.alert * { color: inherit !important; }
-.alert.d { background: #fef2f2 !important; color: #991b1b !important; }
-.alert.w { background: #fff7ed !important; color: #9a3412 !important; }
-.alert.i { background: #eff6ff !important; color: #1e40af !important; }
-.alert.s { background: #f0fdf4 !important; color: #166534 !important; }
-
-/* Page headers on light chrome */
-.ph-title { color: #0f172a !important; }
-.ph-desc { color: #334155 !important; }
-.ph-code { color: #0d9488 !important; }
+.term-row { border: 1px solid var(--bdr); border-radius: 10px; padding: 12px 14px; }
+.term-a { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.term-f { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.term-d { font-size: 14px; line-height: 1.65; }
 
 /* AI compact input */
 body.ai-fullscreen #content {
@@ -1382,22 +1287,105 @@ body.ai-fullscreen #mob-nav { display: none !important; }
 }
 
 
-/* 2.6.24 — Metalliser steps MUST be white on dark */
-.fi,
-.fi .fb,
-.fi .fs,
-.fi .fs span,
-.fi .fs .en,
-.fi .en-as-main {
-  color: #ffffff !important;
+
+/* Match Mentor chrome and keep foreground/surface pairs together. */
+:root {
+  color-scheme: dark;
+  --bg:#0c1220; --surf:#172238; --surf2:#202e47; --bdr:#334763;
+  --txt:#f1f5ff; --muted:#c0cde0; --dim:#4b5f7f;
+  --gold:#b1c3ff; --gold3:#bdccff; --cyan:#9fe5f2; --blue:#a9c8ff;
+  --green:#86efac; --orange:#fed7aa; --red:#fecaca; --purple:#d8b4fe;
+  --font-body:system-ui,'Noto Sans Devanagari',sans-serif;
+  --font-display:var(--font-body);
 }
-.fi .fs .en {
-  color: #cbd5e1 !important;
+html[data-theme="light"], html[data-theme="light"] body.light {
+  color-scheme: light;
+  --bg:#f4f6fb; --surf:#fff; --surf2:#edf2fb; --bdr:#c9d5e7;
+  --txt:#172033; --muted:#46566e; --dim:#99acc8;
+  --gold:#2747b0; --gold3:#183b91; --cyan:#155e75; --blue:#23499e;
+  --green:#17633b; --orange:#8e370f; --red:#9f2429; --purple:#5b3295;
 }
-.fi .ft,
-.fi .fn {
-  color: #4ade80 !important;
+html[data-theme="dark"] { color-scheme: dark; }
+html[data-theme="light"] { color-scheme: light; }
+
+html[data-theme] :is(#topbar,#sidebar,#mob-nav) { background:var(--surf); border-color:var(--bdr); }
+html[data-theme] :is(.cb,.fi,.gc,.stat,.cbox,.term-row,.progress-card) {
+  background:var(--surf); color:var(--txt); border-color:var(--bdr);
 }
-.fi {
-  background: #1a1a1a !important;
+html[data-theme] :is(.cb-h,.cb-body,.cb-body.open) { background:var(--surf); color:var(--txt); }
+html[data-theme] :is(.cb-title,.gname,.term-f,.st,.fs,.ph-title,table.t td) { color:var(--txt)!important; }
+html[data-theme] :is(.cb-sub,.st .en,.fs .en,.gdesc,.stat-l,.term-d,.ph-desc,.card-desc,.ai-hero-desc,.sb-lbl) {
+  color:var(--muted)!important;
+}
+html[data-theme] :is(.ph-code,.ph-title span,.ft,.fn,.sn,.tv,table.t th,.term-a,.stat-v,.cbox-t,.fcard-term,.gn) {
+  color:var(--gold)!important;
+}
+html[data-theme] :is(table.t th,.sn,.fn,.nav-item.active) { background:var(--surf2); border-color:var(--bdr); }
+html[data-theme] .step strong { color:inherit!important; }
+html[data-theme] :is(.pc-status.done,.banner .ban-txt strong) { color:var(--green)!important; }
+html[data-theme] :is(.sb-item.on,.mnb.on,.lb.on,.tab.on,.man-cat.on,#tb-back-btn) {
+  color:var(--gold3)!important; border-color:var(--gold);
+  background:var(--surf2)!important;
+}
+html[data-theme] :is(.btn-p,.ai-send-btn) { background:var(--gold); color:var(--bg)!important; }
+html[data-theme] .btn-p:hover { background:var(--gold3); color:var(--bg)!important; }
+html[data-theme="light"] :is(.btn-p,.ai-send-btn) { color:#fff!important; }
+html[data-theme] :is(.ai-header,.ai-input-wrap,.ai-bubble-bot,.ai-bubble-user,.pdf-topbar,.pdf-nav) {
+  background:var(--surf); color:var(--txt); border-color:var(--bdr);
+}
+html[data-theme] :is(#ai-inp,.ai-input-wrap textarea,.ai-bubble-bot code,.ai-bubble-bot .ai-diagram) {
+  background:var(--surf2)!important; color:var(--txt)!important; border-color:var(--bdr);
+}
+html[data-theme] :is(#ai-inp,.ai-input-wrap textarea)::placeholder { color:var(--muted); opacity:1; }
+html[data-theme] :is(.ai-bubble-bot b,.ai-quick-btn,.ai-hero-sub,.ai-hero-tag.count) { color:var(--purple); }
+html[data-theme] :is(.ai-dl-btn,.pdf-btn,.pdf-title,.ai-hero-title) { color:var(--txt); }
+html[data-theme] :is(.ai-hero-tag.free,.man-type.datasheet) { color:var(--green); }
+html[data-theme] :is(.ai-hero-tag.offline,.man-type.spares) { color:var(--orange); }
+html[data-theme] .man-type.manual { color:var(--blue); }
+html[data-theme] .man-type.schematic { color:var(--purple); }
+html[data-theme] .man-item:hover { background:var(--surf2); }
+html[data-theme] :is(.alert,.alert *) { color:inherit!important; }
+html[data-theme] .alert.d { color:var(--red)!important; }
+html[data-theme] .alert.w { color:var(--orange)!important; }
+html[data-theme] .alert.i { color:var(--blue)!important; }
+html[data-theme] .alert.s { color:var(--green)!important; }
+html[data-theme] .alert :is(.ai,strong,b,span) { color:inherit!important; }
+html[data-theme] :is(a,button,input,textarea,select,summary):focus-visible {
+  outline:2px solid var(--gold); outline-offset:3px;
+}
+@media (max-width:480px) {
+  html[data-theme] :is(.cb-sub,.gdesc,.term-d,.card-desc) { font-size:13px!important; line-height:1.6; }
+  html[data-theme] #content { scroll-padding-block:12px 70px; }
+}
+
+/* Headings and compact controls can carry inline colours in legacy renderers. */
+html[data-theme] .mt-entry-card { background:var(--surf)!important; border-color:var(--bdr)!important; }
+html[data-theme] #pg-defect .cb th { color:var(--red)!important; }
+html[data-theme] #pg-defect .cb td { color:var(--txt)!important; }
+html[data-theme] .ai-header :is(button,div,small) { color:var(--txt)!important; }
+html[data-theme] #ai-input-area > div:last-child { color:var(--muted)!important; }
+html[data-theme] #ai-quick button,
+html[data-theme] #pg-askai button[onclick^="downloadBudget"] {
+  background:var(--surf2)!important; color:var(--gold3)!important; border-color:var(--bdr)!important;
+}
+html[data-theme] #ai-send-btn { background:var(--gold)!important; color:var(--bg)!important; }
+html[data-theme="light"] #ai-send-btn { color:#fff!important; }
+html[data-theme] #pg-askai button[title="Advanced Settings"] { color:var(--txt)!important; }
+html[data-theme] :is(.tb-name,.mnb-lbl,.man-vendor) { color:var(--txt); }
+html[data-theme] :is(.tb-name span,.tb-mode.active) { color:var(--gold); }
+html[data-theme] .mnb.on .mnb-lbl { color:var(--gold3); }
+html[data-theme] :is(.man-cat-count,.tab) { opacity:1; }
+html[data-theme] :is(.tag.a,#tb-mode-chip,.man-count-info strong,.ck-shift-btn.on,.ck-date-chip.active .ck-date-num,
+.ck-date-chip.complete .ck-date-num,.ck-history-btn) { color:var(--green)!important; }
+html[data-theme] #pg-defect .tags > .tag:first-child { color:var(--red)!important; }
+
+html[data-theme] #content { background:var(--bg); }
+@media (max-width:420px) {
+  html[data-theme] #topbar { padding:6px 8px; gap:5px; }
+  html[data-theme] #tb-locale-wrap { max-width:none; margin-inline-start:auto; gap:4px; }
+  html[data-theme] #tb-langs-wrap { overflow:visible; max-width:none; }
+  html[data-theme] #tb-langs-wrap .lb { padding-inline:6px; min-width:36px; }
+  html[data-theme] #tb-mode-chip { display:none; }
+  html[data-theme] #tb-page-title { font-family:var(--font-body)!important; }
+  html[data-theme] .mnb-lbl { font-size:11px!important; }
 }

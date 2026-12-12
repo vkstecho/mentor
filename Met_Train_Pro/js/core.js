@@ -136,22 +136,20 @@ function mtInheritFromMentor(){
       applyTheme(mt);
     } else {
       // Default Mentor chrome is light
-      if(getTheme()==='dark' && !localStorage.getItem('mt_theme_user')){
-        applyTheme('light');
-      }
+      applyTheme('light');
     }
   }catch(e){}
 
 }
 
 function getTheme(){
-  try{ return localStorage.getItem('mt_theme') || 'dark'; }catch(e){ return 'dark'; }
+  return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
 }
 function applyTheme(t){
   t = (t==='light') ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', t);
   document.body.classList.toggle('light', t==='light');
-  try{ localStorage.setItem('mt_theme', t); }catch(e){}
+  try{ if(!mtIsFromMentor()) localStorage.setItem('mt_theme', t); }catch(e){}
   var btn = document.getElementById('tb-theme-btn');
   if(btn){
     btn.textContent = t==='light' ? '🌙' : '☀️';
@@ -160,12 +158,17 @@ function applyTheme(t){
   }
   try{
     var meta = document.querySelector('meta[name="theme-color"]');
-    if(meta) meta.setAttribute('content', t==='light' ? '#f4f6f8' : '#111111');
+    if(meta) meta.setAttribute('content', t==='light' ? '#f4f6fb' : '#0c1220');
   }catch(e){}
 }
 function toggleTheme(){
-  applyTheme(getTheme()==='light' ? 'dark' : 'light');
+  var next = getTheme()==='light' ? 'dark' : 'light';
+  try{ if(mtIsFromMentor()) localStorage.setItem('vks_guidance_theme',next); }catch(e){}
+  applyTheme(next);
 }
+window.addEventListener('storage',function(event){
+  if(event.key==='vks_guidance_theme' && mtIsFromMentor()) mtInheritFromMentor();
+});
 function renderLangButtons(){
   var wrap=document.getElementById('tb-langs-wrap');
   if(!wrap) return;
@@ -306,7 +309,7 @@ function PH(code, title, desc){
 function clearR(){document.querySelectorAll('.pg').forEach(function(p){delete p.dataset.r;});}
 // ── HTML helpers ──
 function Al(type,ico,txt){return '<div class="alert '+type+'"><span class="ai">'+ico+'</span><div>'+txt+'</div></div>';}
-function S(n,h,b){return '<li class="step"><div class="sn'+(b?' b':'')+'">'+n+'</div><div class="st" style="color:#ffffff!important">'+h+'</div></li>';}
+function S(n,h,b){return '<li class="step"><div class="sn'+(b?' b':'')+'">'+n+'</div><div class="st">'+h+'</div></li>';}
 function F(n,t2,d){
   var title=t2;
   if(typeof LANG!=='undefined'&&LANG!=='hi'){
@@ -324,7 +327,7 @@ function F(n,t2,d){
     };
     if(tm[t2]) title=tm[t2];
   }
-  return '<div class="fi" style="background:#1a1a1a!important;color:#ffffff!important"><div class="fn" style="color:#4ade80!important">'+n+'</div><div class="fb"><div class="ft" style="color:#4ade80!important">'+title+'</div><div class="fs" style="color:#ffffff!important">'+String(d).replace(/class="en"/g,'class="en" style="color:#cbd5e1!important"')+'</div></div></div>';
+  return '<div class="fi"><div class="fn">'+n+'</div><div class="fb"><div class="ft">'+title+'</div><div class="fs">'+String(d)+'</div></div></div>';
 }
 function G(num,name,desc,col){return '<div class="gc" style="--gc:'+col+'"><div class="gn">'+num+'</div><div class="gname">'+name+'</div><div class="gdesc">'+desc+'</div></div>';}
 function Lock(){
@@ -335,7 +338,7 @@ function Lock(){
 function GENLock(){return '';}
 function CB(ico,title,sub,body,open){
   var id='cb'+(++_tc);
-  return '<div class="cb" style="background:#1a1a1a!important;color:#ffffff!important;border:1px solid rgba(255,255,255,.12)!important">' +'<div class="cb-h'+(open?' open':'')+'" onclick="tCB(this,\''+id+'\')" style="background:#111!important;color:#fff!important">' +'<span class="cb-ico">'+ico+'</span><div class="cb-title" style="color:#ffffff!important">'+title+'</div>' +'<span class="cb-sub" style="color:#94a3b8!important">'+sub+'</span>' +'<span class="cb-arr'+(open?' open':'')+'">▼</span></div>' +'<div class="cb-body'+(open?' open':'')+'" id="'+id+'" style="background:#1a1a1a!important;color:#ffffff!important">'+body+'</div></div>';
+  return '<div class="cb">' +'<div class="cb-h'+(open?' open':'')+'" onclick="tCB(this,\''+id+'\')">' +'<span class="cb-ico">'+ico+'</span><div class="cb-title">'+title+'</div>' +'<span class="cb-sub">'+sub+'</span>' +'<span class="cb-arr'+(open?' open':'')+'">▼</span></div>' +'<div class="cb-body'+(open?' open':'')+'" id="'+id+'">'+body+'</div></div>';
 }
 function Tabs(tabs,panels){
   var uid='t'+(++_tc);
@@ -394,18 +397,8 @@ function renderPage(id,pg){
 // ══════════════════════════════════════════════════════
 function rLanding(pg){
   var hi = (LANG==='hi');
-  var isLight = false;
-  try {
-    isLight = (document.documentElement.getAttribute('data-theme') === 'light') ||
-      document.documentElement.classList.contains('mt-preload-light') ||
-      document.body.classList.contains('light');
-  } catch (e) {}
-  // Theme-aware colours — dark mode keeps previous look; light mode is high-contrast
-  var cTitle = isLight ? '#0f172a' : '#f8fafc';
-  var cMuted = isLight ? '#475569' : '#94a3b8';
-  var cPick = isLight ? '#334155' : '#94a3b8';
-  var cSub = isLight ? '#475569' : 'rgba(226,232,240,.72)';
-  var cAccent = isLight ? '#0d9488' : '#f0a500';
+  var cTitle = 'var(--txt)', cMuted = 'var(--muted)', cPick = 'var(--muted)';
+  var cSub = 'var(--muted)', cAccent = 'var(--gold)';
 
   var sub = hi
     ? 'मेटलाइज़र प्रशिक्षण — OD · Vacuum · Defects · SOPs'
@@ -429,10 +422,10 @@ function rLanding(pg){
     : 'Ask metalliser questions — answers in clear English';
 
   function modeBtn(onclick, grad, border, iconBg, icon, titleColor, title, subTxt, badgeBg, badgeBorder, badgeColor, arrowColor){
-    return '<button type="button" onclick="'+onclick+'" style="width:100%;max-width:420px;background:'+grad+';border:2px solid '+border+';border-radius:18px;padding:20px 18px;text-align:left;cursor:pointer;display:flex;align-items:center;gap:14px;transition:all .2s;margin-bottom:16px;font-family:inherit;color:inherit">'
+    return '<button class="mt-entry-card" type="button" onclick="'+onclick+'" style="width:100%;max-width:420px;background:'+grad+';border:2px solid '+border+';border-radius:18px;padding:20px 18px;text-align:left;cursor:pointer;display:flex;align-items:center;gap:14px;transition:all .2s;margin-bottom:16px;font-family:inherit;color:inherit">'
       +'<div style="width:56px;height:56px;border-radius:14px;background:'+iconBg+';display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0">'+icon+'</div>'
       +'<div style="flex:1;min-width:0">'
-      +'<div style="font-family:\'Rajdhani\',sans-serif;font-size:20px;font-weight:900;color:'+titleColor+';margin-bottom:3px;text-transform:uppercase;letter-spacing:.03em">'+title+'</div>'
+      +'<div style="font-family:var(--font-display);font-size:20px;font-weight:900;color:'+titleColor+';margin-bottom:3px;text-transform:uppercase;letter-spacing:.03em">'+title+'</div>'
       +'<div style="font-size:12px;color:'+cSub+';line-height:1.5;font-family:inherit">'+subTxt+'</div>'
       +'<div style="margin-top:8px;display:inline-block;background:'+badgeBg+';border:1px solid '+badgeBorder+';border-radius:6px;padding:3px 10px;font-size:12px;font-weight:900;color:'+badgeColor+'">'+freeBadge+'</div>'
       +'</div>'
@@ -444,26 +437,26 @@ function rLanding(pg){
     '<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:min(100%,calc(100vh - 100px));padding:20px 16px 28px;width:100%;box-sizing:border-box">'
     +'<div style="text-align:center;margin-bottom:24px;width:100%">'
     +'<img src="assets/logo-icon.svg" alt="Met Train PRO" width="76" height="76" style="display:block;margin:0 auto 16px;border-radius:18px;box-shadow:0 0 40px rgba(37,211,102,.3)">'
-    +'<div style="font-family:\'Rajdhani\',sans-serif;font-size:clamp(28px,8vw,36px);font-weight:900;text-transform:uppercase;letter-spacing:.05em;color:'+cTitle+';line-height:1.1">Met Train <span style="color:'+cAccent+'">PRO</span></div>'
+    +'<div style="font-family:var(--font-display);font-size:clamp(28px,8vw,36px);font-weight:900;text-transform:uppercase;letter-spacing:.05em;color:'+cTitle+';line-height:1.1">Met Train <span style="color:'+cAccent+'">PRO</span></div>'
     +'<div style="font-size:14px;color:'+cMuted+';margin-top:8px;font-family:inherit;font-weight:600">'+sub+'</div>'
     +'<div style="width:60px;height:3px;background:linear-gradient(90deg,#0d9488,#25d366);border-radius:2px;margin:14px auto 0"></div>'
     +'</div>'
     +'<div style="font-size:15px;color:'+cPick+';text-align:center;margin-bottom:20px;font-family:inherit;font-weight:600">'+pick+'</div>'
     +modeBtn('enterGen()',
       'linear-gradient(135deg,rgba(240,165,0,.15),rgba(240,165,0,.06))','rgba(240,165,0,.5)',
-      'linear-gradient(135deg,rgba(240,165,0,.3),rgba(240,165,0,.1))','🔥', isLight ? '#c2410c' : '#f0a500',
+      'linear-gradient(135deg,rgba(240,165,0,.3),rgba(240,165,0,.1))','🔥', 'var(--orange)',
       dhakTitle, dhakSub,
-      'rgba(240,165,0,.2)','rgba(240,165,0,.4)', isLight ? '#c2410c' : '#f0a500','rgba(240,165,0,.6)')
+      'rgba(240,165,0,.2)','rgba(240,165,0,.4)', 'var(--orange)','rgba(240,165,0,.6)')
     +modeBtn('enterDefect()',
       'linear-gradient(135deg,rgba(229,57,53,.2),rgba(198,40,40,.08))','rgba(229,57,53,.5)',
-      'linear-gradient(135deg,rgba(229,57,53,.35),rgba(198,40,40,.15))','🔴', isLight ? '#b91c1c' : '#e53935',
+      'linear-gradient(135deg,rgba(229,57,53,.35),rgba(198,40,40,.15))','🔴', 'var(--red)',
       'Defect Action Plans', defSub,
-      'rgba(24,201,122,.2)','rgba(24,201,122,.4)', isLight ? '#047857' : '#18c97a','rgba(229,57,53,.5)')
+      'rgba(24,201,122,.2)','rgba(24,201,122,.4)', 'var(--green)','rgba(229,57,53,.5)')
     +modeBtn('enterFreeAI()',
       'linear-gradient(135deg,rgba(139,92,246,.18),rgba(109,40,217,.08))','rgba(139,92,246,.5)',
-      'linear-gradient(135deg,rgba(139,92,246,.3),rgba(109,40,217,.12))','🤖', isLight ? '#6d28d9' : '#a78bfa',
+      'linear-gradient(135deg,rgba(139,92,246,.3),rgba(109,40,217,.12))','🤖', 'var(--purple)',
       aiTitle, aiSub,
-      'rgba(139,92,246,.2)','rgba(139,92,246,.4)', isLight ? '#6d28d9' : '#a78bfa','rgba(139,92,246,.5)')
+      'rgba(139,92,246,.2)','rgba(139,92,246,.4)', 'var(--purple)','rgba(139,92,246,.5)')
     +'</div>';
 }
 

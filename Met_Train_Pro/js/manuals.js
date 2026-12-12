@@ -368,7 +368,7 @@ function rManuals(pg){
   h+='<div class="man-cats" id="manCats">';
   MANUAL_CATS.forEach(function(c){
     var cnt=c.id==='all'?MANUAL_DB.length:MANUAL_DB.filter(function(m){return m.cat===c.id;}).length;
-    h+='<button class="man-cat'+(c.id===_manCurCat?' on':'')+'" onclick="_manCurCat=\''+c.id+'\';filterManuals()">'+c.label+'<span class="man-cat-count">'+cnt+'</span></button>';
+    h+='<button class="man-cat'+(c.id===_manCurCat?' on':'')+'" onclick="_manCurCat=\''+c.id+'\';filterManuals()">'+(hi ? c.label : c.labelEn)+'<span class="man-cat-count">'+cnt+'</span></button>';
   });
   h+='</div>';
   // Results info
@@ -380,6 +380,7 @@ function rManuals(pg){
 }
 
 function filterManuals(){
+  var hi=(typeof LANG!=='undefined'&&LANG==='hi');
   var q=(_manSearch||'').toLowerCase().trim();
   var cat=_manCurCat;
   var items=MANUAL_DB.filter(function(m){
@@ -399,7 +400,7 @@ function filterManuals(){
   var g=document.getElementById('manGrid');
   if(!g)return;
   if(items.length===0){
-    g.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)">❌ कोई मैनुअल नहीं मिला। दूसरा keyword आज़माएं।</div>';
+    g.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)">'+(hi?'❌ कोई मैनुअल नहीं मिला। दूसरा शब्द आज़माएं।':'❌ No manuals found. Try another search.')+'</div>';
     return;
   }
   var typeMap={manual:'📘 Manual',datasheet:'📊 Datasheet',schematic:'📐 Schematic',spares:'🔩 Spares'};

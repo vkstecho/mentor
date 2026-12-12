@@ -13,26 +13,10 @@
 try{
   var params=new URLSearchParams(location.search||'');
   var fromMentor=params.get('from')==='mentor'||/(mentor\.vkstech|mentor-app|\/mentor)/i.test(document.referrer||'');
-  // Theme: Mentor first when opened from Mentor
-  var mentorTheme=null;
-  try{ mentorTheme=localStorage.getItem('vks_guidance_theme')||localStorage.getItem('mg_theme')||localStorage.getItem('mentor_theme'); }catch(e){}
-  // Mentor UI uses class "dark" on html when dark
-  var t=localStorage.getItem('mt_theme');
-  if(fromMentor){
-    if(mentorTheme==='light'||mentorTheme==='dark') t=mentorTheme;
-    else {
-      try{
-        if(document.documentElement.classList.contains('dark')) t='dark';
-        // If parent had light (no dark class), prefer light when from mentor and no mt_theme
-        if(!t && mentorTheme!=='dark') t='light';
-      }catch(e){}
-    }
-    if(!t) t='light'; // Mentor default looks light in screenshots
-    try{ localStorage.setItem('mt_theme', t); }catch(e){}
-  }
-  t=t||'dark';
+  var mentorTheme=localStorage.getItem('vks_guidance_theme')||localStorage.getItem('mg_theme')||localStorage.getItem('mentor_theme');
+  var standaloneTheme=localStorage.getItem('mt_theme');
+  var t=fromMentor ? (mentorTheme==='dark' ? 'dark' : 'light') : (standaloneTheme==='light' ? 'light' : 'dark');
   document.documentElement.setAttribute('data-theme',t);
-  if(t==='light')document.documentElement.classList.add('mt-preload-light');
   if(fromMentor) document.documentElement.classList.add('mt-from-mentor');
 }catch(e){}
 })();
@@ -48,25 +32,6 @@ try{
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="css/styles.css">
 
-<!-- contrast-force-2.6.23 -->
-<style id="contrast-force-2623">
-.cb,.cb-body,.cb-body.open{background:#1a1a1a!important;color:#fff!important}
-.cb-title,.cb .st,.cb td,.cb li,.cb p,.st,.fi .fs,.fi .fs *{color:#fff!important}
-.fi{background:#141414!important;color:#fff!important}
-.fi .ft,.tv,table.t th,.sn{color:#4ade80!important}
-table.t td{color:#fff!important}
-.term-f,.term-d{color:#fff!important}
-.term-d{color:#cbd5e1!important}
-</style>
-
-<!-- contrast-force-2624 -->
-<style id="contrast-force-2624">
-.fi,.fi .fs,.fi .fs *,.fi .fs .en{color:#ffffff!important}
-.fi .fs .en{color:#cbd5e1!important}
-.fi .ft,.fi .fn{color:#4ade80!important}
-.fi{background:#1a1a1a!important}
-.cb-body .st,.cb-body li,.cb-body p{color:#ffffff!important}
-</style>
   <link rel="stylesheet" href="../css/mentor-premium-ui.css">
 <link rel="stylesheet" href="../css/interactive-learning.css">
 </head>

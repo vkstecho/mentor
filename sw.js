@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v40-student-free-routes-1';
+const CACHE = 'mentor-pwa-v40-met-train-theme-1';
 const PRECACHE = [
   '/css/mentor-tailwind.css',
   './',
