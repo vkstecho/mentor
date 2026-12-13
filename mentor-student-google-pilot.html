@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Student sign-in check | Mentor by VKS Tech</title>
+<link rel="stylesheet" href="./css/mg-google-pilot.css">
+<script defer src="./firebase.config.js"></script>
+<script defer src="./js/firebase-config-guard.js"></script>
+<script type="module" src="./js/mg-google-pilot-page.mjs"></script>
+</head>
+<body><main>
+<p class="brand">MENTOR · VKS TECH</p>
+<h1>Student sign-in check</h1>
+<p>For the approved Student test account only. This checks access to your existing bookings. It cannot book a session or make a payment.</p>
+<p id="feedback" role="status" aria-live="polite">Checking your Mentor session…</p>
+<div class="actions">
+<details id="pilot-id-box" hidden>
+<summary>Get my Student test account ID</summary>
+<p>Share this ID only with the person setting up your test. Do not share passwords or OTPs.</p>
+<output id="pilot-id" aria-label="Your Student test account ID"></output>
+</details>
+<button id="verify" hidden>Verify existing mobile sign-in</button>
+<button id="link" hidden>Link Google email</button>
+<button id="google" hidden>Confirm linked Google account</button>
+<button id="check" hidden>Check access to my bookings</button>
+<button id="out" hidden>Sign out of Mentor</button>
+<a href="./mentor.html">Back to Mentor</a>
+</div>
+</main></body></html>
