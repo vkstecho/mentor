@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v40-met-train-theme-1';
+const CACHE = 'mentor-pwa-v41-google-student-1';
 const PRECACHE = [
   '/css/mentor-tailwind.css',
   './',
@@ -47,6 +47,7 @@ const PRECACHE = [
   './js/mg-payment-ledger.js',
   './js/mg-profile.js',
   './js/mg-app.js',
+  './js/mg-google-student.js',
   './js/mg-i18n.js',
   './js/mg-launch-text.js',
   './js/mg-topic-copy.js',

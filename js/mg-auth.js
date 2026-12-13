@@ -185,7 +185,7 @@ MG.verifiedFirebaseSession = async function(expectedMobile, refresh = false) {
     if (!mobile || (expectedMobile && mobile !== expectedMobile)) return null;
     const result = await user.getIdTokenResult(refresh);
     const claims = result.claims || {};
-    if (claims.phone_number !== user.phoneNumber ||
+    if (result.signInProvider === 'google.com' || claims.phone_number !== user.phoneNumber ||
         (result.signInProvider !== 'phone' && claims.phone_number_verified !== true) ||
         bridge.auth.currentUser?.uid !== user.uid) return null;
     return { user, mobile };

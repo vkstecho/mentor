@@ -31,7 +31,7 @@
   <script type="module">
     import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
     import { getDatabase, ref, set, get, update, onValue, query, orderByKey, orderByChild, limitToLast, endBefore } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
-    import { getAuth, signInAnonymously, onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, PhoneAuthProvider, linkWithCredential, signInWithCredential } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, PhoneAuthProvider, linkWithCredential, signInWithCredential, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
     import { createMentorPhoneAuth } from "./js/mg-phone-auth.mjs";
     import { supportsSecureCall, allowsPublicCall } from "./js/mg-callable-contract.mjs";
@@ -48,7 +48,7 @@
       const functions = getFunctions(app, "asia-south1");
       let resolveInitialAuth;
       const initialAuthReady = new Promise(resolve => { resolveInitialAuth = resolve; });
-      let guestAuth;
+      let guestAuth, googleAuthBusy = false;
       const phoneAuth = createMentorPhoneAuth({
         waitForAuth: async () => { await initialAuthReady; await guestAuth; },
         currentUser: () => auth.currentUser,
@@ -91,7 +91,7 @@
           if (!supportsSecureCall(name)) throw new Error("Unsupported secure operation");
           const user = await this.waitForAuth();
           const publicRead = allowsPublicCall(name, payload);
-          if (!publicRead && (!user || user.isAnonymous || (expectedUid && user.uid !== expectedUid))) {
+          if (!publicRead && (window.MG?.state?.googleUid || !user || user.isAnonymous || (expectedUid && user.uid !== expectedUid))) {
             throw Object.assign(new Error("Phone verification required"), { code: "functions/unauthenticated" });
           }
           const callable = httpsCallable(functions, name);
@@ -100,6 +100,19 @@
             throw Object.assign(new Error("Sign-in changed"), { code: "functions/unauthenticated" });
           }
           return result.data;
+        },
+        signInWithGoogle() {
+          if (googleAuthBusy || guestAuth || phoneAuth.inProgress()) {
+            throw Object.assign(new Error('Finish the current sign-in first'), { code:'mentor/auth-busy' });
+          }
+          if (auth.currentUser && !auth.currentUser.isAnonymous) {
+            throw Object.assign(new Error('Sign out before switching accounts'), { code:'mentor/sign-out-first' });
+          }
+          const provider = new GoogleAuthProvider();
+          provider.setCustomParameters({ prompt:'select_account' });
+          googleAuthBusy = true;
+          try { return signInWithPopup(auth, provider).finally(() => { googleAuthBusy = false; }); }
+          catch (error) { googleAuthBusy = false; throw error; }
         },
         sendOtp(phoneE164Or10) {
           const digits = String(phoneE164Or10 || '').replace(/\D/g, '').slice(-10);
@@ -125,7 +138,7 @@
         async ensureAuth() {
           await initialAuthReady;
           if (auth.currentUser) return auth.currentUser;
-          if (phoneAuth.inProgress()) return null;
+          if (phoneAuth.inProgress() || googleAuthBusy) return null;
           try {
             if (window.parent && window.parent !== window && window.parent._fbAuth?.currentUser) {
               return window.parent._fbAuth.currentUser;
@@ -310,7 +323,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <div id="mentorStartup" class="mentor-startup ml-startup" role="status"><img src="assets/mentor-icon.jpg" width="44" height="44" alt=""><p data-launch-text>Opening Mentor…</p></div>
 
   <!-- ===== Mobile Capture Overlay (fallback) ===== -->
-  <div id="mobilePrompt" class="fixed inset-0 z-[100] hidden items-center justify-center bg-gradient-to-br from-slate-900 via-brand-900/80 to-slate-900 backdrop-blur-md p-4">
+  <div id="mobilePrompt" class="fixed inset-0 z-[100] hidden items-start sm:items-center justify-center overflow-y-auto bg-gradient-to-br from-slate-900 via-brand-900/80 to-slate-900 backdrop-blur-md p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-5">
       <div class="text-center">
         <div class="w-16 h-16 mx-auto rounded-full bg-brand-100 dark:bg-brand-900/40 flex items-center justify-center mb-3">
@@ -332,6 +345,10 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
         <button id="mobileSubmit" class="w-full mt-4 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow transition">
           <i class="fas fa-arrow-right mr-1.5"></i> Continue
         </button>
+        <div class="mt-3 border-t border-slate-200 dark:border-slate-600 pt-3">
+          <button type="button" id="mentorGoogleLogin" class="w-full min-h-[44px] py-2.5 rounded-xl border border-slate-300 dark:border-slate-500 font-semibold bg-white dark:bg-slate-700 text-slate-800 dark:text-white disabled:opacity-60" disabled>Continue with Google</button>
+          <p id="mentorGoogleLoginHint" class="mt-2 text-xs text-slate-600 dark:text-slate-300 text-center">For Student free learning. Use mobile OTP for bookings or Mentor access.</p>
+        </div>
         <button id="upgradeGuestBtn" type="button" class="hidden w-full mt-2 py-2 text-sm text-brand-600 hover:underline">Link this guest session to a phone</button>
       </div>
 
@@ -480,9 +497,25 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
       </div>
     </header>
     <nav id="mentorWorkspaceNav" class="mw-nav" aria-label="Mentor workspace"></nav>
+    <nav id="mentorGoogleNav" class="hidden px-3 py-2" aria-label="Google Student navigation">
+      <button type="button" id="mentorGoogleNavHome" class="mw-button">Student Home</button>
+    </nav>
 
     <!-- Main Content -->
     <main class="flex-1 max-w-7xl mx-auto w-full px-3 sm:px-5 py-3 sm:py-5">
+      <section id="mentorGoogleStudentHome" class="hidden mw-card space-y-3 mb-4" aria-label="Student Home">
+        <p class="text-xs font-semibold uppercase tracking-wider" id="mentorGoogleStudentBadge">Student · Signed in with Google</p>
+        <h2 class="text-xl font-bold" id="mentorGoogleStudentTitle">Student Home</h2>
+        <p id="mentorGoogleStudentDescription">Start learning with free Excel, flexible packaging, Career and AI modules.</p>
+        <p class="text-sm break-all" id="mentorGoogleStudentAccount" hidden></p>
+        <p id="mentorGoogleStudentStatus" class="text-sm" aria-live="polite"></p>
+        <div class="mw-actions flex-wrap">
+          <button type="button" id="mentorGoogleFree" class="mw-button mw-primary">Start Free Learning</button>
+          <button type="button" id="mentorGoogleAccount" class="mw-button">Google account</button>
+          <button type="button" id="mentorGoogleMobile" class="mw-button">Switch to mobile OTP</button>
+          <button type="button" id="mentorGoogleLogout" class="mw-button">Sign out</button>
+        </div>
+      </section>
       <section id="mentorPreviewBanner" class="mw-preview-banner" hidden></section>
       <section id="mentorDashboard" class="mw-dashboard" aria-label="Dashboard"></section>
       <section id="mentorLearningCentre" class="hidden ml-stack"></section>
@@ -1039,6 +1072,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <script defer src="js/mg-learning.js"></script>
   <script defer src="js/mg-router.js"></script>
   <script defer src="js/mg-student-admin.js"></script>
+  <script defer src="js/mg-google-student.js"></script>
   <script defer src="js/mg-app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {

@@ -605,7 +605,11 @@ MG.startWorkspace = function(force = false) {
     const user=await bridge()?.waitForAuth?.();
     const uid=user?.uid;
     if (authStart!==start) return;
-    if (!uid || user.isAnonymous || !bridge()?.watchWorkspace) { reset(); return; }
+    if (!uid || user.isAnonymous || !bridge()?.watchWorkspace || MG.state.googleUid) { reset(); return; }
+    if ((MG.SECURE_DATA_ENABLED || MG.SECURE_BOOKINGS_ENABLED) && !await MG.verifiedFirebaseSession?.()) {
+      if (authStart===start) reset();
+      return;
+    }
     const admin=Boolean(MG.state.isMentor || (await user.getIdTokenResult()).claims.admin===true);
     if (authStart!==start || bridge().auth.currentUser?.uid!==uid) return;
     if (!force && state.owner?.uid===uid && state.owner.admin===admin) return;

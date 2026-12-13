@@ -82,10 +82,21 @@ MG.init = async function() {
   if (MG.SECURE_DATA_ENABLED || MG.SECURE_BOOKINGS_ENABLED) {
     window.addEventListener('mentor-auth-changed', function () {
       MG.updateGuestUpgrade?.();
-      if (!MG.state.mobile || MG.$('#app')?.classList.contains('hidden')) return;
       const current = window.MentorFB?.auth?.currentUser;
+      if (MG.state.googleUid) {
+        if (current?.uid !== MG.state.googleUid) {
+          MG.$('#app')?.classList.add('hidden');
+          if (!MG.googleStudentLeaving) location.reload();
+        }
+        return;
+      }
+      if (!MG.state.mobile || MG.$('#app')?.classList.contains('hidden')) return;
       const phone = MG.firebasePhone(current);
-      if (!phone) MG.showVerifiedSignIn(MG.state.mobile);
+      if (current && !current.isAnonymous && current.uid !== MG.state.authUid &&
+          current.providerData?.some(item => item.providerId === 'google.com')) {
+        MG.$('#app')?.classList.add('hidden');
+        location.reload();
+      } else if (!phone) MG.showVerifiedSignIn(MG.state.mobile);
       else if (current.uid !== MG.state.authUid || phone !== MG.state.mobile) {
         MG.$('#app')?.classList.add('hidden');
         MG.state.data=MG.emptyUserData(phone);
@@ -100,6 +111,9 @@ MG.init = async function() {
     if (!returnToResume(session)) await MG.startApp(session.mobile, session);
     return;
   }
+
+  const googleStudent = await MG.googleLearnerSession?.();
+  if (googleStudent && MG.openGoogleStudent?.(googleStudent)) return;
 
   // Shared sessions can prefill OTP sign-in in secure mode.
   let detected = MG.parentManPowerMobile() || MG.getSiteAuthMobile() || MG.detectMobile();
@@ -164,6 +178,8 @@ MG.showVerifiedSignIn = function(mob) {
   });
   if (alreadyShowing && activeStep) return;
   MG.showOtpStep?.(false);
+  const googleButton = MG.$('#mentorGoogleLogin');
+  if (googleButton) googleButton.disabled = !window.MentorFB?.ready;
   const input = MG.$('#mobileInput');
   if (input && mob) input.value = mob;
   input?.focus();
@@ -321,8 +337,11 @@ MG.bindEvents = function() {
       setTimeout(function () { MG.$('#otpInput') && MG.$('#otpInput').focus(); }, 100);
     } else {
       if (phone) phone.classList.remove('hidden');
-      MG.$('#loginTitle').textContent = (MG.t ? MG.t('loginTitle') : 'Login with Mobile OTP');
-      loginCopy(MG.$('#loginSub'), 'Enter mobile number to continue');
+      if (window.MentorFB?.signInWithGoogle) MG.googleLoginLabels?.();
+      else {
+        MG.$('#loginTitle').textContent = (MG.t ? MG.t('loginTitle') : 'Login with Mobile OTP');
+        loginCopy(MG.$('#loginSub'), 'Enter mobile number to continue');
+      }
     }
   };
 
@@ -370,7 +389,7 @@ MG.bindEvents = function() {
   const numberFromInput = () => MG.extractMobileFromString(MG.$('#mobileInput')?.value || '');
   const phoneError = message => loginError('#mobileError', message);
   const codeError = message => loginError('#otpError', message);
-  const loginButtons = ['#mobileSubmit', '#upgradeGuestBtn', '#otpVerifyBtn', '#otpResendBtn', '#otpChangeNumBtn',
+  const loginButtons = ['#mobileSubmit', '#upgradeGuestBtn', '#mentorGoogleLogin', '#otpVerifyBtn', '#otpResendBtn', '#otpChangeNumBtn',
     '#continueExistingPhoneAccountBtn', '#quickPasswordBtn', '#quickFingerprintBtn', '#quickUseOtpBtn', '#quickChangeNumBtn'];
 
   function loginCopy(node, label, suffix = '') {
@@ -406,6 +425,23 @@ MG.bindEvents = function() {
       loginBusy = false;
     }
   }
+
+  MG.$('#mentorGoogleLogin')?.addEventListener('click', () => runLogin(async () => {
+    phoneError('');
+    try {
+      const bridge = window.MentorFB;
+      if (!bridge?.ready) throw Object.assign(new Error(), {code:'mentor/auth-busy'});
+      await bridge.signInWithGoogle();
+      const session = await MG.googleLearnerSession();
+      if (!session || !MG.openGoogleStudent(session)) {
+        // This branch cannot elevate a Google token to a Mentor or phone account.
+        if (bridge.auth.currentUser?.providerData?.some(p => p.providerId === 'google.com')) await bridge.auth.signOut();
+        phoneError('This Google account cannot open Student free learning. Use your mobile sign-in or choose another Google account.');
+      }
+    } catch (error) {
+      phoneError(MG.googleLoginProblem?.(error) || 'Google sign-in could not finish.');
+    }
+  }));
 
   MG.updateGuestUpgrade = function() {
     MG.$('#upgradeGuestBtn')?.classList.toggle('hidden', window.MentorFB?.auth?.currentUser?.isAnonymous !== true);

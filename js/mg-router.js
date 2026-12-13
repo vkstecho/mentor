@@ -136,6 +136,11 @@ function topicPreview(topic) {
 }
 
 function apply(route, { focus = true, retryTopic = false } = {}) {
+  if (MG.state.googleUid && !publicView(route.view)) {
+    MG.showGoogleStudentView?.(route.view);
+    return;
+  }
+  if (MG.state.googleUid) MG.$('#mentorGoogleStudentHome')?.classList.add('hidden');
   if (signedOut) {
     if (!publicView(route.view)) { MG.showVerifiedSignIn?.(); return; }
     hide('mobilePrompt', true);
@@ -245,7 +250,7 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
 }
 
 MG.navigate = function(input, replace = false) {
-  const next = normalize(signedOut && input.view === 'home' ? { view:'explore' } : input);
+  const next = normalize(signedOut && !MG.state.googleUid && input.view === 'home' ? { view:'explore' } : input);
   const url = urlFor(next);
   if (url.href !== location.href) {
     const current = read();
