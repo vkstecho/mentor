@@ -1,3 +1,15 @@
 {
-  "items": []
+  "items": [
+    {
+      "scope": "Mentor learner feedback",
+      "author": "Aadiyogi Shiv Yog Ashram",
+      "context": "AI mentoring",
+      "quote": "In two hours, I made my own personal AI bot to manage all my social media platforms.",
+      "image": "/assets/aadiyogi-shiv-yog-ashram.jpg",
+      "lastSession": "12-20",
+      "website": "aadiyogishivyog.com",
+      "websiteVerified": true,
+      "youtube": "@aadiyogishiv1"
+    }
+  ]
 }

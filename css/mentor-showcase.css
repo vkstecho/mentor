@@ -13,3 +13,54 @@
 .ms-quote blockquote { margin:.45rem 0; }
 .ms-quote > p, .ms-quote figcaption, .ms-status { font-size:.88rem; }
 .dark .ms-video, .dark .ms-quote { background:#17273b; color:#edf4fc; border-color:#4c6480; }
+
+/* One shared learner story on the landing page and Student Home. */
+#landingTestimonials, #mentorTestimonialsScroll { container-type:inline-size; }
+#landingTestimonials { margin-top:1.35rem; }
+#mentorTestimonials > h2 { font-size:1.25rem; line-height:1.35; font-weight:750; margin:0 0 .85rem; }
+.ms-story {
+  grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1fr);
+  gap:1rem; align-items:center; min-width:0; padding:1.1rem; border:1px solid #d4e0ea;
+  background:#fff; border-radius:1.15rem; color:#122745; box-shadow:0 6px 22px #12274508;
+}
+.ms-story > img {
+  width:4.5rem; height:4.9rem; border-radius:.85rem; grid-column:1; grid-row:1;
+  display:block; object-fit:cover; object-position:50% 26%;
+}
+.ms-story:has(> img) { grid-template-columns:auto minmax(0,1fr); }
+.ms-story-heading { min-width:0; line-height:1.3; }
+.ms-story-heading strong { font-size:1.1rem; font-weight:750; letter-spacing:-.02em; overflow-wrap:anywhere; }
+.ms-story-heading time { display:block; margin-top:.28rem; font-size:.88rem; font-weight:550; color:#47617a; }
+.ms-story blockquote {
+  grid-column:1/-1; margin:0; padding:0; font:600 1.17rem/1.48 system-ui,sans-serif;
+  letter-spacing:-.02em; text-wrap:pretty; overflow-wrap:anywhere; color:inherit;
+}
+.ms-story blockquote::before { content:'“'; color:#107368; }
+.ms-story blockquote::after { content:'”'; color:#107368; }
+.ms-story-links { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:.5rem; }
+.ms-story-links > * {
+  display:inline-flex; min-width:0; max-width:100%; align-items:center; justify-content:center;
+  gap:.52rem; min-height:44px; padding:.5rem .75rem; border-radius:.7rem; overflow-wrap:anywhere;
+  font:650 .9rem/1.4 system-ui,sans-serif; text-decoration:none; background:#eff5fa; color:#17385c;
+}
+.ms-story-links a:hover { text-decoration:underline; text-underline-offset:.18em; }
+.ms-story-links a:focus-visible { outline:3px solid #268295; outline-offset:2px; }
+.ms-story-links .ms-channel::before {
+  content:''; flex:none; width:1.38rem; height:.98rem; border-radius:.3rem; background:#d71925;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 16'%3E%3Cpath fill='white' d='M9 4L15 8L9 12Z'/%3E%3C/svg%3E");
+}
+.ms-story-links a.ms-site { color:#fff; background:#096b63; }
+.ms-story-links a.ms-site::after { content:'↗'; font-size:1.1rem; }
+.ms-story-links span.ms-site { color:#506277; background:none; padding-inline:0; }
+.dark .ms-story { color:#f2f6fd; background:#17273b; border-color:#415777; }
+.dark .ms-story-heading time, .dark .ms-story-links span.ms-site { color:#c3d2e3; }
+.dark .ms-story blockquote::before, .dark .ms-story blockquote::after { color:#80dfcf; }
+@container (min-width: 38rem) {
+  .ms-story { padding:clamp(1.25rem,3cqw,2rem); gap:.85rem 3.6cqw; align-content:center; }
+  .ms-story > img { width:clamp(10rem,24cqw,16rem); height:auto; aspect-ratio:45/49; grid-row:1/4; border-radius:1rem; }
+  .ms-story-heading { align-self:end; }
+  .ms-story-heading strong { font-size:1.25rem; }
+  .ms-story:has(> img) > :not(img) { grid-column:2; }
+  .ms-story blockquote { max-width:47ch; font-size:clamp(1.2rem,2.4cqw,1.85rem); line-height:1.38; text-wrap:balance; }
+  .ms-story-links { gap:1rem; align-self:start; }
+}
