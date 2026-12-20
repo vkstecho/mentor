@@ -5,7 +5,7 @@ const ist = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: '
 const platforms = { google_meet: 'Google Meet', microsoft_teams: 'Microsoft Teams', zoom: 'Zoom' };
 let panel, content, status, dashboard, dashboardAt=0, tab = 'bookings', activeId = '', seenByActor, scope;
 let selectedGroup = '', panelRequest = 0, sessionDialog;
-let listSearch = '', listLimit = 12, listScroll = 0;
+let listSearch = '', listLimit = 12, listScroll = 0, sortOrder='', focusSearch=false;
 const resourceCache = new Map();
 const el = (tag, value, classes) => {
   const node = document.createElement(tag);
@@ -428,7 +428,7 @@ function refundModal(row, reject) {
     const result=await call('manageBookingSession',{...params(row),operation:'request_refund',intent:reject ? 'reject' : 'refund'});
     if (result?.status!=='refund_pending') throw new Error(local('This refund review is already resolved. Check payment history.'));
     if (actor!==scope || window.MentorFB?.auth?.currentUser?.uid!==actor.uid) return;
-    MG.syncSessionRefundPending?.(row.id,reject ? 'reject' : 'refund');
+    MG.syncSessionRefundPending?.(row.id,reject ? 'reject' : 'refund',result.requestedAt);
     const phone = await contact;
     if (actor!==scope || window.MentorFB?.auth?.currentUser?.uid!==actor.uid) return;
     if (!phone) return {message:'Refund review opened. The student has no verified WhatsApp contact.'};
@@ -500,7 +500,9 @@ function mentorActions(host, row, detail = false) {
     const refund = action(controls,'Refund',()=>refundModal(row,false),'mw-button mw-destructive');
     refund.disabled = !ready;
   } else if (group === 'refund') {
-    action(controls,'Refund details',()=>MG.openPaymentLedger?.({status:'refund_review',search:row.paymentId}),'mw-button mw-primary');
+    action(controls,detail?'Refund details':'Review case',()=>MG.openPaymentLedger?.({
+      status:'refund_review',search:row.paymentId
+    }),'mw-button mw-primary');
   } else if (row.paymentStatus === 'refunded' || row.lifecycle === 'refunded') {
     refundReceiptAction(controls,row);
   }
@@ -778,6 +780,13 @@ function shortBooking(row) {
       const openDetails = action(title,'View session',open,'mw-session-card-link');
       openDetails.textContent = topic;
     }
+    if (mentorCategory(row)==='refund') {
+      card.classList.add('ma-refund-card');
+      const status=summary.querySelector('.v52-session-status');
+      const meta=el('div',null,'ma-refund-meta');
+      meta.append(status,MG.workspaceUi.ageLabel(MG.workspaceUi.refundTime(row)));
+      summary.replaceChildren(title,el('p',[row.studentName,'#'+row.id.slice(-6)].filter(Boolean).join(' · ')),meta);
+    }
     mentorActions(card,row);
     if (mentorCategory(row) === 'completed') action(card,'View details',open,'mw-button mw-primary');
     card.addEventListener('click',event => {
@@ -887,8 +896,100 @@ async function openPaidBookingNotification(notification) {
 }
 MG.openPaidBookingNotification = openPaidBookingNotification;
 
+function mentorList(controls) {
+  const ui=MG.workspaceUi;
+  const rows=dashboard.bookings.map(ui.bookingState);
+  const filters=[
+    ['upcoming','Upcoming',row=>mentorCategory(row)==='approved' && ['current','upcoming'].includes(category(row))],
+    ['approved','Approved',row=>mentorCategory(row)==='approved'],
+    ['needs','Booking approvals',row=>['approval','overdue'].includes(mentorCategory(row))],
+    ['approval','Awaiting approval'],['overdue','Overdue approval'],['refund','Refund pending'],
+    ['outcome','Needs review',row=>mentorCategory(row)==='approved' && category(row)==='outcome'],
+    ['payment','Payment action'],['completed','Completed'],['closed','Cancelled or refunded'],
+    ['all','All bookings',()=>true]
+  ];
+  const sets=new Map(filters.map(([key,,test])=>[key,rows.filter(test || (row=>mentorCategory(row)===key))]));
+  const tabs=[['upcoming','Upcoming',['upcoming','approved']],['needs','Needs action',['needs','approval','overdue','refund','outcome','payment']],
+    ['history','History',['completed','closed']]];
+  if (!sets.has(selectedGroup)) selectedGroup=['needs','overdue','refund','outcome','upcoming','completed','closed','payment'].find(key=>sets.get(key).length) || 'upcoming';
+  const search=el('input');
+  search.type='search';
+  search.name='booking-search';
+  search.value=listSearch;
+  search.placeholder=local('Find a booking');
+  search.setAttribute('aria-label',search.placeholder);
+  for (const attr of ['placeholder','aria-label']) window.MentorLocale?.attribute(search,attr,'Find a booking');
+  const find=el('label',null,'ma-search mw-session-search');
+  find.append(ui.icon('search'),search);
+  const switches=el('div',null,'ma-tabs mw-session-filters mw-mentor-session-filters');
+  const bar=el('div',null,'ma-filter-bar');
+  const filter=el('select'), order=el('select');
+  for (const [field,title] of [[filter,'Filter sessions'],[order,'Sort sessions']]) {
+    field.setAttribute('aria-label',local(title));
+    window.MentorLocale?.attribute(field,'aria-label',title);
+    bar.append(field);
+  }
+  for (const [key,title] of filters) {
+    const option=localeEl('option',title);
+    option.value=key;
+    option.append(' · '+sets.get(key).length);
+    filter.append(option);
+  }
+  for (const [key,title] of [['asc','Oldest first'],['desc','Newest first']]) {
+    const option=localeEl('option',title);
+    option.value=key;
+    order.append(option);
+  }
+  const body=el('div',null,'ma-session-list');
+  function select(key) {
+    selectedGroup=key;
+    activeId='';
+    listLimit=12;
+    listScroll=0;
+    sortOrder='';
+    draw();
+  }
+  function draw() {
+    for (const [key,,groups] of tabs) switches.querySelector('[data-group="'+key+'"]').setAttribute('aria-pressed',String(groups.includes(selectedGroup)));
+    filter.value=selectedGroup;
+    filter.classList.toggle('ma-amber',selectedGroup==='refund');
+    order.value=sortOrder || (['completed','closed','all'].includes(selectedGroup)?'desc':'asc');
+    const term=search.value.trim().toLocaleLowerCase();
+    const timestamp=row=>selectedGroup==='refund'?ui.refundTime(row):['approved','upcoming','outcome'].includes(selectedGroup)?appointmentWindow(row).start:row.createdAt;
+    const matches=sets.get(selectedGroup).filter(row=>!term || [row.topic,row.id,row.studentName].some(value=>String(value||'').toLocaleLowerCase().includes(term)))
+      .sort((a,b)=>{
+        const x=timestamp(a), y=timestamp(b);
+        if (!x || !y) return Number(!x)-Number(!y);
+        return order.value==='asc'?x-y:y-x;
+      });
+    body.replaceChildren(...matches.slice(0,listLimit).map(shortBooking));
+    if (!matches.length) body.append(localeEl('p','No bookings here.','mw-empty'));
+    if (matches.length>listLimit) action(body,'Show more bookings',()=>{listLimit+=12;draw();},'mw-button');
+  }
+  for (const [key,title,groups] of tabs) {
+    const control=ui.button(title,()=>select(groups.find(group=>sets.get(group).length) || groups[0]));
+    control.dataset.group=key;
+    switches.append(control);
+  }
+  filter.onchange=()=>select(filter.value);
+  order.onchange=()=>{sortOrder=order.value;draw();};
+  search.oninput=()=>{listSearch=search.value;listLimit=12;draw();};
+  controls.classList.add('ma-session-links');
+  content.append(find,switches,bar,body,controls);
+  draw();
+  if (focusSearch) { focusSearch=false; search.focus({preventScroll:true}); }
+  if (listScroll) requestAnimationFrame(()=>{if (!activeId && panel.open) window.scrollTo(0,listScroll);});
+}
 function render() {
   content.replaceChildren();
+  panel.querySelector('.ma-open-calendar')?.remove();
+  if (scope.admin && tab==='bookings') {
+    const calendar=MG.workspaceUi.button(null,()=>MG.openPricingAdmin?.('availability'),'ma-open-calendar');
+    calendar.setAttribute('aria-label',local('Availability calendar'));
+    window.MentorLocale?.attribute(calendar,'aria-label','Availability calendar');
+    calendar.append(MG.workspaceUi.icon('calendar'));
+    panel.firstElementChild.append(calendar);
+  }
   panel.querySelector('[data-session-close]').hidden=scope.admin && tab==='bookings';
   if (tab === 'confirmation' && !scope.admin) {
     const row = dashboard.bookings.find(item=>item.id===activeId);
@@ -926,19 +1027,14 @@ function render() {
     });
     return;
   }
-  const groups = scope.admin ? [
-    ['needs','Needs action'],['approved','Approved'],['completed','Completed'],
-    ['refund','Refund pending'],['closed','History']
-  ] : [
+  if (scope.admin) return mentorList(controls);
+  const groups = [
     ['upcoming','Upcoming'], ['current','In progress'], ['approval','Awaiting Mentor approval'],
     ['overdue','Overdue approval'], ['outcome',scope.admin ? 'Needs attention' : 'Other session updates'],
     ['completed','Completed'], ['payment',scope.admin ? 'Unpaid attempts and payment issues' : 'Payment action'],
     ['closed','Cancelled or refunded']
   ];
-  const groupOf = scope.admin ? row => {
-    const group = mentorCategory(row);
-    return group === 'approval' || group === 'overdue' ? 'needs' : group;
-  } : category;
+  const groupOf = category;
   const rows = dashboard.bookings;
   if (!groups.some(([id]) => id===selectedGroup)) {
     const order = ['current','upcoming','approval','overdue','payment','outcome'];
@@ -1030,7 +1126,7 @@ async function load(selected = '', countsOnly = false) {
   if (window.MentorFB.auth.currentUser?.uid !== owner.uid || MG.state.viewingAs) return null;
   scope = owner;
   const heading = document.getElementById('mentorSessionsHeading');
-  if (heading && !countsOnly) copy(heading, owner.admin ? 'Mentor Sessions' : 'Sessions');
+  if (heading && !countsOnly) copy(heading,'Sessions');
   if (!MG.workspaceUi) updateCounts(result);
   return result;
 }
@@ -1076,6 +1172,8 @@ MG.openBookingConfirmation = id => openPanel('confirmation',id);
 MG.openSessionBooking = (id = '') => MG.navigate && !MG.isRenderingMentorRoute?.()
   ? MG.navigate({ view:'sessions', booking:id }) : openPanel('bookings', id);
 MG.openMentorSessionFilter = group => {
+  listSearch=sortOrder='';
+  focusSearch=group==='all';
   selectedGroup = group;
   listLimit = 12;
   listScroll = 0;
@@ -1105,7 +1203,8 @@ function init() {
     scope = null;
     sessionDialog?.close();
     resourceCache.clear();
-    selectedGroup = listSearch = '';
+    selectedGroup = listSearch = sortOrder = '';
+    focusSearch=false;
     listLimit = 12;
     listScroll = 0;
     content.replaceChildren();

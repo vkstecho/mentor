@@ -19,7 +19,7 @@ window.addEventListener('mentor-auth-changed',()=>{
   inboxOwner=null; inboxRows=[]; inboxReady=false;
   drafts.clear(); positions.clear(); chatOpenings.clear();
 });
-let chatMode = 'active';
+let chatMode = 'active', inboxSearch;
 const isArchived = row => row.lifecycle === 'completed' || row.session?.status === 'completed' || !!state.inbox[row.id]?.closed;
 
 function inbox() {
@@ -42,29 +42,42 @@ function inbox() {
   }
   const archived = chatMode === 'archived';
   for (const control of chatFilters?.children || []) control.setAttribute('aria-pressed', String(control.dataset.mode === chatMode));
-  const conversations = eligible.filter(row => isArchived(row) === archived);
+  const term=inboxSearch?.value.trim().toLocaleLowerCase();
+  const conversations = eligible.filter(row => {
+    if (chatMode==='unread' && (isArchived(row) || !state.inbox[row.id]?.unread)) return false;
+    if (!['all','unread'].includes(chatMode) && isArchived(row)!==archived) return false;
+    return !term || [row.studentName,row.topic,row.id,state.inbox[row.id]?.last?.body].some(value=>String(value||'').toLocaleLowerCase().includes(term));
+  });
   conversations.sort((a,b) => (state.inbox[b.id]?.at || b.createdAt || 0) - (state.inbox[a.id]?.at || a.createdAt || 0));
   if (!conversations.length) {
-    inboxHost.replaceChildren(copy(node('p', null, 'mw-empty'), inboxReady ? (archived ? 'No archived booking chats.' : 'No active booking chats.') : 'Loading conversations…'));
+    inboxHost.replaceChildren(copy(node('p', null, 'mw-empty'), inboxReady ? (term || chatMode==='unread' ? 'No matching conversations.' : archived ? 'No archived booking chats.' : 'No active booking chats.') : 'Loading conversations…'));
     return;
   }
   inboxHost.replaceChildren(...conversations.map(original => {
     const row = ui.bookingState?.(original) || original;
     const item = state.inbox[row.id];
-    const unread = !archived && Number(item?.unread) > 0;
+    const readOnly=isArchived(row);
+    const unread = !readOnly && Number(item?.unread) > 0;
     const entry = button(null, () => MG.openBookingChat(row), 'mw-line mw-chat-entry' + (unread ? ' mw-unread' : ''));
     const name = state.owner.admin ? row.studentName || 'Student' : 'Mentor';
     const initials = node('span',name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase(),'mw-chat-avatar');
     initials.setAttribute('aria-hidden','true');
     const detail = node('div');
     const bookingLabel = row.refundRequest?.status === 'pending' ? 'Refund pending'
-      : archived ? 'Completed' : row.status === 'approved' ? 'Confirmed' : 'Awaiting approval';
-    detail.append(node('strong', name + ' · ' + row.topic), node('p', item?.last?.body || label(archived ? 'Read-only history' : 'Start the conversation')),
-      node('small', interval(row) + ' · ' + label(bookingLabel)));
+      : readOnly ? 'Completed' : row.status === 'approved' ? 'Confirmed' : 'Awaiting approval';
+    const title=node('strong',name);
+    const preview=node('p',item?.last?.body);
+    if (!item?.last?.body) copy(preview,readOnly?'Read-only history':'Start the conversation');
+    const subtitle=node('small');
+    if (state.owner.admin && row.topic) subtitle.append(row.topic+' · ');
+    subtitle.append(interval(row)+' · ',copy(node('span'),bookingLabel));
+    detail.append(title,preview,subtitle);
     entry.append(initials,detail);
     const meta = node('div', null, 'mw-chat-entry-meta');
     if (item?.last && item.at) {
-      const stamp = node('small', messageTime.format(item.at));
+      const sameDay=day.format(item.at)===day.format(Date.now());
+      const stamp=node('small',sameDay || !state.owner.admin ? messageTime.format(item.at) :
+        new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short'}).format(item.at));
       stamp.title = time(item.at);
       meta.append(stamp);
     }
@@ -81,12 +94,13 @@ MG.refreshWorkspaceChatInbox = inbox;
 MG.openWorkspaceChats = (bookingId = '', mode = 'active') => {
   const owner=state.owner;
   if (!owner) return;
-  const host = openPanel('chats', owner.admin ? 'Inbox' : 'Messages', 'Verified bookings');
+  const host = openPanel('chats', owner.admin ? 'Inbox' : 'Messages', owner.admin?'':'Verified bookings');
   if (!host) return;
   if (inboxOwner!==owner) { inboxOwner=owner; inboxRows=[]; inboxReady=false; }
   state.chatError=null;
   requestedChat = typeof bookingId === 'string' ? bookingId : '';
-  chatMode = mode;
+  chatMode = owner.admin && mode==='active' ? 'all' : mode;
+  inboxSearch=null;
   const routeRow = pendingChatRoute?.owner === owner && pendingChatRoute.row.id === requestedChat ? pendingChatRoute.row : null;
   pendingChatRoute = null;
   const selected = requestedChat && (routeRow || (inboxReady ? inboxRows : state.bookings).find(row => row.id === requestedChat));
@@ -96,14 +110,26 @@ MG.openWorkspaceChats = (bookingId = '', mode = 'active') => {
     return;
   }
   chatFilters = node('div', null, 'mw-actions mw-chat-filters');
-  for (const [value,title] of [['active','Active chats'],['archived','Archived chats']]) {
+  if (owner.admin) {
+    const search=node('label',null,'ma-search');
+    inboxSearch=node('input');
+    inboxSearch.type='search';
+    inboxSearch.placeholder=label('Search messages');
+    inboxSearch.setAttribute('aria-label',inboxSearch.placeholder);
+    for (const attr of ['placeholder','aria-label']) window.MentorLocale?.attribute(inboxSearch,attr,'Search messages');
+    inboxSearch.addEventListener('input',inbox);
+    search.append(ui.icon('search'),inboxSearch);
+    host.append(search);
+  }
+  const filters=owner.admin ? [['all','All'],['unread','Unread'],['archived','Archived']] : [['active','Active chats'],['archived','Archived chats']];
+  for (const [value,title] of filters) {
     const control = button(title, () => { chatMode = value; requestedChat = ''; inbox(); });
     control.dataset.mode = value;
     chatFilters.append(control);
   }
-  inboxHost = node('div');
-  if (owner.admin) chatFilters.append(button('Enquiries',()=>MG.openStudentsEnquiries?.('', 'enquiries')));
+  inboxHost = node('div',null,owner.admin?'ma-conversations':'');
   host.append(chatFilters,inboxHost);
+  if (owner.admin) host.append(button('Enquiries',()=>MG.navigate({view:'enquiries'}),'mw-button ma-inbox-enquiries'));
   const target=inboxHost;
   inbox();
   void ui.sessionList(requestedChat).then(result=>{

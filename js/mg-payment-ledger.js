@@ -50,14 +50,20 @@ const refs = row => {
 MG.renderWorkspaceReferences = refs;
 function record(row, refresh, allowActions) {
   const card = node('article', null, 'mw-ledger-row');
+  card.dataset.state=row.status;
   const left = node('div');
-  left.append(node('h3', row.topic || local(row.source === 'refund' ? 'Refund case' : (row.productType === 'subscription' ? 'Subscription' : 'Payment'))),
+  const dated=(key,value)=>{
+    const info=translated('p',key);
+    info.append(' · '+value);
+    return info;
+  };
+  left.append(row.topic ? node('h3',row.topic) : translated('h3',row.source==='refund'?'Refund case':row.productType==='subscription'?'Subscription':'Payment'),
     node('p', [row.studentName, row.phone && '+91 ' + row.phone, row.track && (MG.TRACKS?.[row.track]?.name || row.track),
       row.hours && MG.formatBookingDuration(row.hours)].filter(Boolean).join(' · ')),
-    node('p', (row.source === 'booking' ? 'Booking created · ' : row.source === 'razorpay' ? 'Captured · ' : 'Recorded · ') + time(row.at)));
-  if (row.source !== 'booking' && row.bookingCreatedAt) left.append(node('p', 'Booking created · ' + time(row.bookingCreatedAt)));
-  if (row.appointmentStart) left.append(node('p', 'Appointment · ' + MG.formatAppointment(row.appointmentStart, row.appointmentEnd)));
-  if (row.refundedAt) left.append(node('p', local('Refund registered') + ' · ' + time(row.refundedAt)));
+    dated(row.source==='booking'?'Booking created':row.source==='razorpay'?'Captured':'Recorded',time(row.at)));
+  if (row.source !== 'booking' && row.bookingCreatedAt) left.append(dated('Booking created',time(row.bookingCreatedAt)));
+  if (row.appointmentStart) left.append(dated('Appointment',MG.formatAppointment(row.appointmentStart, row.appointmentEnd)));
+  if (row.refundedAt) left.append(dated('Refund registered',time(row.refundedAt)));
   const amount = node('div', null, 'mw-ledger-amount');
   amount.append(node('strong', money(row.amountPaise)), translated('span', statuses[row.status] || row.status, 'mw-status'), translated('small', source[row.source]));
   card.append(left, amount);
@@ -136,7 +142,7 @@ MG.openPaymentLedger = function(options = {}) {
     return MG.openStudentWorkspacePreview(MG.state.viewingAs);
   }
   const admin = Boolean(state.owner?.admin);
-  const panel = openPanel('ledger', 'Payments', admin ? 'Verified transactions, booking attempts and historical claims' : 'Your transactions and receipts');
+  const panel = openPanel('ledger', 'Payments', admin ? '' : 'Your transactions and receipts');
   if (!panel) return;
   const form = node('form', null, 'mw-filters');
   const search = input('search', options.search);
@@ -161,8 +167,33 @@ MG.openPaymentLedger = function(options = {}) {
   });
   form.append(field('Search',search),field('From (IST)',from),field('Through (IST)',to),field('Status',status),submit,exportButton);
   const host = node('div');
-  panel.append(form, exportStatus);
-  if (!admin) subscription(panel);
+  let period;
+  if (admin) {
+    period=node('select',null,'ma-period');
+    period.setAttribute('aria-label',local('Payment period'));
+    locale?.attribute(period,'aria-label','Payment period');
+    for (const [value,name] of [['30','Last 30 days'],['month','This month'],['today','Today'],['custom','Custom dates']]) {
+      const option=translated('option',name);
+      option.value=value;
+      period.append(option);
+    }
+    const tools=node('details',null,'ma-tools');
+    tools.open=Boolean(options.search || options.status || options.from || options.to);
+    if (tools.open) period.value='custom';
+    tools.append(translated('summary','Filters and export'),form);
+    period.addEventListener('change',()=>{
+      if (period.value==='custom') {tools.open=true;from.focus();return;}
+      const today=day.format(Date.now());
+      from.value=period.value==='month'?today.slice(0,8)+'01':period.value==='today'?today:day.format(Date.now()-29*86400000);
+      to.value=today;
+      form.requestSubmit();
+    });
+    for (const input of [from,to]) input.addEventListener('change',()=>{period.value='custom';});
+    panel.append(period,tools,exportStatus);
+  } else {
+    panel.append(form,exportStatus);
+    subscription(panel);
+  }
   panel.append(host);
   let page = 0, request = 0, filter = data(), active;
   const owner=state.owner;
@@ -181,13 +212,22 @@ MG.openPaymentLedger = function(options = {}) {
       if (sequence!==request || !host.isConnected || !ui.matches(owner)) return;
       host.replaceChildren();
       if (admin) {
-        const grid = node('div', null, 'mw-metrics mw-ledger-metrics');
-        for (const [label, value] of [['Verified payments',money(result.summary.verifiedPaise)],['Awaiting approval',result.summary.awaitingApproval],
-          ['Verification pending',result.summary.verifying],['Failed / unpaid',result.summary.unpaid],
-          ['Refund review',result.summary.refundReview],['Refunded',result.summary.refunded]]) {
-          const item = node('div', null, 'mw-metric'); item.append(translated('span',label),node('strong',value)); grid.append(item);
+        const grid = node('div', null, 'ma-totals');
+        const breakdown = node('details',null,'ma-tools');
+        const extra=node('div',null,'mw-metrics mw-ledger-metrics');
+        breakdown.append(translated('summary','Payment breakdown'),extra);
+        if (result.summary) {
+          for (const [label,value] of [['Collected',money(result.summary.verifiedPaise)],['Pending refunds',result.summary.refundReview],
+            ['Awaiting approval',result.summary.awaitingApproval],['Verification pending',result.summary.verifying],
+            ['Failed / unpaid',result.summary.unpaid],['Refunded',result.summary.refunded]]) {
+            const item = node('div', null, 'mw-metric');
+            item.append(translated('span',label),node('strong',value ?? '—'));
+            (grid.children.length<2?grid:extra).append(item);
+          }
+          host.append(grid,breakdown);
+          if (filter.status) host.append(translated('p','Totals include all payment states for the selected dates and search.','ma-scope'));
         }
-        host.append(grid);
+        host.append(translated('h3','Transactions','ma-subheading'));
       }
       if (!result.records.length) host.append(translated('p', 'No payments match these filters.', 'mw-empty'));
       else host.append(...result.records.map(row => record(row, load, true)));

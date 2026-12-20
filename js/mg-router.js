@@ -1,6 +1,6 @@
 (function (MG) {
 'use strict';
-const routes = new Set(['home', 'explore', 'track', 'topic', 'book', 'confirmation', 'sessions', 'chats', 'profile', 'payments', 'students', 'learning', 'lesson']);
+const routes = new Set(['home', 'explore', 'track', 'topic', 'book', 'confirmation', 'sessions', 'chats', 'profile', 'payments', 'students', 'enquiries', 'content', 'learning', 'lesson']);
 const routeKeys = ['view', 'track', 'topic', 'book', 'fastbook', 'booking', 'lesson', 'goal', 'format'];
 const byId = id => document.getElementById(id);
 const hide = (id, hidden) => byId(id)?.classList.toggle('hidden', hidden);
@@ -58,7 +58,7 @@ function position(id, token) {
 const catalogueTrack = value => value === 'packaging' ? 'sectionPackaging' : 'sectionCareer';
 const category = value => value === 'packaging' ? 'packaging' : 'career';
 const panelId = view => ({ sessions:'mentorSessionsDialog', confirmation:'mentorSessionsDialog', chats:'mentorWorkspaceDialog',
-  payments:'mentorWorkspaceDialog', students:'mentorWorkspaceDialog', profile:MG.openWorkspaceSettings ? 'mentorWorkspaceDialog' : 'profileModal' })[view];
+  payments:'mentorWorkspaceDialog', students:'mentorWorkspaceDialog', enquiries:'mentorWorkspaceDialog', content:'mentorWorkspaceDialog', profile:MG.openWorkspaceSettings ? 'mentorWorkspaceDialog' : 'profileModal' })[view];
 const publicView = view => ['track','topic','explore','lesson'].includes(view);
 let signedOut = false;
 
@@ -237,8 +237,8 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
     } else if (route.view === 'profile') {
       if (MG.openWorkspaceSettings) MG.openWorkspaceSettings();
       else if (!byId('profileModal')) MG.openProfileModal?.();
-    } else if (route.view === 'students') {
-      if (MG.state.isMentor || MG.workspaceUi?.state.owner?.admin) MG.openStudentsEnquiries?.();
+    } else if (['students','enquiries','content'].includes(route.view)) {
+      if (MG.state.isMentor || MG.workspaceUi?.state.owner?.admin) MG.openStudentsEnquiries?.('',route.view);
       else MG.openWorkspaceSettings?.();
     } else if (route.view === 'payments') {
       MG.openPaymentLedger?.();
@@ -246,6 +246,9 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
       position('mentorDashboard', token);
     }
     MG.updateActiveRoute?.(route.view);
+    if (focus && MG.workspaceUi?.state.owner?.admin && panelId(route.view) && route.view !== previous?.view) {
+      window.scrollTo({top:0,behavior:'instant'});
+    }
   } finally { rendering = false; }
 }
 

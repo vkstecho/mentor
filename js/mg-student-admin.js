@@ -3,7 +3,10 @@
 const api=(name,data={})=>window.MentorFB.callSecure(name,data,window.MentorFB.auth.currentUser?.uid);
 const text=s=>window.MentorLocale?.text(s) || s;
 const el=(tag,value,cls)=>{
-  const item=document.createElement(tag); if(value) item.textContent=text(value); if(cls) item.className=cls; return item;
+  const item=document.createElement(tag);
+  if (value) item.append(window.MentorLocale?.label(value) || text(value));
+  if (cls) item.className=cls;
+  return item;
 };
 const raw=(tag,value,cls)=>{ const item=el(tag,null,cls); item.textContent=value ?? ''; return item; };
 const button=(label,action,primary=false)=>{
@@ -23,7 +26,7 @@ function field(host,title,{kind='text',values=[],defaultValue='',required=false,
   if (control.tagName==='INPUT') control.type=kind;
   if (control.tagName==='SELECT') values.forEach(option=>{
     const [value,caption]=Array.isArray(option)?option:[option,option];
-    control.append(new Option(text(caption),value));
+    const item=el('option',caption); item.value=value; control.append(item);
   });
   else control.maxLength=max;
   control.required=required;
@@ -69,10 +72,29 @@ MG.openStudentsEnquiries = (initialId='',section='')=>{
   const ui=MG.workspaceUi;
   if (!ui?.state.owner?.admin || MG.state.viewingAs) return;
   const owner=ui.state.owner.uid;
-  const body=ui.openPanel('students','Students & Enquiries','Student learning, bookings and follow-up');
+  const area=initialId?'enquiries':section || 'students';
+  const body=ui.openPanel(area,({enquiries:'Enquiries',content:'Learning content'})[area] || 'Students');
   if(!body) return;
-  const tabs=el('div',null,'mw-actions'), page=el('div',null,'ml-stack');
-  body.append(tabs,page);
+  const page=el('div',null,'ml-stack ma-directory');
+  body.append(page);
+  const tabs=(items,handler)=>{
+    const host=el('div',null,'ma-tabs');
+    for(const [key,label] of items) {
+      const control=button(label,()=>{
+        for (const sibling of host.children) sibling.setAttribute('aria-pressed',String(sibling===control));
+        handler(key);
+      });
+      control.setAttribute('aria-pressed',String(!host.childElementCount));
+      control.dataset.filter=key;
+      host.append(control);
+    }
+    return host;
+  };
+  const reveal=host=>{
+    host.tabIndex=-1;
+    host.focus({preventScroll:true});
+    host.scrollIntoView({block:'start'});
+  };
   const signed=()=>ui.state.owner?.uid===owner && ui.state.owner.admin && !MG.state.viewingAs;
   let tabRequest=0;
   const requestCurrent=()=>{ const token=++tabRequest, sequence=++panelToken; return ()=>signed() && token===tabRequest && sequence===panelToken && page.isConnected; };
@@ -80,15 +102,68 @@ MG.openStudentsEnquiries = (initialId='',section='')=>{
     try { await fn(); }
     catch(error){ if(signed() && host.isConnected) announce(host,MG.workspaceUi?.message?.(error) || 'This request could not be completed.'); }
   };
-  tabs.append(button('Students',()=>students()),button('Enquiries',()=>enquiries()),button('Learning content',()=>content()));
-  publicShare(tabs);
+
   ui.onClose(()=>{++panelToken;});
 
   function students() {
-    requestCurrent(); page.replaceChildren(el('h2','Student directory'));
-    const form=el('form',null,'ml-admin-form'), rows=el('div',null,'ml-grid'), status=el('div');
+    requestCurrent(); page.replaceChildren();
+    const form=el('form',null,'ma-directory-search'), rows=el('div',null,'ml-grid ma-learners'), status=el('div',null,'ma-scope');
     status.setAttribute('role','status');
-    const search=field(form,'Search name, mobile, company or designation',{kind:'search',max:120});
+    const search=field(form,'',{kind:'search',max:120});
+    search.placeholder=text('Search learner or booking');
+    search.setAttribute('aria-label',search.placeholder);
+    for (const attr of ['placeholder','aria-label']) window.MentorLocale?.attribute(search,attr,'Search learner or booking');
+    search.parentElement.className='ma-search';
+    search.parentElement.prepend(ui.icon('search'));
+    const bookings=el('div',null,'ml-stack');
+    let activeOnly=false, currentPage=[];
+    const active=row=>['approved','approval','overdue'].includes(MG.mentorSessionGroup(row));
+    const modes=tabs([['all','All'],['active','Active']],key=>{activeOnly=key==='active'; if(!submit.disabled) draw();});
+    const activeButton=modes.lastElementChild;
+    activeButton.title=text('Active bookings in loaded sessions');
+    window.MentorLocale?.attribute(activeButton,'title','Active bookings in loaded sessions');
+    function draw() {
+      const queue=ui.loadedBookings();
+      activeButton.disabled=!queue;
+      const result=[];
+      for (const row of currentPage) {
+        const history=(queue || []).filter(item=>item.uid && item.uid===row.id);
+        const ongoing=history.some(active);
+        if (activeOnly && !ongoing) continue;
+        const title=row.name || text(row.recordType==='legacy'?'Legacy record':'Registered student');
+        const line=button('',()=>{ studentDetail(row); reveal(page); });
+        line.className='ma-learner';
+        const initials=title.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
+        const copy=el('span',null,'ma-learner-info');
+        copy.append(raw('strong',title));
+        if (history.length) {
+          const total=raw('span',history.length+' ');
+          total.append(el('span',history.length===1?'session':'sessions'));
+          copy.append(total);
+        } else if (row.designation || row.company) copy.append(raw('span',row.designation || row.company));
+        else copy.append(el('span',row.recordType==='legacy'?'Legacy record':'Registered student'));
+        const next=history.some(item=>MG.mentorSessionGroup(item)==='approved' && (item.appointment?.startsAt || item.appointmentStart)>Date.now());
+        if (next || ongoing) copy.append(el('span',next?'Next session':'Active',next?'ma-pill ma-amber':'ma-pill'));
+        line.append(raw('span',initials,'ma-avatar'),copy,ui.icon('next'));
+        result.push(line);
+      }
+      rows.replaceChildren(...result);
+      status.replaceChildren(raw('span',result.length+' '),el('span','learners on this page'),raw('span',' · '),el('span',queue?'Loaded sessions':'Session details unavailable'));
+      if (!result.length) status.append(el('p',more.hidden?'No students match these filters.':'No matches in the records checked so far on this page. Continue searching.'));
+    }
+    function matchBookings() {
+      const q=search.value.trim().replace(/^#/,'').toLowerCase();
+      bookings.replaceChildren();
+      if (!q) return;
+      const matches=(ui.loadedBookings() || []).filter(row=>row.id.toLowerCase().includes(q)).slice(0,5);
+      if (matches.length) bookings.append(el('small','Loaded sessions'));
+      for(const item of matches) {
+        const link=button('',()=>MG.openSessionBooking(item.id));
+        link.textContent=[item.studentName,item.topic,'#'+item.id.slice(-6)].filter(Boolean).join(' · ');
+        bookings.append(link);
+      }
+    }
+    search.addEventListener('input',matchBookings);
     const advanced=el('details',null,'mw-directory-filters');
     advanced.append(el('summary','Advanced filters'));
     form.append(advanced);
@@ -101,7 +176,11 @@ MG.openStudentsEnquiries = (initialId='',section='')=>{
       through:field(advanced,'Registration through (IST)',{kind:'date'})
     };
     const submit=el('button','Search students','mw-button mw-primary'); submit.type='submit';
-    form.append(submit);
+    submit.replaceChildren(ui.icon('arrow'));
+    submit.setAttribute('aria-label',text('Search students'));
+    window.MentorLocale?.attribute(submit,'aria-label','Search students');
+    form.insertBefore(submit,advanced);
+    advanced.append(el('p','Search name, mobile, company or designation'));
     const paging=el('div',null,'mw-actions');
     const previous=button('Previous page',()=>load(pageNumber-1));
     const more=button('Next page',()=>load(pageNumber+1));
@@ -145,12 +224,20 @@ MG.openStudentsEnquiries = (initialId='',section='')=>{
         }
       } finally { exportButton.disabled=false; }
     }));
-    page.append(form,exportButton,stats,status,rows,paging);
+    const tools=el('details',null,'ma-tools');
+    tools.append(el('summary','Directory tools'),exportButton,stats,button('Enquiries',()=>MG.navigate({view:'enquiries'})),
+      button('Learning content',()=>MG.navigate({view:'content'})));
+    publicShare(tools);
+    page.append(form,bookings,modes,status,rows,paging,tools);
+    if (!ui.loadedBookings()) void ui.sessionList().then(()=>{
+      if (signed() && page.contains(rows) && currentPage.length) { draw(); matchBookings(); }
+    }).catch(()=>{});
     let cursors=[''], pageNumber=0, filters=valued(fields);
     async function load(index) {
       if (typeof cursors[index]!=='string') return;
       const current=requestCurrent();
       submit.disabled=previous.disabled=more.disabled=true;
+      for (const option of modes.children) option.disabled=true;
       rows.classList.add('mentor-directory-load');
       rows.setAttribute('aria-busy','true');
       status.setAttribute('role','status');
@@ -161,31 +248,25 @@ MG.openStudentsEnquiries = (initialId='',section='')=>{
         pageNumber=index;
         cursors=cursors.slice(0,index+1);
         if (response.next) cursors.push(response.next);
-        const found=response.rows.length;
-        rows.replaceChildren(...response.rows.map(row=>line(row.name || text(row.recordType==='legacy'?'Legacy record':'Registered student'),
-          [row.recordType==='legacy'?text('Legacy record'):null,row.mobile,row.company,row.designation].filter(Boolean).join(' · '),
-          button('Student details',()=>studentDetail(row)))));
+        currentPage=response.rows;
         previous.hidden=index===0;
         more.hidden=!response.next;
-        more.textContent=text(found?'Next page':'Continue searching');
-        status.replaceChildren(
-          raw('p',text('Page')+' '+(index+1)+' · '+found+' '+text('matches on this page')),
-          el('p',response.next
-            ? (found?'More records are available.':'No matches in the records checked so far on this page. Continue searching.')
-            : (index===0 && !found?'No students match these filters.':'End of results for these filters.'))
-        );
+        ui.copy(more,currentPage.length?'Next page':'Continue searching');
+        draw();
       } catch(error) {
         if(current()) status.replaceChildren(el('p',ui.message?.(error) || 'Could not load the student directory.'),button('Try again',()=>load(index)));
       } finally {
         if(current()) {
           submit.disabled=previous.disabled=more.disabled=false;
+          modes.firstElementChild.disabled=false;
+          activeButton.disabled=!ui.loadedBookings();
           rows.setAttribute("aria-busy","false");
         }
       }
     }
     form.addEventListener('submit',e=>{
       e.preventDefault();
-      filters=valued(fields); cursors=['']; pageNumber=0;
+      filters=valued(fields); cursors=['']; pageNumber=0; currentPage=[]; matchBookings();
       previous.hidden=more.hidden=true; rows.replaceChildren();
       void load(0);
     });
@@ -213,10 +294,39 @@ MG.openStudentsEnquiries = (initialId='',section='')=>{
     }).finally(()=>{ if(current() && loading.isConnected) loading.replaceWith(button('Try again',()=>studentDetail(row))); });
   }
   function enquiries(selected='') {
-    requestCurrent(); page.replaceChildren(el('h2','Enquiry inbox'));
-    const header=el('div',null,'mw-actions'), rows=el('div',null,'ml-stack'), detail=el('section',null,'ml-stack');
+    requestCurrent(); page.replaceChildren();
+    if (area==='students') {
+      ui.copy(ui.id('mentorWorkspaceTitle'),'Enquiries');
+      page.append(button('Back to Students',()=>MG.navigate({view:'students'})));
+    }
+    const header=el('details',null,'ma-tools'), rows=el('div',null,'ml-stack'), detail=el('section',null,'ml-stack ma-editor');
+    header.append(el('summary','Enquiry tools'));
+    publicShare(header);
     const filter=field(header,'Enquiry status',{values:[['','All'],...states]});
-    let cursor=null;
+    let cursor=null, mode='', records=[];
+    const modes=tabs([['','All'],['New','New'],['follow','Follow-up'],['Closed','Closed']],key=>{
+      if (key!==mode || selected) {
+        mode=key; filter.value=key==='follow'?'':key; selected=''; detail.replaceChildren(); load();
+      }
+    });
+    detail.addEventListener('enquiry-updated',event=>{
+      const updated=event.detail;
+      records=records.map(item=>item.id===updated.id?updated:item).filter(item=>!filter.value || item.status===filter.value);
+      draw();
+    });
+    function draw() {
+      rows.replaceChildren();
+      for (const row of records) {
+        if (mode==='follow' && !['Contacted','Need More Information','Session Recommended'].includes(row.status)) continue;
+        const card=el('article',null,'ma-enquiry');
+        const open=button('Open enquiry',()=>{
+          editEnquiry(row,detail);reveal(detail);
+        },true);
+        card.append(raw('h3',row.area || row.name),raw('p',[row.name,ist(row.createdAt)].join(' · ')),el('span',row.status,'ma-pill'),open);
+        rows.append(card);
+      }
+      if (!rows.childElementCount) rows.append(el('p',cursor?'No matches in the records checked so far on this page. Continue searching.':'There are no enquiries in this view.'));
+    }
     const more=button('Next page',()=>load(cursor)); more.hidden=true;
     const purge=button('Purge expired enquiries',()=>run(async()=>{
       if(!window.confirm(text('Permanently remove expired enquiries?'))) return;
@@ -224,21 +334,30 @@ MG.openStudentsEnquiries = (initialId='',section='')=>{
       if(signed() && page.contains(purge)) announce(page,text('Expired enquiries removed')+' · '+result.count);
     }));
     header.append(purge);
-    page.append(header, rows,more,detail);
+    page.append(modes,rows,more,detail,header);
     const load=(after='')=>{
       const current=requestCurrent(); more.disabled=true;
+      rows.replaceChildren(el('p','Loading…','mw-loading'));
       run(async()=>{
-        const response=await api('listMentorEnquiries',{cursor:after,status:filter.value,...(selected?{id:selected}:{})});
+        let response;
+        try { response=await api('listMentorEnquiries',{cursor:after,status:filter.value,...(selected?{id:selected}:{})}); }
+        catch(error) {
+          if(current()) {rows.replaceChildren(button('Try again',()=>load(after)));more.hidden=true;announce(rows,ui.message(error));}
+          return;
+        }
         if(!current()) return;
         more.disabled=false; cursor=response.next; more.hidden=!cursor;
-        rows.replaceChildren(...response.rows.map(row=>line(row.name+' · '+row.status,[row.id,ist(row.createdAt),row.acquisitionSource].join(' · '),
-          button('Open enquiry',()=>editEnquiry(row,detail)))));
-        const match=selected && response.rows.find(row=>row.id===selected);
-        if(match) editEnquiry(match,detail);
-        if(!response.rows.length) rows.append(el('p','There are no enquiries in this view.'));
+        records=response.rows;
+        draw();
+        const match=selected && records.find(row=>row.id===selected);
+        if(match) {editEnquiry(match,detail);reveal(detail);}
       });
     };
-    filter.addEventListener('change',()=>{ selected=''; detail.replaceChildren(); load(); });
+    filter.addEventListener('change',()=>{
+      selected=''; mode=filter.value; detail.replaceChildren();
+      for (const item of modes.children) item.setAttribute('aria-pressed',String(item.dataset.filter===mode));
+      load();
+    });
     load();
   }
   function editEnquiry(row,host) {
@@ -285,6 +404,7 @@ MG.openStudentsEnquiries = (initialId='',section='')=>{
           const result=await api('updateMentorEnquiry',{id:row.id,status:state.value,note:follow.value,
             topicId:topic.value,hours:Number(duration.value),slots:[...proposed]});
           if(!signed() || !host.contains(form)) return;
+          host.dispatchEvent(new CustomEvent('enquiry-updated',{detail:result.row}));
           editEnquiry(result.row,host);
           announce(host,'Enquiry updated.');
           if(result.recommendationToken) {
@@ -300,13 +420,29 @@ MG.openStudentsEnquiries = (initialId='',section='')=>{
     });
   }
   function content() {
-    const current=requestCurrent(); page.replaceChildren(el('h2','Learning content'));
-    const list=el('div',null,'ml-grid'), editor=el('div'); page.append(button('Add learning resource',()=>editContent({},editor,content)),list,editor);
+    const current=requestCurrent(); page.replaceChildren();
+    const list=el('div',null,'ml-stack ma-resources'), editor=el('div',null,'ma-editor');
+    let mode='published',records;
+    const modes=tabs([['published','Published'],['draft','Drafts']],key=>{mode=key;draw();});
+    page.append(modes,list,button('Add learning resource',()=>{editContent({},editor,content);reveal(editor);}),editor);
+    function draw() {
+      if (!records) return;
+      list.replaceChildren();
+      for(const row of records.filter(row=>row.state===mode)) {
+        const entry=button('',()=>{editContent(row,editor,content);reveal(editor);});
+        entry.className='ma-resource';
+        const label=el('span');
+        label.append(raw('strong',row.title),el('small',row.kind),raw('small',' · '),el('small',row.audience));
+        entry.append(ui.icon(({practice:'practice',video:'video',download:'file'})[row.kind]||'book'),label,ui.icon('next'));
+        list.append(entry);
+      }
+      if (!list.childElementCount) list.append(el('p','No resources in this view.','mw-empty'));
+    }
+    list.append(el('p','Loading…','mw-loading'));
     run(async()=>{
-      const {rows}=await api('listMentorLearningContent');
+      const {rows}=await api('listMentorLearningContent').catch(error=>{ if(current()) list.replaceChildren(button('Try again',content)); throw error; });
       if(!current()) return;
-      list.replaceChildren(...rows.map(row=>line(row.title,[row.kind,row.state,row.audience,row.topicId].join(' · '),
-        button('Edit',()=>editContent(row,editor,content)))));
+      records=rows;draw();
     });
   }
   function editContent(row,host,reload) {

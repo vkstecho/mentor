@@ -1,6 +1,86 @@
 (function (window, document) {
 'use strict';
 const hi = {
+  "Loaded sessions": "लोड हुए सत्र",
+  "Open Sessions to check": "सत्र खोलकर जाँचें",
+  "Session outcomes and rescheduling": "सत्र के नतीजे और समय में बदलाव",
+  "Booking created": "बुकिंग बनी",
+  "Captured": "भुगतान मिला",
+  "Recorded": "दर्ज हुआ",
+  "Appointment": "अपॉइंटमेंट",
+  "Appointments": "अपॉइंटमेंट",
+  "Upcoming appointments": "आगामी अपॉइंटमेंट",
+  "No upcoming appointments.": "कोई आगामी अपॉइंटमेंट नहीं है।",
+  "Checkout reservation settings": "भुगतान के दौरान समय रोकने की सेटिंग",
+  "Morning": "सुबह",
+  "Afternoon": "दोपहर",
+  "Evening": "शाम",
+  "Mon": "सोम",
+  "Tue": "मंगल",
+  "Wed": "बुध",
+  "Thu": "गुरु",
+  "Fri": "शुक्र",
+  "Sat": "शनि",
+  "Sun": "रवि",
+  "Upcoming time off": "आगामी अवकाश",
+  "No upcoming time off.": "कोई आगामी अवकाश नहीं है।",
+  "Unavailable": "उपलब्ध नहीं",
+  "Active bookings in loaded sessions": "लोड हुए सत्रों में सक्रिय बुकिंग",
+  "Next session": "अगला सत्र",
+  "Booking approvals": "बुकिंग मंज़ूरी",
+  "Oldest": "सबसे पुराना",
+  "Unread alerts": "बिना पढ़ी सूचनाएँ",
+  "Quick actions": "त्वरित विकल्प",
+  "Calendar": "कैलेंडर",
+  "day": "दिन",
+  "days": "दिन",
+  "Under 1 day": "एक दिन से कम",
+  "Date unavailable": "तारीख उपलब्ध नहीं",
+  "Approvals and refunds in loaded sessions": "लोड हुए सत्रों की मंज़ूरी और रिफंड",
+  "Weekly hours": "साप्ताहिक समय",
+  "Review case": "मामला देखें",
+  "All bookings": "सभी बुकिंग",
+  "Sort sessions": "सत्रों का क्रम",
+  "Oldest first": "पुराने पहले",
+  "Newest first": "नए पहले",
+  "No matching conversations.": "कोई मिलती-जुलती बातचीत नहीं मिली।",
+  "Search messages": "संदेश खोजें",
+  "Archived": "पुराने",
+  "Search learner or booking": "विद्यार्थी या बुकिंग खोजें",
+  "Active": "सक्रिय",
+  "session": "सत्र",
+  "sessions": "सत्र",
+  "learners on this page": "विद्यार्थी इस पेज पर",
+  "Session details unavailable": "सत्रों का विवरण उपलब्ध नहीं",
+  "Directory tools": "सूची के विकल्प",
+  "Enquiry tools": "पूछताछ के विकल्प",
+  "Follow-up": "फ़ॉलो-अप",
+  "Published": "प्रकाशित",
+  "Drafts": "ड्राफ़्ट",
+  "No resources in this view.": "इस सूची में कोई सामग्री नहीं है।",
+  "This month": "इस महीने",
+  "Last 30 days": "पिछले 30 दिन",
+  "Payment period": "भुगतान की अवधि",
+  "Filters and export": "फ़िल्टर और निर्यात",
+  "Payment breakdown": "भुगतान का विवरण",
+  "Collected": "प्राप्त राशि",
+  "Pending refunds": "लंबित रिफंड",
+  "Totals include all payment states for the selected dates and search.": "चुनी गई अवधि और खोज के योग में सभी भुगतान स्थितियाँ शामिल हैं।",
+  "Transactions": "लेन-देन",
+  "Custom dates": "तारीखें चुनें",
+  "Mentoring session": "मार्गदर्शन सत्र",
+  "All": "सभी",
+  "Availability": "उपलब्धता",
+  "Preferences": "प्राथमिकताएँ",
+  "Account": "खाता",
+  "Appearance": "रंग-रूप",
+  "video": "वीडियो",
+  "notes": "नोट्स",
+  "practice": "अभ्यास",
+  "download": "डाउनलोड",
+  "free": "निःशुल्क",
+  "paid": "सशुल्क",
+  "Failed / unpaid": "विफल / बकाया",
   "Needs action":"कार्रवाई ज़रूरी",
   "History":"इतिहास",
   "Confirm the replacement appointment before marking this session complete.":"सत्र पूरा दर्ज करने से पहले नए समय की पुष्टि करें।",
@@ -212,7 +292,7 @@ const hi = {
   "Needs review":"समीक्षा के लिए",
   "Needs attention":"ध्यान दें",
   "Payment exceptions":"भुगतान समस्याएँ",
-  "New enquiries":"नए सवाल",
+  "New enquiries":"नई पूछताछ",
   "View session":"सत्र देखें",
   "Review appointment":"अपॉइंटमेंट देखें",
   "Review new time":"नया समय देखें",
@@ -270,10 +350,10 @@ const hi = {
   "Students & Enquiries": "छात्र और सवाल",
   "Student directory": "छात्र निर्देशिका",
   "Students": "छात्र",
-  "Enquiries": "सवाल",
+  "Enquiries": "पूछताछ",
   "Enquiry inbox": "प्राप्त सवाल",
   "New student enquiry": "छात्र का नया सवाल",
-  "Open enquiry": "सवाल खोलें",
+  "Open enquiry": "पूछताछ देखें",
   "Open enquiry form": "सवाल का फ़ॉर्म खोलें",
   "Share enquiry form": "सवाल का फ़ॉर्म साझा करें",
   "Student learning, bookings and follow-up": "छात्रों का शिक्षण, बुकिंग और आगे संपर्क",
@@ -1525,6 +1605,15 @@ function createLabel(label) {
   bind(node,label);
   return node;
 }
+function bindPair(node, english, hindi) {
+  if (!node) return;
+  const row = known.get(node) || {node, original:english};
+  row.original = english;
+  row.hindi = hindi;
+  known.set(node,row);
+  bindings.add(row);
+  node.data = language() === 'hi' ? hindi : english;
+}
 function attribute(element, name, original) {
   if (!element || !Object.hasOwn(hi, original)) return;
   if (!attributes.has(element)) attributes.set(element, new Map());
@@ -1558,10 +1647,10 @@ function apply() {
   }
   for (const row of bindings) {
     if (!row.node.isConnected) { bindings.delete(row); continue; }
-    row.node.data = (row.before || '') + text(row.original) + (row.after || '');
+    row.node.data = (row.before || '') + (row.hindi === undefined ? text(row.original) : language()==='hi' ? row.hindi : row.original) + (row.after || '');
   }
 }
-window.MentorLocale = { text, label:createLabel, apply, language, bind, scan, attribute, setLanguage, normalizeLanguage, supported:Object.keys(hi) };
+window.MentorLocale = { text, label:createLabel, apply, language, bind, bindPair, scan, attribute, setLanguage, normalizeLanguage, supported:Object.keys(hi) };
 window.MG = window.MG || {};
 window.MG.launchText = text;
 function start() {

@@ -264,7 +264,7 @@ MG.updateSignedInLabel = function () {
 MG.refreshProfileButton = function () {
   var btn = document.getElementById('profileAvatarBtn');
   var p = MG.getProfile(MG.state.mobile) || {};
-  var label = (p.name || MG.state.mobile || '?').toString();
+  var label = (p.name || (MG.state.isMentor ? 'Mentor' : MG.state.mobile) || '?').toString();
   if (btn) {
     if (p.photoURL) {
       btn.innerHTML = '<img src="' + p.photoURL + '" alt="" class="w-full h-full object-cover rounded-full"/>';

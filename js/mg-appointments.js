@@ -292,7 +292,6 @@ function scheduleEditor(reload, openBooking) {
     });
     dates.replaceChildren();
     model.overrides.forEach(add);
-    host.hidden=false;
   };
   host.hidden=true;
   host.append(element('summary','Edit weekly working hours'),form);
@@ -385,7 +384,17 @@ MG.openMentorAvailability = function(section = 'availability') {
   const title = element('h3', 'Availability & Time Off', 'av-admin-title');
   const schedule = scheduleEditor(load,openBooking);
   const calendarSection=element('section',null,'av-admin-list');
-  calendarSection.append(element('h4','Calendar'),controls,grid,legend,appointments,dayCapacity,upcoming);
+  const week=element('div',null,'ma-week');
+  const monthView=element('details',null,'ma-tools');
+  monthView.append(element('summary','Calendar'),controls,grid,legend);
+  const links=element('div',null,'ma-calendar-links');
+  for (const [tab,caption,glyph] of [['working-hours','Weekly hours','clock'],['time-off','Time off','plane']]) {
+    const link=button(caption,()=>MG.openPricingAdmin(tab),'ma-shortcut');
+    link.prepend(MG.workspaceUi.icon(glyph));
+    link.append(MG.workspaceUi.icon('next'));
+    links.append(link);
+  }
+  calendarSection.append(week,monthView,dayCapacity,links,appointments,upcoming);
   const timeOffSection=element('details',null,'av-admin-list');
   timeOffSection.append(element('summary','Time off','av-group-title'),form,conflicts,timeOff);
   const holdSection=element('details',null,'av-admin-list');
@@ -395,10 +404,14 @@ MG.openMentorAvailability = function(section = 'availability') {
   host.showAvailabilitySection = tab => {
     calendarSection.hidden = tab !== 'availability';
     schedule.hidden = tab !== 'working-hours';
+    schedule.open = tab === 'working-hours';
     timeOffSection.hidden = tab !== 'time-off';
     timeOffSection.open = tab === 'time-off';
     holdSection.hidden = tab !== 'availability';
-    putLabel(title, { 'working-hours':'Weekly working hours', 'time-off':'Time off' }[tab] || 'Availability calendar');
+    const heading=document.getElementById('pricingAdminTitle');
+    const caption={ 'working-hours':'Weekly working hours', 'time-off':'Time off' }[tab];
+    putLabel(title,caption || 'Availability calendar');
+    if (heading) putLabel(heading,caption || 'Availability');
   };
   host.showAvailabilitySection(section);
   function month(offset) {
@@ -444,7 +457,25 @@ MG.openMentorAvailability = function(section = 'availability') {
     try {
       const model = await api('getMentorAvailability', { date: current });
       if (request !== sequence) return;
-      heading.textContent = monthName.format(midnight(current));
+      const month=midnight(current);
+      heading.textContent = monthName.format(month);
+      window.MentorLocale?.bindPair(heading.firstChild,heading.textContent,
+        new Intl.DateTimeFormat('hi-IN',{timeZone:zone,month:'long',year:'numeric'}).format(month));
+      const firstDay=shift(current,-((new Date(current+'T12:00:00Z').getUTCDay()+6)%7));
+      week.replaceChildren(...['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((label,i)=>{
+        const date=shift(firstDay,i);
+        const pick=button(null,()=>{
+          if (date===current) return;
+          current=date;
+          if (!editing) edit();
+          load();
+        },'ma-week-day');
+        pick.append(element('span',label),element('strong',Number(date.slice(-2))));
+        pick.setAttribute('aria-label',weekdayOf(midnight(date)));
+        pick.setAttribute('aria-pressed',String(date===current));
+        if(date===model.today) pick.setAttribute('aria-current','date');
+        return pick;
+      }));
       hold.value = model.holdMinutes;
       schedule.setSchedule(model.schedule,model.today);
       grid.replaceChildren(...['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => element('span', day, 'av-day-head')));
@@ -461,7 +492,7 @@ MG.openMentorAvailability = function(section = 'availability') {
         if (day.date === model.today) node.setAttribute('aria-current', 'date');
         grid.appendChild(node);
       });
-      list(appointments, 'Appointments · ' + weekdayOf(midnight(current)), model.appointments, item => {
+      list(appointments, 'Appointments', model.appointments, item => {
         const box = element('article', null, 'av-record');
         const track = MG.TRACKS?.[item.track]?.name || item.track;
         box.append(element('strong', range(item.startsAt, item.endsAt) + ' · ' + item.studentName),
@@ -480,9 +511,19 @@ MG.openMentorAvailability = function(section = 'availability') {
         }
         return box;
       }, 'No appointments for this date.');
-      list(dayCapacity, 'Available working windows', model.workingWindows, item =>
-        element('p', item.label + ' · ' + (item.open.length ? item.open.map(slot => range(slot.startsAt, slot.endsAt)).join(', ') : 'Unavailable')),
-      'No working windows for this date.');
+      const selectedDate=midnight(current);
+      const dateText=document.createTextNode(' · '+weekdayOf(selectedDate));
+      window.MentorLocale?.bindPair(dateText,' · '+weekdays.en.format(selectedDate),' · '+weekdays.hi.format(selectedDate));
+      appointments.firstElementChild.append(dateText);
+      list(dayCapacity, 'Available working windows', model.workingWindows, item => {
+        const entry=element('article',null,'ma-window');
+        const slots=element('div');
+        slots.append(element('strong',item.label));
+        if (!item.open.length) slots.append(element('p','Unavailable'));
+        for (const slot of item.open) slots.append(element('p',range(slot.startsAt,slot.endsAt)));
+        entry.append(MG.workspaceUi.icon('calendar'),slots);
+        return entry;
+      },'No working windows for this date.');
       if (model.selectedDayTimeOff.length) {
         dayCapacity.appendChild(element('h4', 'Blocked time'));
         model.selectedDayTimeOff.forEach(item => dayCapacity.appendChild(element('p', offLabel(item) + (item.reason ? ' · ' + item.reason : ''))));
