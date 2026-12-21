@@ -136,8 +136,14 @@ function topicPreview(topic) {
 }
 
 function apply(route, { focus = true, retryTopic = false } = {}) {
-  if (MG.state.googleUid && !publicView(route.view)) {
+  // Only extend the Google learner route set to the shared, non-privileged screens.
+  if (MG.state.googleUid && !publicView(route.view) && !['home','learning'].includes(route.view)) {
+    const token = ++generation;
+    shown = route;
+    MG.closeYoutubeShowcase?.();
     MG.showGoogleStudentView?.(route.view);
+    MG.updateActiveRoute?.(route.view);
+    if (focus) position('mentorGoogleStudentHome', token);
     return;
   }
   if (MG.state.googleUid) MG.$('#mentorGoogleStudentHome')?.classList.add('hidden');
@@ -192,7 +198,8 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
     hide('catalogIntro', true);
     hide('vksEcosystem', true);
     const studentHome = route.view === 'home' && !signedOut &&
-      Boolean(MG.workspaceUi?.state.owner && !MG.workspaceUi.state.owner.admin);
+      Boolean(MG.state.googleUid || (MG.workspaceUi?.state.owner && !MG.workspaceUi.state.owner.admin));
+    if (studentHome && MG.state.googleUid) MG.workspaceUi?.renderDashboard?.();
     const showcase = (route.view === 'explore' && route.format !== 'free') || studentHome;
     hide('vksYoutubeShowcase', !showcase);
     hide('mentorTestimonials', !showcase);

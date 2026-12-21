@@ -58,21 +58,30 @@ const goalDrafts = new Map();
 window.addEventListener('mentor-auth-changed', () => { resources = null; goalDrafts.clear(); });
 
 function preferencesOwner() {
+  // A verified Google learner has local learning preferences only. This never
+  // establishes a workspace owner or grants access to a mobile account.
+  if (MG.state.googleUid) {
+    const user = window.MentorFB?.auth?.currentUser;
+    return !MG.state.isMentor && !MG.state.viewingAs && user?.uid === MG.state.googleUid &&
+      !user.isAnonymous ? user.uid : null;
+  }
   const owner = MG.workspaceUi?.state.owner;
   return owner && !owner.admin && !MG.state.viewingAs && owner.uid === window.MentorFB?.auth?.currentUser?.uid ? owner.uid : null;
 }
 
+const preferenceKey = uid => (MG.state.googleUid ? 'mentor-google-learning-v1:' : settingsKey) + uid;
 function readPreferences() {
   const uid = preferencesOwner();
   if (!uid) return draft;
   try {
-    const row = JSON.parse(localStorage.getItem(settingsKey + uid) || '{}');
+    const row = JSON.parse(localStorage.getItem(preferenceKey(uid)) || '{}');
     const legacy = typeof row.goal === 'string' ? row.goal.trim().slice(0,200) : '';
     const goals = Array.isArray(row.goals) ? row.goals.filter(goal => goal && /^[a-zA-Z0-9_-]{1,80}$/.test(goal.id) && typeof goal.text === 'string')
       .slice(0,20).map(goal => ({ id:goal.id, text:goal.text.slice(0,200), done:!!goal.done })) :
       legacy ? [{ id:'imported-goal', text:legacy, done:false }] : [];
     return { ...draft, goals, saved:Array.isArray(row.saved) ? [...new Set(row.saved.filter(id => MG.TOPICS?.some(topic => topic.id === id)))] : [],
-      practice:Array.isArray(row.practice) ? row.practice.filter(id => Object.hasOwn(practiceTopics,id)) : [],
+      practice:Array.isArray(row.practice) ? row.practice.filter(id =>
+        Object.hasOwn(MG.state.googleUid ? exercises : practiceTopics,id)) : [],
       module:typeof row.module === 'string' && Object.hasOwn(exercises,row.module) ? row.module : '',
       audience:audiences.some(([id]) => id === row.audience) ? row.audience : '',
       interests:Array.isArray(row.interests) ? [...new Set(row.interests.filter(id => learningGoals.some(goal => goal.id === id)))] : [],
@@ -85,7 +94,7 @@ MG.activityLearningInterests = () => readPreferences().interests;
 function savePreferences(values) {
   const uid = preferencesOwner();
   if (!uid) return false;
-  try { localStorage.setItem(settingsKey + uid, JSON.stringify({ ...readPreferences(), ...values })); return true; }
+  try { localStorage.setItem(preferenceKey(uid), JSON.stringify({ ...readPreferences(), ...values })); return true; }
   catch { return false; }
 }
 
@@ -196,7 +205,7 @@ MG.renderLearningCatalogue = (grid, track, data) => {
   const { search, mode } = filter;
   const selected = mode.value || 'all';
   const options = [['all','All learning'], ['free','Free learning'], ['paid','Paid mentoring']];
-  if (preferencesOwner() || MG.state.isMentor) options.push(['unlocked','Unlocked topics']);
+  if (!MG.state.googleUid && (preferencesOwner() || MG.state.isMentor)) options.push(['unlocked','Unlocked topics']);
   if (preferencesOwner()) options.push(['saved','Saved topics']);
   if (mode.options.length !== options.length) {
     mode.replaceChildren(...options.map(([value,label]) => {
@@ -286,7 +295,8 @@ function lessonButton(id, text = 'Open lesson', classes = 'mw-button', context =
 }
 
 function completed(id) {
-  return Object.hasOwn(practiceTopics,id) ? readPreferences().practice.includes(id) : !!MG.isModuleComplete?.(id);
+  return MG.state.googleUid || Object.hasOwn(practiceTopics,id)
+    ? readPreferences().practice.includes(id) : !!MG.isModuleComplete?.(id);
 }
 
 function recommendation(resume = true) {
@@ -344,7 +354,7 @@ function preferencesCard(host, optional = false) {
   noticeCheck.type = 'checkbox';
   noticeCheck.checked = prefs.resourceNotices;
   notice.append(noticeCheck,element('span','Show optional learning-resource notifications'));
-  form.append(notice);
+  if (!MG.state.googleUid) form.append(notice);
   const actions = element('div',null,'mw-actions');
   const save = element('button','Save preferences','mw-button mw-primary');
   save.type = 'submit';
@@ -631,7 +641,8 @@ MG.renderLearningWorkspace = (host, workspace) => {
   const chosen=prefs.interests.includes('packaging') || prefs.audience === 'manufacturing';
   if (chosen || modules('packaging').some(item => item.id !== 'excel_expert' && completed(item.id))) {
     for (const path of MG.LEARNING_PATHS || []) {
-      const progress=MG.getPathProgress?.(path) || {done:0,total:path.moduleIds.length};
+      const progress=MG.state.googleUid ? {done:path.moduleIds.filter(completed).length,total:path.moduleIds.length}
+        : MG.getPathProgress?.(path) || {done:0,total:path.moduleIds.length};
       const item=element('div',null,'ml-path-step');
       item.append(element('h3',path.title),countText('Modules completed',progress.done,progress.total));
       const next=path.moduleIds.find(id => MG.isLearningLesson(id) && !completed(id));
@@ -656,8 +667,14 @@ MG.renderLearningWorkspace = (host, workspace) => {
   }
   if (!earned.length) certificates.append(element('p','Certificates appear after eligible learning is completed.'));
   const resources=section('Recent learning resources');
-  loadResources(resources,uid,workspace.bookings || [],workspace.events);
-  grid.append(progress,saved,paths,finished,practices,certificates,resources,careerTools());
+  grid.append(progress,saved,paths,finished,practices);
+  if (MG.state.googleUid) {
+    progress.append(element('small','Progress is saved on this device for your Google account.'));
+  } else {
+    loadResources(resources,uid,workspace.bookings || [],workspace.events);
+    grid.append(certificates,resources);
+  }
+  grid.append(careerTools());
   goalEditor(grid);
   host.append(grid);
 };
@@ -687,7 +704,7 @@ MG.renderLearningLesson = (host, id, route = {}) => {
   async function saveCompletion() {
     if (!preferencesOwner() || completed(id)) return;
     try {
-      const success=module ? (await MG.markModuleComplete?.(id,{source:'self'}))?.ok :
+      const success=module && !MG.state.googleUid ? (await MG.markModuleComplete?.(id,{source:'self'}))?.ok :
         savePreferences({practice:[...new Set([...readPreferences().practice,id])]});
       if (!success) throw Error('Completion was not saved');
       MG.renderLearningLesson(host,id,route);
@@ -747,6 +764,7 @@ MG.renderStudentHome = (host,workspace) => {
   const count = goalsCount();
   progress.append(countText('Modules completed',count.done,count.total),
     button('Open My Learning',() => MG.navigate({view:'learning'})));
+  if (MG.state.googleUid) progress.append(element('small','Progress is saved on this device for your Google account.'));
   row.append(progress, careerTools());
   host.append(row);
   const tracks = section('Free learning');
@@ -760,7 +778,7 @@ MG.renderStudentHome = (host,workspace) => {
   const ask = element('a','Ask a Question','mw-button');
   ask.href = '/enquiry?source=home';
   links.append(button('Book a Mentor', () => {
-    if (MG.openFastBooking) MG.openFastBooking();
+    if (!MG.state.googleUid && MG.openFastBooking) MG.openFastBooking();
     else MG.navigate({view:'book'});
   }), ask);
   guidance.append(links);

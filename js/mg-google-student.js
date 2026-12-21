@@ -39,18 +39,21 @@ MG.googleLoginProblem = error => {
   }
 };
 MG.showGoogleStudentView = function(view) {
-  if (!learner || !MG.state.googleUid) return;
+  if (!learner || learner.uid !== MG.state.googleUid || learner.uid !== window.MentorFB?.auth?.currentUser?.uid) return;
   changedView=view;
   const account=view==='profile';
-  const limited=view!=='home' && !account;
+  const limited=!account;
   id('app').dataset.mentorView='google-student';
   ['mentorDashboard','mentorLearningCentre','mentorLesson','mentorDiscovery','catalogView','mentorLearningOverview',
     'vksYoutubeShowcase','mentorTestimonials','mentorFounder','fastBookingCard','mentorTopicDetail'].forEach(key=>hide(key,true));
   hide('mentorGoogleStudentHome',false);
-  set('mentorGoogleNavHome',t('Student Home','विद्यार्थी होम'));
+  const panel = id('mentorGoogleStudentHome');
+  panel?.setAttribute('aria-label',t('Student account','विद्यार्थी खाता'));
+  hide('mentorGoogleAccount',account);
+  set('mentorGoogleLanguage',t('Language','भाषा'));
   set('mentorGoogleStudentBadge',t('Student · Signed in with Google','विद्यार्थी · Google से साइन इन'));
-  set('mentorGoogleStudentTitle',account?t('Google account','Google खाता'):limited?t('Use your verified mobile for bookings and payments','बुकिंग और भुगतान के लिए सत्यापित मोबाइल इस्तेमाल करें'):
-    t('Student Home','विद्यार्थी होम'));
+  set('mentorGoogleStudentTitle',account?t('Google account','Google खाता'):
+    t('Use your verified mobile for bookings and payments','बुकिंग और भुगतान के लिए सत्यापित मोबाइल इस्तेमाल करें'));
   set('mentorGoogleStudentDescription', limited
     ? t('Free learning stays available with Google. Existing sessions and payments are tied to your mobile account.','मुफ़्त सीखना Google से उपलब्ध है। आपके सत्र और भुगतान मोबाइल खाते से जुड़े हैं।')
     : t('Open free Excel, flexible packaging, Career and AI modules.','मुफ़्त Excel, फ्लेक्सिबल पैकेजिंग, करियर और AI मॉड्यूल खोलें।'));
@@ -66,6 +69,7 @@ MG.openGoogleStudent = session => {
   learner=session;
   MG.clearCheckoutSelection?.();
   MG.clearSecureUserLoads?.();
+  MG.clearMentorWorkspace?.();
   MG.stopRealtime?.();
   MG.state.googleUid=session.uid;
   MG.state.mobile='';
@@ -74,8 +78,12 @@ MG.openGoogleStudent = session => {
   MG.state.isMentor=false;
   MG.state.currentTopicId=null;
   MG.state.data=MG.emptyUserData('');
+  MG.state.data.profile={name:session.name || ''};
+  set('mentorGoogleAvatar',Array.from((session.name || '').trim())[0]?.toUpperCase() || 'G');
+  hide('mentorGoogleAvatar',false);
   MG.signedInMentorRoute?.();
-  document.body.classList.add('mw-google-student');
+  document.body.classList.add('mw-google-student','mw-workspace');
+  MG.workspaceUi?.navigation?.();
   hide('mobilePrompt',true);
   id('mobilePrompt')?.classList.remove('flex');
   hide('app',false);
@@ -104,13 +112,13 @@ async function leave(mobile) {
 document.addEventListener('DOMContentLoaded',() => {
   id('mentorGoogleFree')?.addEventListener('click',()=>MG.navigate({view:'explore',format:'free'}));
   id('mentorGoogleAccount')?.addEventListener('click',()=>MG.navigate({view:'profile'}));
+  id('mentorGoogleAvatar')?.addEventListener('click',()=>MG.navigate({view:'profile'}));
   id('mentorGoogleMobile')?.addEventListener('click',()=>leave(true));
   id('mentorGoogleLogout')?.addEventListener('click',()=>leave(false));
-  id('mentorGoogleNavHome')?.addEventListener('click',()=>MG.navigate({view:'home'}));
+  id('mentorGoogleLanguage')?.addEventListener('click',()=>MG.openLangPicker());
   document.addEventListener('mentor-language-changed',()=>{
     if(!id('mobilePrompt')?.classList.contains('hidden') && !id('otpStepPhone')?.classList.contains('hidden')) MG.googleLoginLabels();
     if(learner) {
-      set('mentorGoogleNavHome',t('Student Home','विद्यार्थी होम'));
       if(!id('mentorGoogleStudentHome')?.classList.contains('hidden')) MG.showGoogleStudentView(changedView);
     }
   });

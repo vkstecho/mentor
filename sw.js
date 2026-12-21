@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v44-learner-feedback';
+const CACHE = 'mentor-pwa-v45-student-home';
 const PRECACHE = [
   '/css/mentor-tailwind.css',
   './',
@@ -94,7 +94,9 @@ self.addEventListener('fetch', event => {
   // The static public shell is safe to reuse. Query strings may contain booking
   // references or attribution, so only query-free resources enter Cache Storage.
   const clean = new Request(url.origin + url.pathname);
-  if (url.search) {
+  // This public stylesheet revision must bypass the previous worker's cache on first load.
+  const studentStyles = url.pathname === '/css/workspace.css' && url.search === '?v=45';
+  if (url.search && !studentStyles) {
     if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => caches.match(clean)));
     return;
   }

@@ -306,7 +306,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
 
   <link rel="stylesheet" href="css/mentor-premium-ui.css">
   <link rel="stylesheet" href="css/appointments.css">
-  <link rel="stylesheet" href="css/workspace.css">
+  <link rel="stylesheet" href="css/workspace.css?v=45">
   <link rel="stylesheet" href="css/mentor-v5.css">
   <link rel="stylesheet" href="css/interactive-learning.css">
   <link rel="stylesheet" href="css/mentor-v53.css">
@@ -454,6 +454,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
 
           <!-- Center / Badge -->
           <div class="flex items-center gap-1.5 sm:gap-2">
+            <button type="button" id="mentorGoogleAvatar" class="hidden rounded-full bg-blue-900 text-white font-bold" aria-label="Profile"></button>
             <div id="mobileBadge" class="inline-flex items-center gap-1.5 sm:gap-2 pl-1 pr-1.5 sm:pr-2 py-1 rounded-full bg-white/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-600 shadow-sm backdrop-blur">
               <button type="button" id="profileAvatarBtn" class="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-brand-500 to-indigo-700 text-white text-sm font-bold flex items-center justify-center overflow-hidden shrink-0 ring-2 ring-white dark:ring-slate-700 shadow-md" title="Profile">
                 <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-800 flex items-center justify-center"><i class="fas fa-check text-[7px] text-white"></i></span>
@@ -498,9 +499,6 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
       </div>
     </header>
     <nav id="mentorWorkspaceNav" class="mw-nav" aria-label="Mentor workspace"></nav>
-    <nav id="mentorGoogleNav" class="hidden px-3 py-2" aria-label="Google Student navigation">
-      <button type="button" id="mentorGoogleNavHome" class="mw-button">Student Home</button>
-    </nav>
 
     <!-- Main Content -->
     <main class="flex-1 max-w-7xl mx-auto w-full px-3 sm:px-5 py-3 sm:py-5">
@@ -513,6 +511,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
         <div class="mw-actions flex-wrap">
           <button type="button" id="mentorGoogleFree" class="mw-button mw-primary">Start Free Learning</button>
           <button type="button" id="mentorGoogleAccount" class="mw-button">Google account</button>
+          <button type="button" id="mentorGoogleLanguage" class="mw-button">Language</button>
           <button type="button" id="mentorGoogleMobile" class="mw-button">Switch to mobile OTP</button>
           <button type="button" id="mentorGoogleLogout" class="mw-button">Sign out</button>
         </div>

@@ -317,11 +317,17 @@
 }
 
 /* A Google-only Student session cannot open phone-protected workspace controls. */
-.mw-google-student #mentorWorkspaceNav, .mw-google-student #mobileBadge,
+.mw-google-student #mobileBadge,
 .mw-google-student #mentorBadge, .mw-google-student #pricingAdminBtn,
 .mw-google-student #paymentHistoryBtn, .mw-google-student #mentorSessionBell,
-.mw-google-student #addNameBanner, .mw-google-student #mentorDashboard,
+.mw-google-student #addNameBanner,
 .mw-google-student #mentorLearningOverview, .mw-google-student #mentorStudentBar {
   display:none !important;
 }
-.mw-google-student #mentorGoogleNav {display:block !important;}
+.mw-layout.mw-workspace:not(.ma-admin) #mentorTopBar #mentorLangBtn {
+  display:inline-flex !important; align-items:center; justify-content:center;
+  min-width:44px; min-height:44px; padding-inline:.4rem;
+}
+.mw-workspace #mentorLangBtn [aria-hidden] { display:none; }
+.mw-google-student #mentorGoogleStudentHome { overflow-wrap:anywhere; }
+#mentorGoogleAvatar { width:44px; height:44px; background:#1d407c; color:white; border-radius:50%; }

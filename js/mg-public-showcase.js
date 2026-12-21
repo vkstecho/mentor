@@ -10,9 +10,9 @@ const mounted = new WeakMap();
 let catalogue, request, retryAfter=0;
 const text = value => window.MentorLocale?.text?.(value) || value;
 
-function node(tag, label, css) {
+function node(tag, label, css, literal = false) {
   const element = document.createElement(tag);
-  if (label) element.textContent = text(label);
+  if (label) element.append(literal ? label : window.MentorLocale?.label?.(label) || text(label));
   if (css) element.className = css;
   return element;
 }
@@ -113,6 +113,21 @@ function build(host) {
   const heading = host.querySelector(':scope > h2');
   host.replaceChildren(...(heading ? [heading] : []), toolbar, status, player, gallery);
   let data = currentCatalogue();
+  function localizeVideo(play, title, playlist) {
+    play.setAttribute('aria-label', text(playlist ? 'Watch playlist' : 'Watch video') + ': ' + title);
+  }
+  function formatDate(value) {
+    return new Intl.DateTimeFormat(document.documentElement.lang === 'hi' ? 'hi-IN' : 'en-IN',
+      {dateStyle:'medium',timeZone:'Asia/Kolkata'}).format(new Date(value));
+  }
+  // Update the mounted UI without fetching data, replacing the player or resetting the tab.
+  state.localize = () => {
+    for (const card of gallery.querySelectorAll('.ms-video')) {
+      const date = card.querySelector('time');
+      if (date) date.textContent = formatDate(date.dateTime);
+      localizeVideo(card.querySelector('button'), card.querySelector('h3').textContent, state.mode === 'playlists');
+    }
+  };
   if (data) render();
 
   async function refresh(force = false) {
@@ -141,7 +156,7 @@ function build(host) {
   function watch(item, playlist, opener) {
     clearPlayer();
     const header = node('div', null, 'ms-toolbar');
-    header.append(node('strong', item.title), button('Close video', () => {
+    header.append(node('strong', item.title, null, true), button('Close video', () => {
       clearPlayer();
       if (opener.isConnected) opener.focus();
     }));
@@ -185,11 +200,10 @@ function build(host) {
       }
       const details = node('div');
       const play = button(playlist ? 'Watch playlist' : 'Watch video', () => watch(item, playlist, play));
-      play.setAttribute('aria-label', (playlist ? 'Watch playlist: ' : 'Watch video: ') + item.title);
-      details.append(node('h3', item.title));
+      localizeVideo(play, item.title, playlist);
+      details.append(node('h3', item.title, null, true));
       if (item.publishedAt) {
-        const date = node('time', new Intl.DateTimeFormat(document.documentElement.lang || 'en-IN',
-          {dateStyle:'medium',timeZone:'Asia/Kolkata'}).format(new Date(item.publishedAt)));
+        const date = node('time', formatDate(item.publishedAt), null, true);
         date.dateTime = item.publishedAt;
         details.append(date);
       }
@@ -271,8 +285,8 @@ async function buildFeedback(host) {
       continue;
     }
     const figure = node('figure', null, 'ms-quote');
-    const quote = node('blockquote', row.quote);
-    const author = node('figcaption', [row.author,row.context].filter(Boolean).join(' · '));
+    const quote = node('blockquote', row.quote, null, true);
+    const author = node('figcaption', [row.author,row.context].filter(Boolean).join(' · '), null, true);
     const category = node('p', row.scope);
     figure.append(category, quote, author);
     if (typeof row.image === 'string' && feedbackImage.test(row.image)) {
@@ -305,6 +319,9 @@ function refreshVisible() {
     if (host.getClientRects().length && mounted.get(host)?.refresh && !currentCatalogue()?.fresh) void mounted.get(host).refresh();
   });
 }
+document.addEventListener('mentor-language-changed', () => {
+  document.querySelectorAll('#vksYoutubeShowcase, #landingVideoShowcase').forEach(host => mounted.get(host)?.localize?.());
+});
 window.addEventListener('online', refreshVisible);
 document.addEventListener('visibilitychange', refreshVisible);
 setInterval(refreshVisible, refreshAfter);

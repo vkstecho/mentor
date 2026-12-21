@@ -80,7 +80,9 @@ function reset() {
   Object.assign(state, { owner: null, bookings: [], inbox: {}, events: {}, paid: {}, reads: {}, oldReads: {}, payment: null, failed: null,
     chatError:null, streamError:null, paymentError:null, pendingFromQueue:null, upcomingCount:null, attentionCount:null, todayCount:null, todayDate:null, agendaCoverage:null,
     range:null, dashboardReady:false, eventReady:false, readsReady:false, legacyNotificationsReady:false });
-  id('mentorDashboard')?.replaceChildren(skeleton());
+  if (!MG.state.googleUid || MG.state.googleUid !== bridge()?.auth?.currentUser?.uid) {
+    id('mentorDashboard')?.replaceChildren(skeleton());
+  }
 }
 MG.clearMentorWorkspace = reset;
 
@@ -520,6 +522,10 @@ function mentorToday(host,bookings,nearest,now) {
 }
 function dashboard() {
   const host = id('mentorDashboard');
+  if (host && MG.state.googleUid) {
+    if (MG.currentMentorRoute?.().view === 'home') MG.renderStudentHome?.(host, {});
+    return;
+  }
   if (!host || !state.owner) return;
   const { admin } = state.owner;
   const now = Date.now();
@@ -775,7 +781,7 @@ MG.startWorkspace = function(force = false) {
   return request;
 };
 
-MG.workspaceUi = { id,node,copy,button,icon,clock,time,day,money,state,bridge,call,watch,matches,message,errorPanel,skeleton,openPanel,onClose,
+MG.workspaceUi = { id,node,copy,button,icon,clock,time,day,money,state,bridge,call,watch,matches,message,errorPanel,skeleton,openPanel,onClose,navigation,
   refreshDashboard,sessionList,bookingState,refundTime,ageLabel,loadedBookings:()=>availableList()?.data?.bookings?.map(bookingState),invalidateSessions:()=>lists.clear(),renderDashboard:dashboard,refreshNoticeCounts:changeCounts,interval,unreadChats };
 document.addEventListener('DOMContentLoaded', () => {
   const dialog = currentPanel();
