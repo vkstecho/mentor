@@ -16,3 +16,91 @@
 .mil-meter meter{width:100%;height:1.2rem}.mil-result{min-height:1.5rem}.mil-module-standalone{max-width:76rem;margin-inline:auto}
 
 .dark .mil-lesson,[data-theme="dark"] .mil-lesson {background:#142441;color:#edf5ff}.dark .mil-meta,[data-theme="dark"] .mil-meta{color:#c4d5eb}
+/* Free practice. All styles stay inside the exercise or a standalone module. */
+@font-face{font-family:PracticeSans;src:url(../assets/jak.woff2) format('woff2');font-weight:200 900;font-display:swap}
+@font-face{font-family:PracticeHindi;src:url(../assets/hin.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0900-097F}
+.ps-page,.ps,.ps-bar,.ps-panel{--ps-blue:#1749b0;--ps-navy:#112847;--ps-body:#354c67;--ps-edge:#d4dfed;--ps-mist:#eff5ff;font:500 16px/1.58 PracticeHindi,PracticeSans,system-ui,sans-serif;color:var(--ps-navy);text-align:left;letter-spacing:normal}
+.ps-page{background:#f3f6fb;margin:0}
+.ps-page>header[hidden],.ps-met:not(.ps-reading)>:is(#topbar,#body,#sosBtn,#sosPanel),.ps-met.ps-reading>.ps-panel,.ps-met #tb-langs-wrap,.ps-met:not(.ps-reading) .ps-bar .ps-back{display:none!important}
+.ps-met:not(.ps-reading){overflow:auto;display:block;height:100%}
+.ps-met.ps-reading{display:flex;overflow:hidden}
+.ps-page main,.ps-page main>.card,.ps-page main input,.ps-page main textarea,.ps-panel *,.ps-bar *,.ps *,.ps{box-sizing:border-box;min-width:0}
+.ps-bar{position:sticky;top:0;display:flex;gap:10px;align-items:center;justify-content:space-between;flex:none;padding:10px max(12px,calc((100% - 920px)/2));z-index:101;background:white;border-bottom:1px solid #dce5f1}
+.ps-bar .ps-brand{display:flex;align-items:center;gap:9px;color:#142847;text-decoration:none;font-size:15px;line-height:1.35}
+.ps-brand img{border-radius:11px;object-fit:contain}.ps-brand small{display:block;margin-top:2px;color:#496079;font-size:12px}
+.ps-lang{display:flex;gap:2px;border-radius:13px;padding:3px;background:#edf2fa}
+.ps-lang button{min-width:42px;min-height:38px;background:none;color:#34506e;border:0;border-radius:10px;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.ps-lang [aria-pressed=true]{color:white;background:#142d52}
+.ps-page main,.ps-panel{width:min(100%,830px);max-width:830px;margin:auto;padding:0 16px 24px;scroll-margin-top:78px}
+.ps-page main{padding-top:18px;border-top:1px solid #d1ddeb}
+.ps-page main pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.65;tab-size:2;font-variant-ligatures:none}
+.ps-page main :is(h1,h2,h3,li,.card){overflow-wrap:anywhere}
+.ps-page main h1{font-size:clamp(21px,4vw,30px);line-height:1.27}
+.ps-lead,.ps-row,.ps-foot,.ps-actions,.ps-dock{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ps-lead{justify-content:space-between;margin:20px 0 12px;flex-wrap:nowrap}
+.ps-lead span{color:#0b7164;letter-spacing:.085em;font-size:12px;font-weight:850}
+.ps-lead h1{font:850 clamp(24px,5vw,34px)/1.32 PracticeSans,sans-serif;color:#112847;margin:0;letter-spacing:-.04em}
+.ps-art{background:url(../assets/modules.webp) no-repeat;background-size:300% 300%;width:66px;height:66px;flex:none}
+.ps-dock{margin-bottom:15px}
+.ps-dock a,.ps-page .ps-back,.ps-file,.ps-link{font:inherit;font-weight:750;color:var(--ps-blue);font-size:14px;display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+.ps-dock a{border-radius:12px;padding:9px 15px;background:#fff;border:1px solid var(--ps-edge)}
+.ps-dock .ps-jump{color:#142747;background:#ffcc62;border-color:#f3ba44}
+.ps.ps{padding:0;border-radius:22px;margin:0;background:#fff;overflow-wrap:anywhere;border:1px solid var(--ps-edge);box-shadow:0 9px 34px #122e5c0a;scroll-margin-top:86px;--pad:clamp(14px,3vw,26px)}
+.ps .ps-hero{background:linear-gradient(110deg,#102648 15%,#1b4171);color:white;padding:16px var(--pad) 18px;border-radius:21px 21px 0 0}
+.ps-row{justify-content:space-between;font-size:15px}.ps-row span{font-weight:650;font-size:13px;color:#eeeefe}
+.ps-track,.ps-tabs,.ps-numbers{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.ps-track{margin-top:12px}.ps-track i{background:#ffffff40;border-radius:4px;height:5px}.ps-track .ps-now{background:#ffcd6a}.ps-track .ps-pass{background:#5ce2bd}
+.ps button,.ps select,.ps input,.ps textarea{font:inherit;letter-spacing:normal;color:#142847;min-height:45px;border:1px solid #bacce2;border-radius:11px;padding:9px 12px;margin:0;background:white;box-shadow:none}
+.ps button{font-size:14px;font-weight:750;cursor:pointer;line-height:1.4;text-align:center}
+.ps button:disabled{opacity:.45;cursor:default}
+.ps button.ps-primary{background:#1749b0;color:#fff;border-color:#1749b0}
+.ps button.ps-secondary{background:#f2f6fe;color:#17418a;border-color:#d8e4fa}
+.ps button:hover:not(:disabled){box-shadow:0 0 0 2px #4871b551}
+.ps :is(button,a,input,textarea,select,summary):focus-visible,.ps-page :is(a,button):focus-visible{outline:3px solid #d67c05;outline-offset:2px}
+.ps .ps-tabs,.ps .ps-numbers{margin:15px var(--pad) 0}
+.ps .ps-tabs{grid-template-columns:1fr 1.26fr 1fr;background:#edf3fa;border-radius:13px;padding:4px;gap:2px}
+.ps .ps-tabs button{min-height:39px;padding:4px 2px;color:#46617f;background:transparent;border:0;border-radius:10px;font-size:clamp(12px,2.5vw,14px)}
+.ps .ps-tabs [aria-pressed=true]{background:#fff;color:#123f95;box-shadow:0 2px 7px #1637561a}
+.ps .ps-numbers{margin-top:10px}.ps .ps-numbers button{padding:2px;background:white;border:1px solid #dae3f1;color:#155469;min-height:40px}
+.ps .ps-numbers [aria-pressed=true]{color:#fff;background:#173c78;border-color:#173c78}
+.ps .ps-task{margin:21px var(--pad) 6px;font-size:clamp(21px,3vw,26px);letter-spacing:-.02em;line-height:1.3;font-weight:830;color:#112847}
+.ps .ps-description,.ps .ps-tip,.ps .ps-foot,.ps .ps-example{margin:0 var(--pad) 8px;line-height:1.6;color:#405575}
+.ps .ps-example{background:#edf6f8;color:#0d5c5c;border-radius:12px;font-size:15px}
+.ps summary{padding:11px 14px;cursor:pointer;font-weight:780}.ps-example p{margin:0;padding:0 14px 13px}
+.ps .ps-file{margin-inline:var(--pad)}
+.ps.ps .mil-form,body:not(.ma-admin) #mentorLesson .ps .mil-form{padding:10px var(--pad) 16px;margin:0;border:0;border-radius:0;background:transparent;scroll-margin-top:76px}
+.ps .ps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));align-items:end;gap:12px;margin-bottom:12px}
+.ps .ps-pairs{grid-template-columns:1fr 1fr}
+.ps label{display:block;font-size:14px;line-height:1.5;font-weight:720;color:#273f61}
+.ps label :is(select,input:not([type=radio]),textarea){display:block;width:100%;font-size:16px;font-weight:600;color:#132d53;margin-top:5px}
+.ps .ps-select{margin:.75rem 0}.ps textarea{resize:vertical}.ps .ps-select select{white-space:normal}
+.ps .ps-answer>span{display:flex;align-items:center;gap:12px}
+.ps .ps-answer b{flex:none;max-width:45%;font-weight:700}.ps .ps-answer input{border-color:#6383b5}
+.ps .mil-form h3{margin:12px 0;font-size:17px;font-weight:800;color:#102847;line-height:1.5}
+.ps label.ps-option{display:flex;gap:11px;align-items:center;margin:9px 0;padding:13px;border:1px solid #d5e0ed;border-radius:13px;cursor:pointer;font-size:15px;font-weight:600;min-height:52px}
+.ps .ps-option input{width:19px;height:19px;min-height:0;flex:none;accent-color:#1749b0}
+.ps .ps-option:has(:checked){border-color:#1749b0;background:#edf4ff}
+.ps .ps-actions:not(:empty){margin-top:14px}.ps .ps-actions button{flex:auto}
+.ps .mil-result:not(:empty),.ps .ps-hint:not([hidden]){border-radius:12px;padding:12px 15px;margin-top:13px;font-size:15px}
+.ps .mil-result:empty{min-height:0}.ps .mil-result p{margin:4px 0 0}.ps .ps-ok{color:#09594b;background:#e4f8ef}.ps .ps-bad{color:#8a311b;background:#fff0e9}
+.ps .ps-hint{background:#fff6dc;color:#674308}
+.ps .ps-foot{justify-content:space-between;border-top:1px solid #dbe4ef;padding-top:6px;margin-bottom:5px}
+.ps .ps-foot button{font-size:13px;background:none;color:#435876;border:0;padding:4px 0}.ps .ps-tip{display:block;font-size:13px;margin-bottom:18px}
+.ps .ps-table{border-collapse:collapse;width:100%;font-size:14px}.ps-table :is(td,th){padding:7px 5px;border-bottom:1px solid #dbe5ef;text-align:right}.ps-table :first-child{text-align:left}.ps-table th{background:#edf3fa}
+.ps .ps-meters>div{display:grid;grid-template-columns:1fr 1.2fr 62px;align-items:center;gap:10px;font-size:14px}.ps-meters meter{width:100%;height:20px}
+body:not(.ma-admin) #mentorLesson .ml-lesson:has(.ps){padding:12px}
+body:not(.ma-admin) #mentorLesson .ml-lesson:has(.ps)>.mw-page-heading{font-size:20px;padding-right:32px}
+html[lang=hi] .ps :is(h2,h3,button),html[lang=hi] .ps-page main :is(h1,h2){letter-spacing:0;line-height:1.55}
+@media(max-width:540px){
+ .ps-page main,.ps-panel{padding-inline:12px}.ps .ps-grid{grid-template-columns:1fr 1fr;gap:10px}.ps .ps-grid label{font-size:13px}
+ .ps .ps-tabs button{font-size:12px}.ps .ps-numbers{gap:4px}.ps-art{width:56px;height:56px}
+ .ps-dock{gap:8px}.ps-dock a{font-size:13px;padding:9px 10px}
+ .ps-lead{margin-top:14px}.ps .ps-actions{gap:7px}.ps .ps-actions button{padding:10px}
+ .ps .ps-hero{padding-block:13px}.ps-row{font-size:14px}
+ .ps-bar .ps-brand{font-size:13px;gap:6px}.ps-lang button{min-width:38px}.ps-reading .ps-bar img{width:30px;height:30px}
+}
+@media print{.ps-panel,.ps-bar,.ps-page .ps-back{display:none!important}}
+
+.ps .ps-clock{display:block;font-weight:800;color:#096958;font-variant-numeric:tabular-nums;margin-top:12px}
+.ps-page main>.ps-back{display:flex;width:fit-content;margin-bottom:10px}
+.ps-page .ps-example>p{font-size:15px;color:#0d5c5c}

@@ -134,6 +134,8 @@ function button(label, onClick, classes = 'mw-button') {
 function moduleLink(module) {
   const item = element('a', module.title, 'mw-button');
   const url = new URL(module.href, location.href);
+  url.searchParams.set('learnFrom','student');
+  url.hash='concepts';
   for (const [key, value] of new URLSearchParams(location.search)) {
     if (/^utm_(source|medium|campaign|term|content|id)$/.test(key) && value.length <= 120 && !url.searchParams.has(key)) {
       url.searchParams.set(key, value);
@@ -747,7 +749,7 @@ MG.renderLearningLesson = (host, id, route = {}) => {
     actions.append(link);
   }
   async function saveCompletion() {
-    if (!preferencesOwner() || completed(id)) return;
+    if (!uid || preferencesOwner()!==uid || completed(id) || !interactive.isConnected) return;
     try {
       const success=module && !MG.state.googleUid ? (await MG.markModuleComplete?.(id,{source:'self'}))?.ok :
         savePreferences({practice:[...new Set([...readPreferences().practice,id])]});
@@ -761,8 +763,8 @@ MG.renderLearningLesson = (host, id, route = {}) => {
   card.append(interactive);
   const renderExercise = () => {
     interactive.replaceChildren();
-    if (MG.renderInteractiveLesson?.(interactive,id,{finish:preferencesOwner()?saveCompletion:undefined,completed:completed(id)})) {
-      if (prior) {
+    if (MG.renderInteractiveLesson?.(interactive,id,{owner:uid,prior,finish:preferencesOwner()?saveCompletion:undefined,completed:completed(id)})) {
+      if (prior && !interactive.classList.contains('ps')) {
         const form=interactive.querySelector('.mil-form');
         const old=prior.querySelectorAll('input,textarea,select');
         const current=form?.querySelectorAll('input,textarea,select') || [];
@@ -778,6 +780,7 @@ MG.renderLearningLesson = (host, id, route = {}) => {
       }
       return;
     }
+    if (module) { interactive.append(button('Retry',()=>location.reload()));return; }
     interactive.append(element('h2','Worked example'),element('p',example),element('h2','Try it yourself'),element('p',exercise));
     if (preferencesOwner() && !completed(id)) actions.append(button(module?'Mark module complete':'Mark practice complete',saveCompletion));
   };

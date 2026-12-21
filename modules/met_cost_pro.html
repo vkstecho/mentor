@@ -80,15 +80,15 @@
   </style>
   <link rel="stylesheet" href="../css/mentor-premium-ui.css">
   <script defer src="../js/mg-launch-text.js"></script>
-<link rel="stylesheet" href="../css/interactive-learning.css">
+<link rel="stylesheet" href="../css/interactive-learning.css?v=48">
 </head>
-<body data-mentor-language-document>
-  <header>
+<body data-mentor-language-document data-mentor-free-module="met_cost">
+  <header hidden>
     <a href="../mentor.html" id="backLink">&larr; Mentor</a>
     <div class="mid" id="hdrMid">Flexible Packaging · Free</div>
     <span style="width:52px"></span>
   </header>
-  <main>
+  <main data-mentor-native-locale>
     <span class="badge" id="badge">FREE · Calculator</span>
     <h1 id="title">Met Cost Pro - Metalliser conversion cost</h1>
     <p class="lead" id="lead">Same Actual vs Equivalent method as the plant blog - mix, wire, boat, power and fixed heads in Rs/kg.</p>
@@ -173,7 +173,7 @@
       <p class="note" id="noteCalc">Shop-floor estimate matching the conversion-cost blog method. Eq factors come from engineering. Not a full finance costing sheet.</p>
     </div>
 
-    <div class="card">
+    <div data-module-paid-offer class="card">
       <strong id="helpTitle">Need plant-specific help?</strong>
       <p id="helpBody" style="margin:8px 0 0;color:var(--muted);font-size:14px">Book a paid Flexible Packaging Expert 1:1 for boat life, mix factors, and cost on your machine.</p>
       <div class="cta-row">
@@ -188,6 +188,7 @@
 (function () {
   'use strict';
   function getLang() {
+    if (window.MentorLocale) return window.MentorLocale.language();
     try {
       var l = (localStorage.getItem('mentor_lang') || 'en').toLowerCase();
       if (l === 'hindi' || l === 'hin') l = 'hi';
@@ -353,7 +354,7 @@
   }
   function applyText() {
     var S = t();
-    document.documentElement.lang = getLang() === 'hi' ? 'hi' : 'en';
+    if (!window.MentorLocale) document.documentElement.lang = getLang() === 'hi' ? 'hi' : 'en';
     var map = {
       backLink: 'back', hdrMid: 'hdr', badge: 'badge', title: 'title', lead: 'lead',
       drvTag: 'drvTag', drvTitle: 'drvTitle', drvLead: 'drvLead', drvHint: 'drvHint',
@@ -374,6 +375,9 @@
     document.getElementById('drivers').innerHTML = S.drivers.map(function (d) {
       return '<div class="drv"><div class="ico">' + d.ico + '</div><div><b>' + d.t + '</b><span>' + d.d + '</span></div></div>';
     }).join('');
+    document.querySelectorAll('.del').forEach(function (button) {
+      button.setAttribute('aria-label', getLang() === 'hi' ? 'पंक्ति हटाएँ' : 'Remove row');
+    });
     calc();
   }
   DEFAULT_ROWS.forEach(addRow);
@@ -383,6 +387,7 @@
     if (el) { el.addEventListener('input', calc); el.addEventListener('change', calc); }
   });
   applyText();
+  document.addEventListener('mentor-language-changed',applyText);
   window.addEventListener('storage', function (e) {
     if (e.key === 'mentor_lang') applyText();
   });
@@ -391,6 +396,6 @@
   });
 })();
   </script>
-<script src="../js/mg-interactive-learning.js"></script>
+<script defer src="../js/mg-interactive-learning.js"></script>
 </body>
 </html>

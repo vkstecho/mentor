@@ -9,7 +9,9 @@
   if(true) window._proUnlocked = true;
   // Language
   var savedLang = mtLoad('lang', null);
-  if(savedLang && savedLang !== LANG){ setLang(savedLang); }
+  let sharedLanguage;
+  try { sharedLanguage = localStorage.getItem('mentor_lang'); } catch {}
+  if(!sharedLanguage && savedLang && savedLang !== LANG){ setLang(savedLang, true); }
   // Checklist now handled by date-aware system (loadCKData)
   // Quiz best score
   window._bestScore = mtLoad('bestQuizScore', null);
@@ -27,8 +29,8 @@ window._proUnlocked = true;
 
 // Persist language
 var _origSetLang = setLang;
-setLang = function(l){
-  _origSetLang(l);
+setLang = function(l, silent){
+  _origSetLang(l, silent);
   mtSave('lang', l);
 };
 

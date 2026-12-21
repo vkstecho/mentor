@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v47-student-experience';
+const CACHE = 'mentor-pwa-v48-free-practice';
 const PRECACHE = [
   './css/student-ui.css', './js/mg-student-ui.js', './assets/modules.webp', './assets/google.svg', './assets/jak.woff2', './assets/hin.woff2',
   '/css/mentor-tailwind.css',
@@ -96,7 +96,7 @@ self.addEventListener('fetch', event => {
   // references or attribution, so only query-free resources enter Cache Storage.
   const clean = new Request(url.origin + url.pathname);
   // This public stylesheet revision must bypass the previous worker's cache on first load.
-  const studentStyles = url.pathname === '/css/workspace.css' && url.search === '?v=45';
+  const studentStyles = (url.pathname === '/css/workspace.css' && url.search === '?v=45') || (url.pathname === '/css/interactive-learning.css' && url.search === '?v=48');
   if (url.search && !studentStyles) {
     if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => caches.match(clean)));
     return;
@@ -109,7 +109,7 @@ self.addEventListener('fetch', event => {
     }
     return response;
   };
-  const fresh = request.mode === 'navigate' || /\.(?:html|m?js)$/.test(url.pathname);
+  const fresh = studentStyles || request.mode === 'navigate' || /\.(?:html|m?js)$/.test(url.pathname);
   event.respondWith(fresh
     ? load().catch(() => caches.match(clean))
     : caches.match(clean).then(hit => hit || load()));

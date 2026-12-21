@@ -162,10 +162,11 @@ table.kpi tr:last-child td{border-bottom:none}
 }
 </style>
   <link rel="stylesheet" href="../css/mentor-premium-ui.css">
-<link rel="stylesheet" href="../css/interactive-learning.css">
+<link rel="stylesheet" href="../css/interactive-learning.css?v=48">
+  <script defer src="../js/mg-launch-text.js"></script>
 </head>
-<body>
-<header>
+<body data-mentor-language-document data-mentor-free-module="mr_skill">
+<header hidden>
   <a href="../mentor.html">&larr; Mentor</a>
   <div class="mid">Flexible Packaging · Free module</div>
   <span style="width:52px"></span>
@@ -366,16 +367,20 @@ table.kpi tr:last-child td{border-bottom:none}
 <script>
 (function(){
   function val(id){ var el=document.getElementById(id); return el ? (el.value||'').trim() : ''; }
-  function setText(id,t){ var el=document.getElementById(id); if(el) el.textContent = t || '—'; }
+  function label(value){return window.MentorLocale?.text(value) || value;}
+  function setText(id,t){
+    var el=document.getElementById(id);
+    if(el){el.setAttribute('data-user-copy','');el.textContent=t || '—';}
+  }
   function sync(){
-    var co = (val('f_company')||'Your Company Name').toUpperCase();
-    var dept = val('f_dept')||'Department';
-    var period = val('f_period')||'Period';
-    var by = val('f_by')||'Presenter';
+    var co = val('f_company') || label('Your Company Name');
+    var dept = val('f_dept') || label('Department');
+    var period = val('f_period') || label('Period');
+    var by = val('f_by') || label('Presenter');
     var dateEl = document.getElementById('f_date');
     var dateStr = '—';
     if(dateEl && dateEl.value){
-      try{ dateStr = new Date(dateEl.value+'T12:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'}); }catch(e){ dateStr=dateEl.value; }
+      try{ dateStr = new Date(dateEl.value+'T12:00:00').toLocaleDateString(document.documentElement.lang+'-IN',{day:'2-digit',month:'long',year:'numeric'}); }catch(e){ dateStr=dateEl.value; }
     }
     document.querySelectorAll('[data-f="company"]').forEach(function(el){ el.textContent = co; });
     document.querySelectorAll('[data-f="dept"]').forEach(function(el){ el.textContent = dept; });
@@ -390,9 +395,20 @@ table.kpi tr:last-child td{border-bottom:none}
     setText('pn_ask', val('n_ask'));
   }
   function bind(){
-    document.querySelectorAll('input,textarea').forEach(function(el){
-      el.addEventListener('input', sync); el.addEventListener('change', sync);
-    });
+    var fields=Array.from(document.querySelectorAll('#panel-deck input,#panel-deck textarea'));
+    var examples=new Map(fields.filter(el=>el.defaultValue && el.value===el.defaultValue).map(el=>[el,el.defaultValue]));
+    document.querySelectorAll('[data-f]').forEach(el=>el.setAttribute('data-user-copy',''));
+    for(var el of fields){
+      const recordEdit=event=>{examples.delete(event.currentTarget);sync();};
+      el.addEventListener('input',recordEdit);
+      el.addEventListener('change',recordEdit);
+    }
+    function changeLanguage(){
+      examples.forEach((value,el)=>{el.value=label(value);});
+      sync();
+    }
+    document.addEventListener('mentor-language-changed',changeLanguage);
+    if(window.MentorLocale) changeLanguage();
     var logo = document.getElementById('f_logo');
     if(logo){
       logo.addEventListener('change', function(){
@@ -423,6 +439,6 @@ table.kpi tr:last-child td{border-bottom:none}
   bind(); sync();
 })();
 </script>
-<script src="../js/mg-interactive-learning.js"></script>
+<script defer src="../js/mg-interactive-learning.js"></script>
 </body>
 </html>
