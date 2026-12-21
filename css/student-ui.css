@@ -1,0 +1,253 @@
+@font-face{font-family:Jakarta;src:url(../assets/jak.woff2) format('woff2');font-weight:200 800;font-display:swap}
+@font-face{font-family:Deva;src:url(../assets/hin.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0900-097F,U+A8E0-A8FF}
+:root{--su-font:Deva,Jakarta,system-ui,sans-serif;--su-ink:#142844;--su-hint:#506485;--su-border:#d9e3f3;--su-blue:#1e4cc9;--su-back:#f5f7fb;--su-card:white;--su-tint:#eaf0ff;--su-track:#e6ecf5}
+html.dark{--su-ink:#f0f5ff;--su-hint:#c0cee6;--su-border:#384e69;--su-blue:#a6c6ff;--su-back:#101b2e;--su-card:#192a44;--su-tint:#243f62;--su-track:#263a56}
+body:not(.ma-admin) :is(#app,#mobilePrompt),body:not(.ma-admin).mw-layout{font-family:var(--su-font);color:var(--su-ink);background:var(--su-back)}
+body:not(.ma-admin) #app {--mw-ink:var(--su-ink);--mw-muted:var(--su-hint);--mw-paper:var(--su-card);--mw-line:var(--su-border);--mw-accent:var(--su-blue)}
+body:not(.ma-admin) #app :is(button,input,select,textarea){font-family:inherit}
+.su-icon{height:20px;width:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.su-language{display:flex;align-items:center;padding:3px;border-radius:12px;background:var(--su-back);border:1px solid var(--su-border);width:max-content}
+.su-language button{padding:0;min-height:33px;min-width:33px;font:800 12px var(--su-font);background:none;color:var(--su-hint);border:0;border-radius:8px}
+.su-language button[aria-pressed=true]{color:#fff;background:#15335b}
+.dark .su-language button[aria-pressed=true]{background:#2954bf}
+.ma-admin #mentorTopBar .su-language,body.mw-layout.mw-workspace:not(.ma-admin) #mentorTopBar #mentorLangBtn,body.mw-layout:not(.ma-admin) #mentorTopBar:has(.su-language) #mentorLangBtn{display:none!important}
+body:not(.ma-admin) #mentorTopBar>div>div{min-height:66px;padding:0 4px;gap:12px}
+body:not(.ma-admin) #mentorTopBar>div>div>div:nth-child(2){order:3;margin-left:0}
+body:not(.ma-admin) #mentorTopBar>div>div>div:nth-child(3){margin-left:auto;gap:12px}
+body:not(.ma-admin) #mentorTopBar #mobileBadge{padding:0;border:0}
+body:not(.ma-admin) #mobileBadge>div{display:none}
+body:not(.ma-admin) #mentorTopBar .mentor-brand-title h1{font-size:18px;font-weight:800}
+body:not(.ma-admin) #mentorTopBar .mentor-brand-title p{font-size:11px;font-weight:650}
+body:not(.ma-admin) #mentorSessionBell{position:relative;min-height:40px;color:var(--su-ink);background:transparent}
+body:not(.ma-admin) #mentorSessionUnread{position:absolute;right:-2px;top:-1px;font-size:10px}
+body:not(.ma-admin) #mentorWorkspaceNav .mw-nav-item{color:var(--su-hint);font-weight:700;background:transparent}
+body:not(.ma-admin) #mentorWorkspaceNav .mw-nav-item[aria-current=page]{color:var(--su-blue)}
+body:not(.ma-admin) #mentorWorkspaceNav .mw-nav-item svg{box-sizing:content-box;padding:6px 13px;border-radius:22px}
+body:not(.ma-admin) #mentorWorkspaceNav .mw-nav-item[aria-current=page] svg{background:var(--su-tint)}
+body:not(.ma-admin) #mentorWorkspaceNav{border-color:var(--su-border);box-shadow:0 -4px 22px #14284406}
+body:not(.ma-admin) #mentorDashboard:not(.hidden):has(.su-line){display:flex;flex-direction:column;gap:16px;margin:0 auto 16px}
+.su-line{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+body:not(.ma-admin) #app .su-line h1,body:not(.ma-admin) #app :is(.mw-page-heading,#mentorWorkspaceTitle){font-size:clamp(26px,5vw,31px);font-weight:800;letter-spacing:-.04em;line-height:1.3;color:var(--su-ink);overflow-wrap:anywhere}
+#app .su-line h2{font-size:18px;font-weight:800;line-height:1.4;letter-spacing:-.035em;color:var(--su-ink);margin:0}
+#app .su-link{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:34px;color:var(--su-blue);background:none;font-size:13px;font-weight:750;border:0;flex:none}
+.su-link svg{width:16px;height:16px}
+#app .su-hero{position:relative;overflow:hidden;isolation:isolate;border-radius:22px;background:radial-gradient(ellipse at 98% 0%,#295a9f,transparent 65%),linear-gradient(115deg,#0f2341,#14355f);padding:20px;color:#fff;box-shadow:0 9px 19px #0c234415}
+.su-hero:before{position:absolute;content:'';inset:-70% -44% -70% 30%;z-index:-1;background:repeating-radial-gradient(circle,transparent 0,transparent 16px,#ffffff0b 17px,transparent 18px)}
+#app .su-hero h2{font-weight:800;font-size:24px;line-height:1.3;letter-spacing:-.035em;margin:7px 0;color:#fff;overflow-wrap:anywhere}
+#app .su-hero p{font-size:14px;font-weight:650;line-height:1.5;color:#d7e6ff;margin:0}
+.su-kicker{font-size:11px;color:#ffd064;letter-spacing:.09em;text-transform:uppercase;font-weight:800;display:block}
+.su-kicker:before{content:'';display:inline-block;margin-right:6px;background:currentColor;width:7px;height:7px;border-radius:50%}
+.su-actions{display:flex;align-items:stretch;gap:10px;margin-top:17px;clear:both}
+#app .su-gold,#app .su-glass{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;line-height:1.35;font-weight:800;min-height:48px;border-radius:13px;padding:10px 16px}
+#app .su-gold{color:#112441;background:linear-gradient(110deg,#ffd16a,#ffb32a);flex:1}
+#app .su-glass{background:#ffffff0c;color:white;border:1px solid #ffffff47}
+.su-date{float:right;margin:8px 3px 10px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;color:#153461;background:#fff;transform:rotate(5deg);border-radius:15px;line-height:1.43;width:72px;overflow:hidden;font-weight:800}
+.su-date small{background:#ffc048;font-size:11px;text-transform:uppercase;width:100%;text-align:center;padding:4px 0;line-height:1.4;letter-spacing:.05em}
+.su-art{display:block;background: url(../assets/modules.webp) no-repeat;background-size:300% 300%;height:54px;width:54px;flex:none}
+.su-i0{background-position:0% 0%}.su-i1{background-position:50% 0%}.su-i2{background-position:100% 0%}.su-i3{background-position:0% 50%}.su-i4{background-position:50% 50%}.su-i5{background-position:100% 50%}.su-i6{background-position:0% 100%}.su-i7{background-position:50% 100%}.su-i8{background-position:100% 100%}
+.su-study .su-art{position:absolute;right:2%;top:50%;transform:translateY(-50%);height:auto;aspect-ratio:1;width:min(33%,152px);filter:drop-shadow(0 12px 11px #0003)}
+#app .su-study{padding-right:35%}
+#app .su-study .su-gold{margin-top:16px;max-width:100%}
+#app .su-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#app .su-short{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:clamp(11px,3vw,13px);font-weight:750;color:var(--su-ink);letter-spacing:-.02em;text-align:center}
+#app .su-short svg,.su-mentor svg:first-child,.mentor-settings-row .su-icon:first-child{box-sizing:border-box;width:46px;height:46px;background:#eaf0ff;color:#1b4dcd;padding:12px;border-radius:15px}
+#app .su-short:nth-child(2) svg,.mentor-settings-row:nth-child(2) .su-icon:first-child{background:#dff6ee;color:#007967}
+#app .su-short:nth-child(3) svg,.mentor-settings-row:nth-child(3) .su-icon:first-child{background:#f0eaff;color:#6945da}
+#app .su-short:nth-child(4) svg,.su-mentor svg:first-child{background:#fff1d6;color:#ab5e00}
+.su-catalog,.su-next,.su-discover{display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.su-discover{gap:14px}
+.su-tiles,.su-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.su-compact{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.su-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+.su-c0{--su-pastel:#e0f8ef}.su-c1,.su-c6{--su-pastel:#fff2d3}.su-c2,.su-c3{--su-pastel:#e0edff}.su-c4{--su-pastel:#dbeeea}.su-c5{--su-pastel:#eee9ff}
+#app .su-tile,#app .su-row{display:flex;align-items:center;min-width:0;color:var(--su-ink);line-height:1.38;font-size:14px;gap:10px;text-align:left;font-weight:650;border:1px solid var(--su-border);border-radius:17px;padding:12px;background:var(--su-card);box-shadow:0 3px 7px #12274d04}
+#app .su-tile{flex-direction:column;justify-content:center;gap:4px;background:linear-gradient(155deg,var(--su-pastel),white);color:#132747;text-align:center;font-size:13px;padding:10px 1px;letter-spacing:-.03em}
+#app .su-compact .su-tile{font-size:clamp(10px,2.73vw,13px);padding:7px 1px}
+#app .su-compact .su-tile .su-art{height:48px;width:48px}
+#app .su-tile.su-c6{grid-column:1/-1;flex-direction:row;padding:8px 12px;gap:10px;text-align:left;font-size:15px;background:linear-gradient(115deg,#fff3d9,white)}
+#app .su-compact .su-tile.su-c6{grid-column:span 2;font-size:12px;gap:4px;padding:6px}
+#app .su-tile small,#app .su-row small{display:block;color:#536688;font-weight:600;font-size:12px;margin-top:4px;line-height:1.5;letter-spacing:0}
+#app .su-compact .su-tile small{font-size:10px}
+#app .su-row small{color:var(--su-hint)}
+.su-row>span:not(.su-art),.su-tile.su-c6>span:not(.su-art){flex:1}
+#app .su-tools .su-row{font-size:13px;letter-spacing:-.025em;gap:7px;padding:10px 9px}
+.su-tools .su-art{height:44px;width:44px}
+.su-row b,.su-tile b{font-weight:800}
+.su-resume .su-art{background-color:var(--su-pastel);border-radius:14px}
+.su-resume svg{padding:9px;width:35px;height:35px;color:white;background:#204bc4;border-radius:50%}
+#app .su-resume{font-size:16px;width:100%}
+#app :is(.su-row,.su-tile,.su-short,.su-gold,.su-link):hover{filter:brightness(.96)}
+.su-overview{display:flex;align-items:center;gap:17px}
+.su-meter{width:84px;height:84px;border-radius:50%;border:6px solid transparent;display:grid;place-items:center;flex:none;font-size:19px;background:linear-gradient(#16325d,#16325d) padding-box,conic-gradient(#ffc047 var(--su-progress),#ffffff26 0) border-box}
+#app .su-overview h2{font-size:20px}
+#app .su-overview p{font-size:12px}
+#app .su-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--su-track);padding:4px;border-radius:14px;gap:3px}
+#app .su-tab{font-weight:750;color:var(--su-hint);border-radius:11px;padding:7px 2px;font-size:13px;line-height:1.4;min-height:40px}
+#app .su-tab[aria-pressed=true]{background:var(--su-card);box-shadow:0 1px 5px #12335e10;color:var(--su-blue)}
+#app .su-tabs~[hidden],#mentorDiscovery [hidden]{display:none!important}
+
+/* Bring each route heading below the sticky brand bar. */
+body:not(.ma-admin) #app :is(#mentorDashboard,#mentorLearningCentre,#mentorExploreHeading,#mentorLesson,#mentorTopicDetail,#mentorGoogleStudentHome,#fastBookingCard,#mentorRoutePanel,[data-mentor-inline]){scroll-margin-top:82px}
+body:not(.ma-admin) #app :is([tabindex="-1"],.mw-panel-body):focus{outline:none}
+body:not(.ma-admin) #app :is(#mentorWorkspaceNav,#mentorTopBar) button{min-height:unset}
+body:not(.ma-admin) #app .su-language button{min-height:32px}
+body:not(.ma-admin) #app #mentorSessionBell{background:none;min-height:40px}
+body:not(.ma-admin) #app #mentorSessionUnread:not(:empty){padding:2px 4px;background:#c13933;color:white;border-radius:50%;min-width:16px}
+body:not(.ma-admin) #app #mentorExploreHeading{margin-bottom:14px}
+body:not(.ma-admin) #mentorDiscovery .mw-catalogue-filters{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:9px;align-items:end;margin:0}
+body:not(.ma-admin) #mentorDiscovery .mw-catalogue-filters label{display:block;min-width:0;font-size:12px;line-height:1.4;font-weight:700}
+body:not(.ma-admin) #app :is(.mw-field input,.mw-field select,#fastBookingCard .form-input,#mobilePrompt .form-input){border-radius:12px;min-height:46px;background:var(--su-card);border-color:var(--su-border);max-width:100%;color:var(--su-ink);padding:9px;font-size:15px}
+body:not(.ma-admin) #app #mentorDiscovery .mw-catalogue-filters :is(input,select){margin-top:6px;font-size:13px;padding:8px;width:100%}
+body:not(.ma-admin) :is(.mw-button,.mil-button){border-radius:12px;min-height:44px;font-weight:700}
+body:not(.ma-admin) #app :is(.mw-button.mw-primary,.mil-form button[type=submit]),body:not(.ma-admin) #fbStickyAction .mw-primary{background:#204ecc;color:white;border-color:#204ecc}
+body:not(.ma-admin) #app :is(.mw-card,.mw-ledger-row,.mentor-settings-group,.ml-lesson,.v52-session-card,#fastBookingCard,#mentorGoogleStudentHome){border:1px solid var(--su-border);background:var(--su-card);border-radius:18px;box-shadow:0 4px 9px #12274d04}
+body:not(.ma-admin) #app :is(.ml-card,.mil-lesson,.su-row,.mw-ledger-row,.mw-field,.mw-panel-body,.ml-stack){min-width:0}
+body:not(.ma-admin) #mentorLesson .ml-lesson>.su-art{justify-self:end;position:absolute;top:10px;right:12px;width:50px;height:50px}
+body:not(.ma-admin) #mentorLesson .ml-lesson{position:relative;padding:17px}
+body:not(.ma-admin) #mentorLesson .mw-link-button{max-width:calc(100% - 42px);text-align:start}
+body:not(.ma-admin) #mentorLesson .mil-choice{padding:13px;border-radius:13px}
+body:not(.ma-admin) #mentorLesson .mil-choice:has(:checked){background:var(--su-tint);border-color:var(--su-blue)}
+body:not(.ma-admin) #mentorLesson .mil-form{border-radius:16px;border:1px solid var(--su-border);padding:13px}
+body:not(.ma-admin) #mentorLesson .mil-tools .mil-button{justify-content:center}
+body:not(.ma-admin) #mentorLearningCentre>.ml-grid{align-items:start}
+body:not(.ma-admin) #app #mentorRoutePanel>dialog[data-mentor-inline]:not(.mw-chat-panel){background:transparent;border:none;box-shadow:none;padding:0}
+body:not(.ma-admin) #mentorRoutePanel :is(.mw-panel-header,.mw-panel-body:not(.mw-chat-body),#mentorSessionsDialog>div:first-child){background:transparent;padding:8px 0;border:none}
+body:not(.ma-admin) #app #mentorSessionsDialog[data-mentor-inline]>div:first-child{position:static;background:transparent;padding-top:0}
+body:not(.ma-admin) #app #mentorSessionsHeading{font-weight:800;font-size:26px;letter-spacing:-.04em}
+body:not(.ma-admin) #app .su-session-nav{justify-content:space-between;align-items:center;margin:0 0 12px}
+body:not(.ma-admin) #app .su-session-nav .mw-button{padding:8px 11px;gap:5px}
+body:not(.ma-admin) #app .su-filter{margin:10px 0 8px;font-size:13px;font-weight:700}
+body:not(.ma-admin) .su-filter summary{cursor:pointer;color:var(--su-blue);padding:7px 0}
+body:not(.ma-admin) #app .su-filter .mw-field{display:grid;gap:4px;margin:7px 0}
+body:not(.ma-admin) #app .su-filter~.mw-session-filters,body:not(.ma-admin) #app .su-filter~.mw-session-filters+div>h3{display:none}
+body:not(.ma-admin) #app .v52-session-card{padding:16px;margin:0 0 14px;display:grid;gap:12px}
+body:not(.ma-admin) .v52-session-summary h3{font-size:18px;letter-spacing:-.025em;font-weight:800}
+body:not(.ma-admin) .v52-session-summary p:not(.v52-session-status){font-size:13px;color:var(--su-hint);font-weight:600}
+body:not(.ma-admin) .v52-session-summary .v52-session-status{width:fit-content;background:var(--su-tint);color:var(--su-blue);border-radius:8px;padding:4px 8px;font-size:12px;margin-top:5px;font-weight:750}
+body:not(.ma-admin) #app .v52-session-card>.mw-actions{display:flex;gap:8px;align-items:center}
+body:not(.ma-admin) #app .v52-session-card>.mw-actions>.mw-button{flex:1 1 auto;gap:6px;justify-content:center}
+body:not(.ma-admin) #app .su-first-ready{background:linear-gradient(120deg,#112746,#1d4479);color:white}
+body:not(.ma-admin) #app .su-first-ready .v52-session-summary :is(h3,p:not(.v52-session-status)){color:#fff}
+body:not(.ma-admin) #app .su-first-ready .mw-button.mw-primary{color:#102442;background:linear-gradient(110deg,#ffd16a,#ffb32a);border:none}
+body:not(.ma-admin) #app .mentor-setting-groups{display:grid;align-items:start;gap:14px}
+body:not(.ma-admin) #app .mentor-settings-group h3{font-size:17px;font-weight:800;padding:3px 0 9px}
+body:not(.ma-admin) #app .mentor-settings-row{display:flex;align-items:center;gap:12px;justify-content:flex-start;font-weight:700;min-height:54px;padding:8px 1px}
+body:not(.ma-admin) #app .mentor-settings-row:after{display:none}
+body:not(.ma-admin) #app .mentor-settings-row>.su-icon:last-child{margin-left:auto;width:16px;color:var(--su-hint)}
+body:not(.ma-admin) #app .mentor-settings-row>.su-icon:first-child{width:39px;height:39px;padding:9px;border-radius:12px}
+body:not(.ma-admin) #app .su-profile-row{background:var(--su-card);border-radius:19px;border:1px solid var(--su-border);padding:13px;grid-column:1/-1}
+body:not(.ma-admin) #app .su-profile-text{display:grid;overflow-wrap:anywhere;font-size:18px}
+.su-profile-text small{color:var(--su-hint);font-size:12px}
+body:not(.ma-admin) #app .su-notifications .mw-push-settings{margin:0;padding:12px;min-width:0;max-width:100%}
+body:not(.ma-admin) #app .su-notifications summary{cursor:pointer}
+body:not(.ma-admin) #app .su-notifications summary:after{content:'⌄';margin-left:auto;display:block}
+body:not(.ma-admin) #app .su-notifications[open] summary:after{transform:rotate(180deg)}
+body:not(.ma-admin) #app #mentorGoogleStudentHome{padding:20px}
+body:not(.ma-admin) #app #mentorGoogleStudentBadge{color:var(--su-blue)}
+body:not(.ma-admin) #app #mentorGoogleStudentHome .mw-button{min-height:44px;flex:1 1 45%}
+body:not(.ma-admin) #app #mentorGoogleStudentTitle{line-height:1.35;font-weight:800}
+body:not(.ma-admin) #app #mentorGoogleLogout{color:#c33d31;background:#fff3f1}
+body:not(.ma-admin) #app .mw-ledger-row{padding:16px;gap:13px}
+body:not(.ma-admin) #app .mw-ledger-amount strong{font-size:20px;font-weight:800}
+body:not(.ma-admin) #app .mw-ledger-row>.mw-actions{margin-top:6px}
+body:not(.ma-admin) #app .mw-chat-list{background:var(--su-back);padding:14px;gap:13px}
+body:not(.ma-admin) #app .mw-bubble{padding:11px 14px;border-radius:17px 17px 17px 4px;line-height:1.5;font-size:15px}
+body:not(.ma-admin) #app .mw-bubble.mw-outgoing{background:#224fbc;color:white;border-color:#224fbc;border-radius:17px 17px 4px 17px}
+body:not(.ma-admin) #app .mw-bubble.mw-outgoing :is(small,p,.mw-message-options){color:white}
+body:not(.ma-admin) #app .mw-chat-panel .mw-panel-header{padding:10px}
+body:not(.ma-admin) #app .mw-compose textarea{border-radius:20px;padding:10px 14px}
+body:not(.ma-admin) #app .mw-chat-send{border-radius:24px}
+body:not(.ma-admin) #app .mw-chat-entry{border:1px solid var(--su-border);border-radius:15px;background:var(--su-card);padding:12px}
+body:not(.ma-admin) #app #fastBookingCard{padding:18px;max-width:720px;margin-inline:auto}
+body:not(.ma-admin) #app #fbStepTitle{font-size:20px;line-height:1.4;font-weight:800}
+body:not(.ma-admin) #app #fbStickyAction button{font-size:15px;min-height:48px}
+body:not(.ma-admin) #app #fastBookingCard label{font-weight:700;font-size:13px}
+body:not(.ma-admin) #app #fastBookingCard select{font-size:15px}
+body:not(.ma-admin) #app #fbPaymentSummary{border-radius:14px;background:var(--su-tint);padding:12px}
+#mobilePrompt>.space-y-5{border:1px solid var(--su-border);border-radius:24px;box-shadow:0 12px 36px #152d5410}
+#mobilePrompt .su-language{margin-left:auto}
+#mobilePrompt .su-language+.text-center{margin-top:0}
+#mobilePrompt #loginTitle{font-size:24px;line-height:1.35;letter-spacing:-.03em;font-weight:800}
+#mobilePrompt :is(#mobileSubmit,#studentProfileSave,#otpVerifyBtn){border-radius:14px;background:#204ecc;min-height:48px}
+#mobilePrompt #mentorGoogleLogin:before{content:'';display:inline-block;background:url(../assets/google.svg) center/contain no-repeat;width:20px;height:20px;vertical-align:middle;margin-right:9px}
+#mobilePrompt .form-input{border-radius:12px;min-height:46px;font-size:16px}
+.su-chip-line{display:flex;gap:7px;flex-wrap:wrap;margin:7px 0}
+.su-chip-line button{background:var(--su-tint);color:var(--su-blue);font-weight:700;padding:7px 12px;border-radius:20px;font-size:13px}
+@media(min-width:760px){
+ body:not(.ma-admin) #app main{max-width:1100px;padding-top:22px}
+ body:not(.ma-admin) #app #mentorDashboard:not(.hidden):has(.su-line){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:18px 26px}
+ #mentorDashboard>.su-line,#mentorDashboard>.mw-card{grid-column:1/-1}
+ #mentorDashboard>.su-catalog{grid-column:2;grid-row:2/span 3}
+ #mentorDashboard>.su-quick,#mentorDashboard>.su-hero,#mentorDashboard>.su-next{grid-column:1}
+ #mentorDashboard>.su-hero{align-self:stretch;padding-top:28px;min-height:206px}
+ #app .su-compact .su-tile{padding:14px 3px;font-size:13px}
+ #app .su-compact .su-tile .su-art{width:60px;height:60px}
+ #app .su-compact .su-tile small{font-size:12px}
+ body:not(.ma-admin) #app .su-discover{align-content:start}
+ body:not(.ma-admin) #app .su-discover .su-tiles{grid-template-columns:repeat(7,minmax(0,1fr))}
+ body:not(.ma-admin) #app .su-discover .su-tile{grid-column:auto;flex-direction:column;font-size:13px;text-align:center;gap:5px;padding:15px 3px}
+ .su-discover .su-tile.su-c6 :is(svg,small){display:none}
+ #app .su-discover .su-tile .su-art{width:73px;height:73px}
+ #app .su-discover .su-tile.su-c6>span:not(.su-art){flex:0}
+ body:not(.ma-admin) #app #mentorLesson{max-width:790px;margin-inline:auto}
+ body:not(.ma-admin) #app #mentorLearningCentre>.ml-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body:not(.ma-admin) #app .mentor-setting-groups{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body:not(.ma-admin) #app .su-language button{min-width:40px}
+}
+@media(max-width:759px){
+ body:not(.ma-admin) #app main{padding-inline:16px;padding-top:16px}
+ body:not(.ma-admin) #app #mentorWorkspaceNav .mw-nav-item{min-height:57px}
+ body:not(.ma-admin) #app .su-quick{gap:2px}
+ body:not(.ma-admin) #app #mentorLearningCentre>.ml-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:370px){
+ body:not(.ma-admin) #app main{padding-inline:11px}
+ body:not(.ma-admin) #mentorTopBar>div>div,body:not(.ma-admin) #mentorTopBar>div>div>div:nth-child(3){gap:5px}
+ body:not(.ma-admin) #mentorTopBar .mentor-brand-title h1{font-size:15px}
+ #app .su-hero{padding:15px}
+ #app .su-study{padding-right:33%}
+ #app .su-hero h2{font-size:21px}
+ #app .su-gold,#app .su-glass{padding:9px 12px}
+ #app .su-tools .su-row{padding:8px 4px;font-size:12px;gap:3px}
+ .su-tools .su-art{width:36px;height:36px}
+ #app .su-compact .su-tile .su-art{width:41px;height:41px}
+ #app .su-tab{font-size:12px}
+}
+:lang(hi) #app :is(h1,h2,h3,.su-kicker,.su-short,.su-tools b,.su-link,.su-tab){letter-spacing:0;line-height:1.5}
+:lang(hi) #app .su-short{font-size:12px}
+
+body.su-landing{font-family:var(--su-font)}
+.su-landing .hero{background:radial-gradient(ellipse at 95% 0%,#2d609e,transparent 65%),linear-gradient(110deg,#0f2341,#14355f)}
+.su-landing .module{position:relative;border-radius:18px}
+.su-landing #modules .module .su-art{display:block;width:70px;height:70px;float:right}
+.su-landing #modules .module:before{display:none}
+.su-landing #modules .module strong{font-weight:800}
+.su-landing .hero .btn-gold{background:linear-gradient(110deg,#ffd16a,#ffb32a);color:#132746}
+.su-landing .hero h1{letter-spacing:-.035em}
+html[lang=hi] .su-landing .hero h1{letter-spacing:0;line-height:1.3}
+body:not(.ma-admin) #app .su-filter details{margin:0}
+body:not(.ma-admin) #app .mentor-settings-row.su-profile-row .su-icon:last-child{width:20px}
+body:not(.ma-admin) #mentorWorkspaceNav .mw-nav-item>.su-icon{padding-inline:11px}
+body:not(.ma-admin) #app .mw-button:disabled{opacity:.56}
+body:not(.ma-admin) #app .mw-card[hidden], body:not(.ma-admin) #app .su-tabs~[hidden]{display:none!important}
+
+body:not(.ma-admin) #app #mentorSessionsDialog .v52-session-card.su-first-ready{background:radial-gradient(ellipse at 100% 0%,#295a9f,transparent 68%),linear-gradient(115deg,#0f2341,#14355f)!important;border:0;color:#fff}
+body:not(.ma-admin) #app #mentorSessionsDialog .su-first-ready .v52-session-summary{background:none}
+body:not(.ma-admin) #app #mentorSessionsDialog .su-first-ready .v52-session-summary :is(h3,p){color:white!important}
+body:not(.ma-admin) #app #mentorSessionsDialog .su-first-ready .v52-session-status{background:#ffffff21;color:white}
+body:not(.ma-admin) #app #mentorSessionsDialog .su-chat-link{color:var(--su-ink);background:var(--su-card)}
+body:not(.ma-admin) #app #mentorSessionsDialog .su-first-ready .su-chat-link{background:#ffffff0b;border-color:#ffffff70;color:#fff}
+body:not(.ma-admin) #app #mentorTopBar .su-language button{min-width:33px;min-height:33px}
+body:not(.ma-admin) #app #mentorRoutePanel .mw-chat-panel .mw-panel-header{padding:10px 12px}
+body:not(.ma-admin) #app #mentorRoutePanel .mw-chat-panel #mentorWorkspaceTitle{font-size:19px}
+body:not(.ma-admin) #app #mentorWorkspaceBody .mw-filters .mw-field{width:100%}
+body:not(.ma-admin) #app #mentorWorkspaceBody details.su-filter{border-radius:14px;background:var(--su-card);padding:6px 14px;border:1px solid var(--su-border)}
+body:not(.ma-admin) #app .v52-session-card .mw-actions>button{min-height:44px}
+body:not(.ma-admin) #app #mentorLesson .mil-lesson h3{font-size:16px;font-weight:800}
+body:not(.ma-admin) #app #mentorLesson .mil-lesson>.mil-meta{color:var(--su-hint);font-size:13px}
+body:not(.ma-admin) #app .su-help{flex-wrap:wrap}
+body:not(.ma-admin) #app .su-help .su-link{white-space:normal;max-width:100%}
+#mobilePrompt .su-language button{min-height:38px;min-width:38px}
+#app .su-tab:focus-visible,.su-language button:focus-visible,#app .su-link:focus-visible{outline:2px solid var(--su-blue);outline-offset:2px}
+@media(max-width:759px){body:not(.ma-admin) #app>main{padding-inline:clamp(12px,4.3vw,18px)!important}}
+@media(max-width:370px){#app .su-short span{line-height:1.45}#app .su-line h1{font-size:23px}body:not(.ma-admin) #app .su-compact .su-tile{font-size:10px}}

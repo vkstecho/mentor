@@ -319,6 +319,27 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
       .mentor-recaptcha-visible { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#fff; border-radius:12px; box-shadow:0 12px 40px rgba(0,0,0,.25); }
     }
   </style>
+
+  <style id="mentor-student-signup">
+    #mobilePrompt { align-items:flex-start; }
+    #mobilePrompt > div { margin-block:auto; }
+    #mobilePrompt input.form-input { min-width:0; font-size:16px; }
+    #mobilePrompt #otpInput { font-size:22px; }
+    #mobilePrompt:has(#otpStepPhone.hidden) #mentorLoginInstallRow,
+    #mobilePrompt:has(#otpStepProfile:not(.hidden)) #otpHelp { display:none !important; }
+    #mobilePrompt button:disabled { opacity:.65; cursor:wait; }
+    #mobilePrompt button, #mobilePrompt .form-input { min-height:44px; }
+    #otpStepProfile label { display:block; margin:16px 0 6px; font-size:14px; line-height:1.45; font-weight:650; }
+    #otpStepProfile .form-input { width:100%; }
+    #otpStepProfile #studentDeviceOption:not(.hidden) { display:flex; align-items:center; gap:10px; font-weight:500; margin:10px 0 14px; min-height:44px; }
+    #studentDeviceSetup { flex:none; width:18px; height:18px; accent-color:#254cb8; }
+    #studentCompanyHint, #loginNewStudent { margin-top:8px; font-size:13px; line-height:1.5; color:#475569; }
+    .dark #studentCompanyHint, .dark #loginNewStudent { color:#cbd5e1; }
+    #otpStepProfile input[aria-invalid="true"] { border-color:#dc2626; }
+    #mobilePrompt :focus-visible { outline:3px solid #5281f4; outline-offset:3px; }
+    #mobilePrompt #studentProfileStatus:empty { display:none; }
+  </style>
+  <link rel="stylesheet" href="css/student-ui.css">
 </head>
 <body class="h-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 font-sans">
   <div id="mentorStartup" class="mentor-startup ml-startup" role="status"><img src="assets/mentor-icon.jpg" width="44" height="44" alt=""><p data-launch-text>Opening Mentor…</p></div>
@@ -326,26 +347,27 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <!-- ===== Mobile Capture Overlay (fallback) ===== -->
   <div id="mobilePrompt" class="fixed inset-0 z-[100] hidden items-start sm:items-center justify-center overflow-y-auto bg-gradient-to-br from-slate-900 via-brand-900/80 to-slate-900 backdrop-blur-md p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-5">
-      <div class="text-center">
+      <div class="su-language" role="group" aria-label="Language"><button type="button" lang="en" aria-label="English">EN</button><button type="button" lang="hi" aria-label="हिन्दी">हिं</button></div><div class="text-center">
         <div class="w-16 h-16 mx-auto rounded-full bg-brand-100 dark:bg-brand-900/40 flex items-center justify-center mb-3">
           <img src="assets/mentor-icon.jpg" alt="Mentor" class="w-14 h-14 rounded-2xl object-cover shadow" />
         </div>
-        <h2 id="loginTitle" class="text-xl font-bold text-center text-slate-900 dark:text-white" data-i18n="loginTitle">Login with Mobile OTP</h2>
-        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1" id="loginSub" data-i18n="loginSub">Enter mobile number to continue</p>
+        <h2 id="loginTitle" class="text-xl font-bold text-center text-slate-900 dark:text-white">Login with Mobile OTP</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1" id="loginSub">Enter mobile number to continue</p>
       </div>
 
       <!-- Step 1: Phone -->
       <div id="otpStepPhone">
-        <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1"><span data-i18n="mobileLabel">10-digit Mobile Number</span></label>
+        <label for="mobileInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1"><span data-i18n="mobileLabel">10-digit Mobile Number</span></label>
         <div class="flex gap-2">
           <span class="inline-flex items-center px-3 rounded-lg bg-slate-100 dark:bg-slate-700 text-sm font-medium">+91</span>
           <input type="tel" id="mobileInput" maxlength="10" pattern="[6-9][0-9]{9}"
-            class="form-input flex-1 text-base" placeholder="9876543210" autocomplete="tel" />
+            class="form-input flex-1 text-base" placeholder="9876543210" autocomplete="tel-national" inputmode="numeric" enterkeyhint="go" />
         </div>
         <p id="mobileError" role="alert" class="text-xs text-red-500 mt-1.5 hidden"></p>
         <button id="mobileSubmit" class="w-full mt-4 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow transition">
-          <i class="fas fa-arrow-right mr-1.5"></i> Continue
+          <span data-i18n="sendOtp">Send OTP</span>
         </button>
+        <p id="loginNewStudent" class="text-center" data-i18n="loginNewStudent">New here? Verify your number to create a student profile.</p>
         <div class="mt-3 border-t border-slate-200 dark:border-slate-600 pt-3">
           <button type="button" id="mentorGoogleLogin" class="w-full min-h-[44px] py-2.5 rounded-xl border border-slate-300 dark:border-slate-500 font-semibold bg-white dark:bg-slate-700 text-slate-800 dark:text-white disabled:opacity-60" disabled>Continue with Google</button>
           <p id="mentorGoogleLoginHint" class="mt-2 text-xs text-slate-600 dark:text-slate-300 text-center">For Student free learning. Use mobile OTP for bookings or Mentor access.</p>
@@ -377,7 +399,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
 
       <!-- Step 2: OTP -->
       <div id="otpStepCode" class="hidden">
-        <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Enter 6-digit OTP</label>
+        <label for="otpInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Enter 6-digit OTP</label>
         <input type="text" id="otpInput" maxlength="6" inputmode="numeric" pattern="[0-9]{6}"
           class="form-input w-full text-center text-2xl tracking-[0.4em] font-bold" placeholder="••••••" autocomplete="one-time-code" />
         <p id="otpError" role="alert" class="text-xs text-red-500 mt-1.5 hidden"></p>
@@ -395,6 +417,28 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
           Change number
         </button>
       </div>
+
+      <!-- This step appears only after a verified phone session and profile lookup. -->
+      <section id="otpStepProfile" class="hidden" aria-labelledby="loginTitle">
+        <p id="studentProfileStatus" role="status" class="text-center text-sm"></p>
+        <form id="studentProfileForm" class="hidden" novalidate>
+          <label for="studentFullName" data-i18n="studentFullName">Full name</label>
+          <input id="studentFullName" aria-describedby="studentProfileError" class="form-input" type="text" required maxlength="160"
+            autocomplete="name" autocapitalize="words" enterkeyhint="next" dir="auto">
+          <label for="studentCompany" data-i18n="studentCompany">Company name (optional)</label>
+          <input id="studentCompany" class="form-input" type="text" maxlength="160"
+            aria-describedby="studentCompanyHint" autocomplete="organization" dir="auto" enterkeyhint="done">
+          <p id="studentCompanyHint" data-i18n="studentCompanyHint">Studying or looking for work? Leave this blank.</p>
+          <label id="studentDeviceOption">
+            <input id="studentDeviceSetup" type="checkbox">
+            <span data-i18n="studentDeviceOption">Set up a password or fingerprint on this device</span>
+          </label>
+          <button id="studentProfileSave" type="submit" class="w-full rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold" data-i18n="studentSave">Save and continue</button>
+        </form>
+        <p id="studentProfileError" role="alert" class="hidden mt-3 text-sm text-red-600 dark:text-red-400"></p>
+        <button id="studentProfileRetry" type="button" class="hidden w-full rounded-xl bg-brand-600 text-white mt-3" data-i18n="studentRetry">Try again</button>
+        <button id="studentProfileLater" type="button" class="hidden w-full mt-2 text-sm text-brand-600 dark:text-brand-300" data-i18n="studentLater">Finish later in Profile</button>
+      </section>
 
       <!-- Step 3: Quick login (remembered device — password / fingerprint) -->
       <div id="otpStepQuick" class="hidden">
@@ -431,7 +475,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
       </div>
 
       <div id="recaptcha-container" class="mentor-recaptcha-host"></div>
-      <p class="text-[10px] text-center text-slate-400 mt-2">OTP via SMS · Complete the reCAPTCHA checkbox if shown · Firebase Auth</p>
+      <p id="otpHelp" class="text-[10px] text-center text-slate-400 mt-2">OTP via SMS · Complete the reCAPTCHA checkbox if shown · Firebase Auth</p>
     </div>
   </div>
 
@@ -482,7 +526,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
               <span class="hidden sm:inline">Payments</span>
               <span id="mentorSecureBookingsBadge" class="text-[10px] font-bold" aria-live="polite"></span>
             </button>
-            <button type="button" id="mentorSessionBell" aria-label="Notifications" title="Notifications" class="hidden p-2 rounded-lg bg-amber-100 dark:bg-slate-700 text-sm">
+            <div class="su-language" role="group" aria-label="Language"><button type="button" lang="en" aria-label="English">EN</button><button type="button" lang="hi" aria-label="हिन्दी">हिं</button></div><button type="button" id="mentorSessionBell" aria-label="Notifications" title="Notifications" class="hidden p-2 rounded-lg bg-amber-100 dark:bg-slate-700 text-sm">
               <i class="fas fa-bell" aria-hidden="true"></i> <span id="mentorSessionUnread" aria-live="polite">0</span>
             </button>
                         <button type="button" id="mentorLangBtn" class="p-2 sm:px-3 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition flex items-center gap-1" title="Language" >
@@ -1069,6 +1113,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   <script defer src="js/mg-launch-text.js"></script>
   <script defer src="js/mg-topic-copy.js"></script>
   <script defer src="js/mg-attribution.js"></script>
+  <script defer src="js/mg-student-ui.js"></script>
   <script defer src="js/mg-learning.js"></script>
   <script defer src="js/mg-router.js"></script>
   <script defer src="js/mg-student-admin.js"></script>

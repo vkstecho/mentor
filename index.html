@@ -25,13 +25,14 @@
   <script defer src="js/mg-launch-text.js"></script>
   <script defer src="js/public-catalog.js"></script>
   <script defer src="js/landing-v53.js"></script>
+  <link rel="stylesheet" href="css/student-ui.css">
 </head>
-<body>
+<body class="su-landing">
   <a class="skip" href="#main" data-hi="मुख्य सामग्री पर जाएँ">Skip to content</a>
   <header class="site-header">
     <div class="wrap header-row">
       <a href="./" class="brand" aria-label="Mentor by VKS Tech home">
-        <img src="icons/icon-192.png" width="42" height="42" alt="">
+        <img src="assets/mentor-icon.jpg" width="42" height="42" alt="">
         <span>Mentor<small>BY VKS TECH</small></span>
       </a>
       <nav class="nav-links" aria-label="Main navigation">
@@ -40,7 +41,7 @@
       </nav>
       <div class="header-actions">
         <button type="button" id="landingLanguage" aria-label="Change language">हिन्दी</button>
-        <a class="btn btn-small btn-outline" href="mentor.html?view=profile" data-hi="साइन इन">Sign in</a>
+        <a class="btn btn-small btn-outline" href="mentor.html" data-hi="साइन इन">Sign in</a>
       </div>
     </div>
   </header>
@@ -59,7 +60,7 @@
         </div>
         <div class="product-preview">
           <div class="preview-head">
-            <img src="icons/icon-192.png" width="30" height="30" alt="">
+            <img src="assets/mentor-icon.jpg" width="30" height="30" alt="">
             <strong data-hi="सीखने की जगह">Learning workspace</strong>
             <span class="preview-language">EN / हिन्दी</span>
           </div>
@@ -100,13 +101,13 @@
       <h2 id="packaging-title" data-hi="फ्लेक्सिबल पैकेजिंग">Flexible Packaging</h2>
       <p class="section-intro" data-hi="कोई भी मॉड्यूल सीधे खोलें। इन ट्रेनिंग और कैलकुलेटर के लिए साइन इन या बुकिंग ज़रूरी नहीं है।">Open any module directly. No sign-in or booking is required for these lessons and calculators.</p>
       <div class="module-grid">
-        <a class="module" href="Met_Train_Pro/met_train_pro.html?from=mentor"><strong>Met Train Pro</strong><p data-hi="ऑपरेटर और सुपरवाइज़र के लिए मेटलाइज़र, स्लिटर, SOP और सुरक्षा ट्रेनिंग।">Metalliser, slitter, SOP and safety training for operators and supervisors.</p><span data-hi="ट्रेनिंग खोलें">Open training →</span></a>
-        <a class="module" href="modules/supskill.html"><strong data-hi="SupSkill · सुपरवाइज़र ट्रेनिंग">SupSkill · Supervisor Training</strong><p data-hi="शिफ्ट हैंडओवर, टीम से संवाद और काम की प्राथमिकताएँ">Practise shift handovers, team communication, and priorities</p><span data-hi="ट्रेनिंग खोलें">Open training →</span></a>
-        <a class="module" href="MR_Skill/mr_skill.html"><strong>MR Skill</strong><p data-hi="मैनेजमेंट रिव्यू, KPI और सुधार की अगली कार्रवाई">Practise management reviews, KPI reporting, and follow-up actions</p><span data-hi="ट्रेनिंग खोलें">Open training →</span></a>
-        <a class="module" href="modules/excel_expert.html"><strong>Excel Expert</strong><p data-hi="प्लांट Excel, यील्ड, वेस्ट और रोस्टर का अभ्यास">Practise production yield, waste, and rostering in Excel</p><span data-hi="अभ्यास खोलें">Open practice →</span></a>
-        <a class="module" href="modules/timestudy.html"><strong>Time Study</strong><p data-hi="साइकिल टाइम और स्टैंडर्ड टाइम की बुनियाद">Learn cycle time and standard time</p><span data-hi="अभ्यास खोलें">Open practice →</span></a>
-        <a class="module" href="modules/kpi_dashboard.html"><strong>KPI Dashboard</strong><p data-hi="प्लांट KPI पढ़ें और प्रदर्शन की तुलना करें">Read plant KPIs and compare performance</p><span data-hi="अभ्यास खोलें">Open practice →</span></a>
-        <a class="module" href="modules/met_cost_pro.html"><strong>Met Cost Pro</strong><p data-hi="मेटलाइजिंग की कन्वर्ज़न लागत का अनुमान लगाएँ">Estimate metallising conversion cost</p><span data-hi="कैलकुलेटर और अभ्यास खोलें">Open calculator and practice →</span></a>
+        <a class="module" href="Met_Train_Pro/met_train_pro.html?from=mentor"><span aria-hidden="true" class="su-art su-i3"></span><strong>Met Train Pro</strong><p data-hi="ऑपरेटर और सुपरवाइज़र के लिए मेटलाइज़र, स्लिटर, SOP और सुरक्षा ट्रेनिंग।">Metalliser, slitter, SOP and safety training for operators and supervisors.</p><span data-hi="ट्रेनिंग खोलें">Open training →</span></a>
+        <a class="module" href="modules/supskill.html"><span aria-hidden="true" class="su-art su-i1"></span><strong data-hi="SupSkill · सुपरवाइज़र ट्रेनिंग">SupSkill · Supervisor Training</strong><p data-hi="शिफ्ट हैंडओवर, टीम से संवाद और काम की प्राथमिकताएँ">Practise shift handovers, team communication, and priorities</p><span data-hi="ट्रेनिंग खोलें">Open training →</span></a>
+        <a class="module" href="MR_Skill/mr_skill.html"><span aria-hidden="true" class="su-art su-i4"></span><strong>MR Skill</strong><p data-hi="मैनेजमेंट रिव्यू, KPI और सुधार की अगली कार्रवाई">Practise management reviews, KPI reporting, and follow-up actions</p><span data-hi="ट्रेनिंग खोलें">Open training →</span></a>
+        <a class="module" href="modules/excel_expert.html"><span aria-hidden="true" class="su-art su-i0"></span><strong>Excel Expert</strong><p data-hi="प्लांट Excel, यील्ड, वेस्ट और रोस्टर का अभ्यास">Practise production yield, waste, and rostering in Excel</p><span data-hi="अभ्यास खोलें">Open practice →</span></a>
+        <a class="module" href="modules/timestudy.html"><span aria-hidden="true" class="su-art su-i2"></span><strong>Time Study</strong><p data-hi="साइकिल टाइम और स्टैंडर्ड टाइम की बुनियाद">Learn cycle time and standard time</p><span data-hi="अभ्यास खोलें">Open practice →</span></a>
+        <a class="module" href="modules/kpi_dashboard.html"><span aria-hidden="true" class="su-art su-i5"></span><strong>KPI Dashboard</strong><p data-hi="प्लांट KPI पढ़ें और प्रदर्शन की तुलना करें">Read plant KPIs and compare performance</p><span data-hi="अभ्यास खोलें">Open practice →</span></a>
+        <a class="module" href="modules/met_cost_pro.html"><span aria-hidden="true" class="su-art su-i6"></span><strong>Met Cost Pro</strong><p data-hi="मेटलाइजिंग की कन्वर्ज़न लागत का अनुमान लगाएँ">Estimate metallising conversion cost</p><span data-hi="कैलकुलेटर और अभ्यास खोलें">Open calculator and practice →</span></a>
       </div>
       <div class="free-tools">
         <h3 data-hi="कैलकुलेटर और डाउनलोड">Calculators &amp; downloads</h3>
@@ -226,7 +227,7 @@
 
   <footer class="site-footer" id="site-contact">
     <div class="wrap footer-row">
-      <a href="./" class="brand"><img src="icons/icon-192.png" width="42" height="42" loading="lazy" alt=""><span>Mentor<small>BY VKS TECH</small></span></a>
+      <a href="./" class="brand"><img src="assets/mentor-icon.jpg" width="42" height="42" loading="lazy" alt=""><span>Mentor<small>BY VKS TECH</small></span></a>
       <nav aria-label="Help and policies">
         <a href="business.html" data-hi="व्यवसाय की जानकारी">Business information</a><a href="privacy.html" data-hi="गोपनीयता">Privacy</a><a href="terms.html" data-hi="नियम">Terms</a>
         <a href="refund-cancellation.html" data-hi="रिफंड">Refunds</a><a href="business.html#contact" data-hi="संपर्क">Contact</a>

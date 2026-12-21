@@ -195,7 +195,7 @@ function changeCounts() {
     bell.setAttribute('aria-label', label('Booking and account updates') + ': ' + unreadUpdates);
   }
   const count = id('mentorSessionUnread');
-  if (count) count.textContent = String(unreadUpdates);
+  if (count) count.textContent = !state.owner?.admin && !unreadUpdates ? "" : String(unreadUpdates);
   const marker = id('mentorSecureBookingsBadge');
   if (marker && state.owner?.admin) {
     const paid=agendaCount(state.pendingFromQueue,state.agendaCoverage?.pendingComplete);
@@ -291,6 +291,7 @@ function navigation() {
     picker.setAttribute('aria-label',label('Language'));
     for (const item of picker.children) item.setAttribute('aria-pressed',String(item.lang===document.documentElement.lang));
   }
+  if (!admin && bell && !bell.querySelector('.su-icon')) bell.querySelector('i')?.replaceWith(MG.studentIcon('bell'));
   const signature = String(Boolean(admin)) + ':' + document.documentElement.lang;
   if (host.dataset.navigationSignature === signature && host.childElementCount) return;
   host.dataset.navigationSignature = signature;
@@ -308,7 +309,8 @@ function navigation() {
     element.dataset.view = ({Today:'home',Home:'home',Explore:'explore',Sessions:'sessions',
       'My Learning':'learning',Inbox:'chats',Students:'students',Profile:'profile',More:'profile'})[text] || '';
     element.setAttribute('aria-label', label(text));
-    element.append(icon(iconName), node('span', label(text)));
+    const studentIcons={'graduation-cap':'book-open','calendar-check':'calendar-days',user:'circle-user-round'};
+    element.append(admin?icon(iconName):MG.studentIcon(studentIcons[iconName]||iconName), node('span', label(text)));
     if (text === 'Inbox' || (!admin && text === 'Sessions')) { const badge = node('b', '', 'mw-nav-count'); badge.id = 'mwChatBadge'; element.append(badge); }
     return element;
   }));
@@ -334,6 +336,11 @@ function manage() {
   const setting = (text, callback) => {
     const control = button(text, callback, 'mentor-settings-row');
     if (admin && settingsIcons[text]) control.prepend(icon(settingsIcons[text]));
+    if(!admin) {
+      const icons={'Payments & receipts':'wallet','Explore learning':'compass','My Learning':'book-open','Personal information':'pencil',Language:'languages',Appearance:'panels-top-left','Sign out':'log-out',Help:'circle-help'};
+      control.prepend(MG.studentIcon(icons[text] || 'user-round'));
+      control.append(MG.studentIcon('chevron-right'));
+    }
     return control;
   };
   const target = (text, targetId) => setting(text, () => {
@@ -358,8 +365,17 @@ function manage() {
       setting('Learning content', () => MG.navigate({view:'content'}))
     ]));
   } else {
-    groups.append(group('Learning and account', [
-      target('Personal information', 'profileAvatarBtn'),
+    const summary=target('Personal information','profileAvatarBtn');
+    summary.classList.add('su-profile-row');
+    const profile=MG.state.data?.profile || {};
+    const name=String(profile.name || profile.fullName || '').trim();
+    if(name){
+      const text=node('span',null,'su-profile-text');
+      text.append(node('strong',name),translated('small','Student · Mobile verified'));
+      summary.replaceChildren(MG.studentIcon('circle-user-round'),text,MG.studentIcon('pencil'));
+    }
+    groups.append(summary,group('Learning & sessions', [
+      setting('My Learning',()=>MG.navigate({view:'learning'})),
       setting('Payments & receipts', () => MG.navigate({view:'payments'})),
       setting('Explore learning', () => MG.navigate({view:'explore'}))
     ]));
@@ -369,24 +385,26 @@ function manage() {
   const push = node('section', null, 'mentor-settings-group mw-push-settings');
   push.id = 'mentorPushSettings';
   if (admin) privacy.prepend(icon('lock'));
+  else { privacy.prepend(MG.studentIcon('shield-check')); privacy.append(MG.studentIcon('chevron-right')); }
   const preferences = group('Preferences', [
     setting('Language',()=>MG.openLangPicker?.()), target('Appearance', 'themeToggle'),
     ...(admin ? [target('Account', 'profileAvatarBtn')] : []), privacy
   ]);
-  if (admin) {
-    const fold=node('details',null,'ma-notifications');
+  {
+    const fold=node('details',null,admin?'ma-notifications':'su-notifications');
     const toggle=translated('summary','Notifications','mentor-settings-row');
-    toggle.prepend(icon('bell'));
+    toggle.prepend(admin?icon('bell'):MG.studentIcon('bell'));
     fold.append(toggle,push);
     preferences.append(fold);
     fold.addEventListener('toggle',()=>{ if (fold.open && fold.isConnected) MG.renderPushSettings?.(push); });
-  } else groups.prepend(push);
+  }
+  if(!admin) preferences.append(setting('Help',()=>location.assign('/enquiry?source=profile')));
   groups.append(preferences,group('Account', [
     ...(admin ? [setting('View a student', () => MG.openStudentWorkspacePreview())] : []),
     target('Sign out', 'siteLogoutBtn')
   ]));
   body.append(groups);
-  if (!admin) MG.renderPushSettings?.(push);
+
   if (!admin) MG.renderLearningPreferences?.(body);
   for (const sourceId of ['vksEcosystem','mentorLegalLinks']) {
     const source = id(sourceId);
@@ -537,7 +555,9 @@ function dashboard() {
     .sort((a,b) => startOf(a) - startOf(b));
   const nearest = upcoming[0];
   if (admin) return mentorToday(host,bookings,nearest,now);
-  if (MG.renderStudentHome?.(host,state)) {
+  const liveSession=bookings.find(row=>row.status==='approved' && startOf(row) && startOf(row)<=now && endOf(row)>now &&
+    !['cancelled','completed','needs_review','rescheduling','awaiting_outcome'].includes(row.lifecycle || row.session?.status));
+  if (MG.renderStudentHome?.(host,state,liveSession || nearest)) {
     if (MG.currentMentorRoute?.().view === 'home') {
       for (const name of ['vksYoutubeShowcase','mentorTestimonials','mentorFounder']) id(name)?.classList.remove('hidden');
       MG.observeYoutubeShowcase?.();
@@ -550,14 +570,6 @@ function dashboard() {
       const notice = node('section',null,'mw-card ml-payment-notice');
       notice.append(copy(node('h2'),'Booking payment needs attention'),button('Check payment status',() => MG.openSessionBooking(requested.id)));
       host.insertBefore(notice,host.children[1] || null);
-    }
-    const appointment = upcoming.find(row => row.status === 'approved' && startOf(row));
-    if (appointment) {
-      const card = node('section',null,'mw-card ml-card ml-confirmed');
-      card.append(copy(node('h2'),'Your next appointment'),node('p',appointment.topic),node('p',interval(appointment)),
-        copy(node('p'),appointment.lifecycle === 'confirmed_ready' || appointment.session?.status === 'scheduled' ? 'Meeting link available' : 'Awaiting meeting link'),
-        button('View session',() => MG.openSessionBooking(appointment.id)));
-      host.insertBefore(card,host.children[1] || null);
     }
     const newNotices=eventRows().filter(isUnread).length;
     if (newNotices) {
@@ -812,7 +824,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   window.addEventListener('pageshow', () => { if (!id('app')?.classList.contains('hidden')) void MG.startWorkspace().catch(() => {}); });
   new MutationObserver(navigation).observe(document.documentElement, { attributes:true, attributeFilter:['lang'] });
-  document.addEventListener('mentor-language-changed', dashboard);
+  document.addEventListener('mentor-language-changed', () => {
+    // The router already repaints lessons and learning. Avoid a second render that resets the answer.
+    if (state.owner?.admin || MG.currentMentorRoute?.().view === 'home') dashboard();
+  });
   const overlays = ['bookingModal','pricingAdminModal','historyModal','mentorSessionsDialog','mentorWorkspaceDialog'].map(id).filter(Boolean);
   const overlayObserver = new MutationObserver(() => {
     document.body.classList.toggle('mw-modal-open', overlays.some(element => element.tagName === 'DIALOG'

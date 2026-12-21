@@ -1583,6 +1583,60 @@ Object.assign(hi, {
   "record": "रिकॉर्ड"
 });
 
+Object.assign(hi,{
+  "Hi": "नमस्ते",
+  "Find a skill": "हुनर खोजें",
+  "All 7": "सभी ७",
+  "Calculate cost per kg": "प्रति किलो लागत",
+  "Free career tools": "मुफ़्त करियर टूल",
+  "Build résumé": "रिज़्यूमे बनाएँ",
+  "Free PDF": "मुफ़्त PDF",
+  "Book personal mentoring": "निजी सत्र बुक करें",
+  "Choose a topic and time": "विषय और समय चुनें",
+  "Ready to join": "जुड़ने के लिए तैयार",
+  "Chat": "चैट",
+  "Exercises": "अभ्यास",
+  "Practice": "अभ्यास",
+  "Book 1:1": "सत्र बुक करें",
+  "Start free practice": "मुफ़्त अभ्यास शुरू करें",
+  "Suggested practice": "सुझाया गया अभ्यास",
+  "Practical modules": "प्रैक्टिकल मॉड्यूल",
+  "All modules": "सभी मॉड्यूल",
+  "Modules": "मॉड्यूल",
+  "Book session": "सत्र बुक करें",
+  "Student · Mobile verified": "विद्यार्थी · मोबाइल सत्यापित",
+  "Help": "सहायता",
+  "Past sessions": "पिछले सत्र",
+  "Upcoming & pending": "आगामी और लंबित",
+  "Learning preferences": "सीखने की पसंद",
+  "Filter by status": "स्थिति के अनुसार देखें",
+  "Free practice": "मुफ़्त अभ्यास",
+  "Your next appointment": "आपका अगला सत्र",
+  "Career & AI": "करियर और AI",
+  "Ask a Question": "सवाल पूछें",
+  "Practice exercises": "अभ्यास प्रश्न",
+  "Resources": "सामग्री",
+  "Learning & sessions": "पढ़ाई और सत्र"
+});
+Object.assign(hi,{
+  "Session Duration": "सत्र की अवधि",
+  "Select Area": "क्षेत्र चुनें",
+  "Back": "वापस",
+  "Name, mobile or reference": "नाम, मोबाइल या संदर्भ",
+  "Filters and export": "फ़िल्टर और एक्सपोर्ट",
+  "Name, mobile or reference number": "नाम, मोबाइल या संदर्भ नंबर",
+  "Enter mobile number to continue": "आगे बढ़ने के लिए मोबाइल नंबर डालें",
+  "OTP sent to": "OTP भेजा गया",
+  "Filter sessions": "सत्र फ़िल्टर करें",
+  "Search by student or topic": "विद्यार्थी या विषय खोजें",
+  "15 Minutes": "15 मिनट",
+  "30 Minutes": "30 मिनट",
+  "1 Hour": "1 घंटा",
+  "2 Hours": "2 घंटे",
+  "Enter 6-digit OTP": "6 अंकों का OTP डालें",
+  "Session details": "सत्र की जानकारी",
+  "Find a booking": "बुकिंग खोजें"
+});
 const bindings = new Set();
 const known = new WeakMap();
 const attributes = new Map();

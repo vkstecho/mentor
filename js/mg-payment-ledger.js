@@ -147,7 +147,7 @@ MG.openPaymentLedger = function(options = {}) {
   const form = node('form', null, 'mw-filters');
   const search = input('search', options.search);
   search.placeholder = 'Name, mobile or reference';
-  locale?.attribute(search, 'placeholder', search.placeholder);
+  window.MentorLocale?.attribute(search, 'placeholder', search.placeholder);
   const from = input('date', options.from ?? (admin && options.status !== 'refund_review' ? day.format(Date.now() - 29 * 86400000) : ''));
   const to = input('date', options.to ?? (admin && options.status !== 'refund_review' ? day.format(Date.now()) : ''));
   const status = node('select');
@@ -191,7 +191,10 @@ MG.openPaymentLedger = function(options = {}) {
     for (const input of [from,to]) input.addEventListener('change',()=>{period.value='custom';});
     panel.append(period,tools,exportStatus);
   } else {
-    panel.append(form,exportStatus);
+    const filters=node('details',null,'su-filter');
+    filters.open=Boolean(options.search || options.status || options.from || options.to);
+    filters.append(translated('summary','Filters and export'),form);
+    panel.append(filters,exportStatus);
     subscription(panel);
   }
   panel.append(host);

@@ -60,7 +60,7 @@ MG.openProfileModal = function () {
     '<label class="text-xs font-semibold text-emerald-600 cursor-pointer px-2 py-1 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-900/30">' +
     '<input type="file" id="profileCameraInput" accept="image/*" capture="user" class="hidden"/> Camera / Selfie</label></div></div>' +
     '<label class="block text-xs font-semibold mb-1">Name</label>' +
-    '<input id="pfName" class="form-input w-full mb-3" value="' + (p.name || '').replace(/"/g, '&quot;') + '" placeholder="Your name"/>' +
+    '<input id="pfName" autocomplete="name" maxlength="160" class="form-input w-full mb-3" value="' + (p.name || '').replace(/"/g, '&quot;') + '" placeholder="Your name"/>' +
     '<label class="block text-xs font-semibold mb-1">Date of birth</label>' +
     '<input id="pfDob" type="date" class="form-input w-full mb-3" value="' + (p.dob || '') + '"/>' +
     '<label class="block text-xs font-semibold mb-1">Education</label>' +
@@ -73,8 +73,8 @@ MG.openProfileModal = function () {
     '<option value="Government"' + (p.profession === 'Government' ? ' selected' : '') + '>Government</option>' +
     '</select>' +
     '<div id="pfCompanyWrap">' +
-    '<label class="block text-xs font-semibold mb-1">Company name</label>' +
-    '<input id="pfCompany" class="form-input w-full mb-3" value="' + (p.company || '').replace(/"/g, '&quot;') + '" placeholder="Optional"/>' +
+    '<label for="pfCompany" class="block text-xs font-semibold mb-1">Company name</label>' +
+    '<input id="pfCompany" autocomplete="organization" maxlength="160" class="form-input w-full mb-3" value="' + (p.company || '').replace(/"/g, '&quot;') + '" placeholder="Optional"/>' +
     '</div>' +
     '<label class="block text-xs font-semibold mb-1">Email</label>' +
     '<input id="pfEmail" type="email" class="form-input w-full mb-4" value="' + (p.email || '').replace(/"/g, '&quot;') + '" placeholder="optional@email.com"/>' +
@@ -99,14 +99,6 @@ MG.openProfileModal = function () {
   function close() { modal.remove(); MG.closeMentorRoute?.('profile'); }
   modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
   document.getElementById('profileModalClose').onclick = close;
-  var prof = document.getElementById('pfProf');
-  function toggleCo() {
-    var w = document.getElementById('pfCompanyWrap');
-    if (!w) return;
-    w.style.display = (prof.value === 'Student' || !prof.value) ? 'none' : 'block';
-  }
-  prof.addEventListener('change', toggleCo);
-  toggleCo();
   var pendingDataUrl = null;
   document.getElementById('profilePhotoInput').addEventListener('change', function (ev) {
     var f = ev.target.files && ev.target.files[0];

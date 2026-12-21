@@ -754,7 +754,7 @@ function sessionHeader(row) {
   heading.append(el('h3',row.topic || trackLabel(row)),el('p',starts && ends ? MG.formatAppointment(starts,ends) : local('Awaiting schedule')));
   const paid = row.paymentStatus === 'paid' && row.paymentFinalizedAt;
   heading.append(el('p',[scope.admin ? row.studentName || local('Student') : local('Mentor'),
-    MG.formatBookingDuration(row.hours),Number.isFinite(Number(row.amount)) ? money(row.amount) : null].filter(Boolean).join(' · ')));
+    scope.admin ? MG.formatBookingDuration(row.hours) : local(MG.formatBookingDuration(row.hours)),Number.isFinite(Number(row.amount)) ? money(row.amount) : null].filter(Boolean).join(' · ')));
   const group=scope.admin ? mentorCategory(row) : category(row);
   if (paid && scope.admin) heading.append(localeEl('p','Payment verified','mw-muted'));
   heading.append(localeEl('span', group==='approved' ? 'Approved' : group==='refund' ? 'Refund pending' : sessionStatus(row),'mw-status v52-session-status'));
@@ -828,6 +828,9 @@ function shortBooking(row) {
   if (current==='completed') label='View summary';
   const controls=el('div',null,'mw-actions');
   action(controls,label,primary,'mw-button mw-primary');
+  if (!scope.admin && !MG.state.viewingAs && MG.openBookingChat && row.paymentStatus==='paid' && row.paymentFinalizedAt && ['pending','approved'].includes(row.status)) {
+    action(controls,'Chat',()=>MG.openBookingChat(row),'mw-button su-chat-link').prepend(MG.studentIcon('message-square'));
+  }
   if (primary!==open) {
     const more=el('details',null,'v52-session-more');
     more.append(localeEl('summary','More','mw-button'));
@@ -1028,6 +1031,10 @@ function render() {
     return;
   }
   if (scope.admin) return mentorList(controls);
+  if (!scope.admin) {
+    controls.classList.add('su-session-nav');
+    action(controls,'Book session',()=>MG.openFastBooking?.(),'mw-button mw-primary').prepend(MG.studentIcon('plus'));
+  }
   const groups = [
     ['upcoming','Upcoming'], ['current','In progress'], ['approval','Awaiting Mentor approval'],
     ['overdue','Overdue approval'], ['outcome',scope.admin ? 'Needs attention' : 'Other session updates'],
@@ -1036,6 +1043,20 @@ function render() {
   ];
   const groupOf = category;
   const rows = dashboard.bookings;
+  const isPast = key=>['completed','closed'].includes(key);
+  const containsGroup=(group,row)=>group==='active'?!isPast(groupOf(row)):group==='past'?isPast(groupOf(row)):groupOf(row)===group;
+  const segment=el('div',null,'su-tabs');
+  if(!scope.admin) {
+    groups.unshift(['active','Upcoming & pending'],['past','Past sessions']);
+    if(!groups.some(([id])=>id===selectedGroup)) selectedGroup='active';
+    for (const [key,title] of [['active','Upcoming & pending'],['past','Past sessions'],['payments','Payments']]) {
+      action(segment,title,()=>{
+        if (key==='payments') return MG.navigate({view:'payments'});
+        selectedGroup=key; listLimit=12; renderGroup();
+      },'su-tab');
+    }
+    content.append(segment);
+  }
   if (!groups.some(([id]) => id===selectedGroup)) {
     const order = ['current','upcoming','approval','overdue','payment','outcome'];
     selectedGroup = scope.admin ? 'needs' : order.find(group=>rows.some(row=>groupOf(row)===group)) || 'upcoming';
@@ -1047,7 +1068,11 @@ function render() {
   const mobileFilter = localeEl('label','Filter sessions','mw-session-filter-select mw-field');
   const selectGroup = el('select');
   mobileFilter.append(selectGroup);
-  if (!scope.admin) content.append(mobileFilter);
+  if (!scope.admin) {
+    const filter=el('details',null,'su-filter');
+    filter.append(localeEl('summary','Filter by status'),mobileFilter,search.closest('label')||search);
+    content.append(filter);
+  }
   else switches.classList.add('mw-mentor-session-filters');
   selectGroup.addEventListener('change', () => { selectedGroup = selectGroup.value; activeId = ''; listLimit = 12; renderGroup(); });
   const body = el('div');
@@ -1055,13 +1080,19 @@ function render() {
   function renderGroup() {
     body.replaceChildren(copy(el('h3', null, 'font-bold mt-3 mb-2'), groups.find(([id]) => id === selectedGroup)?.[1] || 'Bookings'));
     selectGroup.value = selectedGroup;
+    if(!scope.admin) {
+      const past=isPast(selectedGroup)||selectedGroup==='past';
+      segment.children[0].setAttribute('aria-pressed',String(!past));
+      segment.children[1].setAttribute('aria-pressed',String(past));
+    }
     for (const control of switches.children) control.setAttribute('aria-pressed', String(control.dataset.group === selectedGroup));
     const term = search.value.trim().toLowerCase();
-    const matches = rows.filter(row => groupOf(row) === selectedGroup &&
+    const matches = rows.filter(row => containsGroup(selectedGroup,row) &&
       (!term || [row.topic,row.id,row.studentName].some(value => String(value || '').toLowerCase().includes(term))))
       .sort((a,b) => selectedGroup === 'needs' && mentorCategory(a) !== mentorCategory(b)
         ? (mentorCategory(a) === 'overdue' ? -1 : 1)
-        : selectedGroup === 'upcoming' || selectedGroup === 'approved'
+        : selectedGroup==='active' ? (['current','upcoming','approval','overdue','outcome','payment'].indexOf(groupOf(a))-['current','upcoming','approval','overdue','outcome','payment'].indexOf(groupOf(b))) ||
+          (appointmentWindow(a).start || Infinity)-(appointmentWindow(b).start || Infinity) : selectedGroup === 'upcoming' || selectedGroup === 'approved'
         ? appointmentWindow(a).start - appointmentWindow(b).start
         : (b.createdAt || 0) - (a.createdAt || 0));
     const target = matches.find(row => row.id === activeId);
@@ -1069,6 +1100,7 @@ function render() {
     if (!matches.length) body.appendChild(localeEl('p', 'No bookings here.', 'text-sm opacity-70 mb-3'));
     matches.slice(0,listLimit).forEach(row => {
       const card = shortBooking(row);
+      if (!scope.admin && row===matches[0] && ['current','upcoming'].includes(category(row))) card.classList.add('su-first-ready');
       body.appendChild(card);
       if (row.id === activeId) card.scrollIntoView?.({ block:'center' });
     });
@@ -1077,14 +1109,14 @@ function render() {
   for (const [group, title] of groups) {
     const option = localeEl('option',title);
     option.value = group;
-    const count = ' · ' + rows.filter(row => groupOf(row) === group).length;
+    const count = ' · ' + rows.filter(row => containsGroup(group,row)).length;
     if (window.MentorLocale) option.append(document.createTextNode(count));
     else option.textContent += count;
     selectGroup.append(option);
     const button = action(switches, title, () => {
       activeId = ''; selectedGroup = group; listLimit = 12; renderGroup();
     });
-    button.append(el('span', ' · ' + rows.filter(row => groupOf(row) === group).length));
+    button.append(el('span', ' · ' + rows.filter(row => containsGroup(group,row)).length));
     button.dataset.group = group;
   }
   search.addEventListener('input', () => { listSearch=search.value; listLimit=12; renderGroup(); });

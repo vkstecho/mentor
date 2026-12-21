@@ -1,5 +1,6 @@
-const CACHE = 'mentor-pwa-v46-student-home';
+const CACHE = 'mentor-pwa-v47-student-experience';
 const PRECACHE = [
+  './css/student-ui.css', './js/mg-student-ui.js', './assets/modules.webp', './assets/google.svg', './assets/jak.woff2', './assets/hin.woff2',
   '/css/mentor-tailwind.css',
   './',
   './mentor.html',
@@ -184,4 +185,3 @@ self.addEventListener('notificationclick', event => {
     await self.clients.openWindow(url.href);
   })());
 });
-

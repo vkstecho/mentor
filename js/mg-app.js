@@ -172,7 +172,7 @@ MG.showVerifiedSignIn = function(mob) {
   prompt?.classList.remove('hidden');
   prompt?.classList.add('flex');
   MG.updateGuestUpgrade?.();
-  const activeStep = ['#otpStepCode', '#otpStepQuick', '#otpStepSetup'].some(selector => {
+  const activeStep = ['#otpStepCode', '#otpStepQuick', '#otpStepSetup', '#otpStepProfile'].some(selector => {
     const step = MG.$(selector);
     return step && !step.classList.contains('hidden');
   });
@@ -293,6 +293,7 @@ MG.startApp = async function(mob, verified = null) {
     const data = await MG.loadUserDataAsync(mob);
     if (run !== appStart) return;
     MG.state.data = data;
+    if (String(data?.profile?.name || data?.profile?.fullName || '').trim()) MG.$('#addNameBanner')?.classList.add('hidden');
     try { if (MG.ensureProgressFields) MG.ensureProgressFields(MG.state.data); } catch (e1) {}
     MG.startRealtimeFor(MG.state.mobile);
     try { MG.refreshProfileButton(); } catch (ePf) {}
@@ -320,7 +321,7 @@ MG.bindEvents = function() {
   let _pendingMobile = null;
 
   MG.hideAllLoginSteps = function() {
-    ['#otpStepPhone', '#otpStepCode', '#otpStepQuick', '#otpStepSetup'].forEach(function (sel) {
+    ['#otpStepPhone', '#otpStepCode', '#otpStepQuick', '#otpStepSetup', '#otpStepProfile'].forEach(function (sel) {
       var el = MG.$(sel);
       if (el) el.classList.add('hidden');
     });
@@ -447,6 +448,150 @@ MG.bindEvents = function() {
     MG.$('#upgradeGuestBtn')?.classList.toggle('hidden', window.MentorFB?.auth?.currentUser?.isAnonymous !== true);
   };
 
+  // Use the verified owner and the two existing profile sources, never a browser flag.
+  let profileStep = null;
+  const field = id => document.getElementById(id);
+  const profileForm = field('studentProfileForm');
+  const validOwner = step => step && step === profileStep &&
+    window.MentorFB?.auth?.currentUser?.uid === step.uid &&
+    MG.firebasePhone(window.MentorFB.auth.currentUser) === step.mobile;
+  function clearProfileStep() {
+    profileStep = null;
+    profileForm?.reset();
+    field('studentFullName')?.removeAttribute('aria-invalid');
+    field('otpStepProfile')?.classList.add('hidden');
+    field('studentProfileForm')?.classList.add('hidden');
+    if (field('studentProfileError')) field('studentProfileError').textContent = '';
+    if (field('studentProfileStatus')) field('studentProfileStatus').textContent = '';
+  }
+  function renderProfileStep() {
+    const step = profileStep;
+    if (!step) return;
+    const busy = step.loading || step.saving;
+    const msg = step.loading ? 'studentLoading' : step.saving ? 'studentSaving' : '';
+    field('loginTitle').textContent = MG.t('studentSetupTitle');
+    field('loginSub').textContent = step.ready ? MG.t('studentSetupSub') : '';
+    field('studentProfileStatus').textContent = msg ? MG.t(msg) : '';
+    field('studentProfileError').textContent = step.error ? MG.t(step.error) : '';
+    field('studentProfileError').classList.toggle('hidden', !step.error);
+    field('studentProfileRetry').classList.toggle('hidden', step.ready || !step.error);
+    field('studentProfileLater').classList.toggle('hidden', busy);
+    field('studentDeviceOption').classList.toggle('hidden', step.remembered);
+    field('studentProfileForm').classList.toggle('hidden', !step.ready);
+    profileForm.setAttribute('aria-busy', String(busy));
+    for (const el of profileForm.elements) el.disabled = busy;
+  }
+  document.addEventListener('mentor-language-changed', renderProfileStep);
+  window.addEventListener('mentor-auth-changed', () => {
+    if (profileStep && !validOwner(profileStep)) {
+      clearProfileStep();
+      changeNumber(true);
+    }
+  });
+
+  async function continueVerified(session) {
+    if (!MG.canQuickLogin(session.mobile)) return MG.showDeviceSetupStep(session.mobile);
+    MG.showToast('Login verified');
+    await MG.startApp(session.mobile, session);
+  }
+
+  async function loadStudentProfile(session) {
+    clearProfileStep();
+    const step = profileStep = { uid:session.user.uid, mobile:session.mobile, loading:true,
+      ready:false, saving:false, remembered:MG.canQuickLogin(session.mobile) };
+    MG.hideAllLoginSteps();
+    field('otpStepProfile').classList.remove('hidden');
+    renderProfileStep();
+    let current, prior;
+    try {
+      const fb = window.MentorFB;
+      [current, prior] = await Promise.all([
+        fb.callSecure('getMyV3Profile', {}, step.uid),
+        fb.callSecure('getMyStudentRecord', {}, step.uid)
+      ]);
+      if (!current?.profile || (current.profile.mobile && String(current.profile.mobile).replace(/^\+91/, '') !== step.mobile)) {
+        throw new Error('Profile unavailable');
+      }
+    } catch {
+      if (!validOwner(step)) return;
+      step.loading = false;
+      step.error = 'studentLoadFailed';
+      renderProfileStep();
+      return;
+    }
+    if (!validOwner(step)) return;
+    const profile = current.profile;
+    const legacy = prior?.profile || {};
+    if ([profile.name, profile.fullName, legacy.name, legacy.fullName].some(v => typeof v === 'string' && v.trim())) {
+      clearProfileStep();
+      await continueVerified(session);
+      return;
+    }
+    step.ready = true;
+    step.loading = false;
+    field('studentCompany').value = profile.company || legacy.company || '';
+    renderProfileStep();
+    field('studentFullName').focus();
+  }
+
+  field('studentFullName')?.addEventListener('input', () => {
+    if (profileStep?.error !== 'studentNameRequired') return;
+    profileStep.error = '';
+    field('studentFullName').removeAttribute('aria-invalid');
+    renderProfileStep();
+  });
+  field('studentProfileRetry')?.addEventListener('click', () => runLogin(async () => {
+    const step = profileStep;
+    if (!validOwner(step) || step.ready || step.loading) return;
+    const session = await MG.verifiedFirebaseSession(step.mobile);
+    if (validOwner(step) && session?.user.uid === step.uid) await loadStudentProfile(session);
+    else if (step === profileStep) changeNumber(true);
+  }));
+
+  async function finishProfile(save) {
+    const step = profileStep;
+    if (!validOwner(step) || step.loading || step.saving || (save && !step.ready)) return;
+    const name = field('studentFullName').value.trim();
+    const company = field('studentCompany').value.trim();
+    const setup = !step.remembered && field('studentDeviceSetup').checked;
+    if (save && !name) {
+      step.error = 'studentNameRequired';
+      field('studentFullName').setAttribute('aria-invalid','true');
+      renderProfileStep();
+      field('studentFullName').focus();
+      return;
+    }
+    field('studentFullName').removeAttribute('aria-invalid');
+    step.error = '';
+    step.saving = save;
+    renderProfileStep();
+    const session = await MG.verifiedFirebaseSession(step.mobile);
+    if (!validOwner(step)) return;
+    if (session?.user.uid !== step.uid) { changeNumber(true); return; }
+    if (save) {
+      try {
+        const patch = company ? { name, company } : { name };
+        const result = await window.MentorFB.callSecure('updateMyProfile', patch, step.uid);
+        if (!result?.ok) throw new Error('Save was not confirmed');
+      } catch {
+        if (!validOwner(step)) return;
+        step.error = 'studentSaveFailed';
+        step.saving = false;
+        renderProfileStep();
+        return;
+      }
+    }
+    if (!validOwner(step)) return;
+    clearProfileStep();
+    if (setup) MG.showDeviceSetupStep(session.mobile);
+    else await MG.startApp(session.mobile, session);
+  }
+  profileForm?.addEventListener('submit', event => {
+    event.preventDefault();
+    void runLogin(() => finishProfile(true));
+  });
+  field('studentProfileLater')?.addEventListener('click', () => runLogin(() => finishProfile(false)));
+
   MG.finishLogin = async function(mobile) {
     const session = await MG.verifiedFirebaseSession(mobile);
     if (!session) {
@@ -456,12 +601,11 @@ MG.bindEvents = function() {
     }
     MG.setSiteAuth(mobile);
     if (returnToResume(session)) return;
-    if (!MG.canQuickLogin(mobile)) {
-      MG.showDeviceSetupStep(mobile);
+    if (profileForm && MG.SECURE_DATA_ENABLED && session.mobile !== MG.MENTOR_MOBILE) {
+      await loadStudentProfile(session);
       return;
     }
-    MG.showToast('Login verified');
-    await MG.startApp(mobile, session);
+    await continueVerified(session);
   };
 
   function enterCode(message) {
@@ -484,7 +628,6 @@ MG.bindEvents = function() {
       }
       await bridge.sendPhoneOtp(mobile, { mode });
       enterCode(message);
-      MG.showToast('OTP sent');
     } catch (error) {
       phoneError(MG.phoneAuthMessage(error, 'Could not send an OTP. Try again.'));
     }
@@ -541,6 +684,7 @@ MG.bindEvents = function() {
 
   function changeNumber(force = false) {
     if ((loginBusy && force !== true) || window.MentorFB?.cancelPhoneOtp?.() === false) return;
+    clearProfileStep();
     _pendingMobile = null;
     MG.$('#otpInput').value = '';
     const password = MG.$('#quickPasswordInput');

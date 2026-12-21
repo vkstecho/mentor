@@ -488,10 +488,23 @@ MG.renderLearningDiscovery = (host, route) => {
   const announce = element('p',null,'ml-result-count');
   announce.setAttribute('aria-live','polite');
   host.append(controls,announce,results);
+  const quick=element('div',null,'su-discover');
+  if (!focusedGoal && !freeGroup && mode.value!=='paid' && !MG.state.isMentor) {
+    quick.append(practiceTiles(false),mentoringRow());
+    host.prepend(controls,quick);
+  }
   const contains = (values, term) => values.filter(Boolean).join(' ').normalize('NFKC').toLocaleLowerCase().includes(term);
   function render() {
     discoveryTerm = query.input.value;
     const term = discoveryTerm.normalize('NFKC').trim().toLocaleLowerCase();
+    quick.hidden=Boolean(term || mode.value==='paid');
+    if (quick.isConnected) {
+      goals.hidden=!!term;
+      if (!quick.hidden) {
+        announce.replaceChildren(); results.replaceChildren();
+        return;
+      }
+    }
     const wanted = isFree
       ? (freeGroup?.modules || (focusedGoal ? focusedGoal.modules : freeGroups.flatMap(group => group.modules)))
       : (focusedGoal ? focusedGoal.modules : learningGoals.flatMap(goal => goal.modules));
@@ -621,11 +634,24 @@ MG.renderLearningWorkspace = (host, workspace) => {
   }
   const prefs=readPreferences();
   const grid=element('div',null,'ml-grid');
-  const progress=section('Continue Learning');
   const count=goalsCount();
-  progress.append(countText('Modules completed',count.done,count.total));
+  const overview=element('section',null,'su-hero su-overview');
+  const meter=element('b',null,'su-meter');
+  meter.style.setProperty('--su-progress', (100*count.done/Math.max(count.total,1))+'%');
+  meter.textContent=count.done+' / '+count.total;
+  const copy=element('div');
+  copy.append(element('small','Practical modules','su-kicker'),element('h2','Modules completed'));
+  if (MG.state.googleUid) copy.append(element('p','Progress is saved on this device for your Google account.'));
+  overview.append(meter,copy);
+  host.append(overview);
+  const progress=element('section',null,'su-next');
+  progress.append(titleRow('Continue learning','All modules',()=>openFreeLearning()));
   const next=recommendation();
-  if (next) progress.append(element('h3',exercises[next][0]),lessonButton(next));
+  if (next && !completed(next)) progress.append(lessonRow(next));
+  if (count.done<count.total) {
+    const second=tileOrder.find(id=>!completed(id)&&id!==next);
+    if(second) progress.append(lessonRow(second));
+  }
   const saved=section('Saved topics');
   for (const id of prefs.saved) {
     const topic=MG.TOPICS?.find(item => item.id === id);
@@ -652,7 +678,7 @@ MG.renderLearningWorkspace = (host, workspace) => {
   } else discoverGoals(paths);
   const finished=section('Completed modules');
   const finishedModules=modules('packaging').filter(item => completed(item.id));
-  for (const item of finishedModules) finished.append(lessonButton(item.id,item.title));
+  for (const item of finishedModules) finished.append(lessonRow(item.id,true));
   if (!finishedModules.length) finished.append(element('p','Completed modules will appear here after you mark them complete.'));
   const practices=section('Practice exercises');
   for (const [id] of Object.entries(practiceTopics)) practices.append(lessonButton(id,exercises[id][0]));
@@ -667,20 +693,38 @@ MG.renderLearningWorkspace = (host, workspace) => {
   }
   if (!earned.length) certificates.append(element('p','Certificates appear after eligible learning is completed.'));
   const resources=section('Recent learning resources');
-  grid.append(progress,saved,paths,finished,practices);
-  if (MG.state.googleUid) {
-    progress.append(element('small','Progress is saved on this device for your Google account.'));
-  } else {
-    loadResources(resources,uid,workspace.bookings || [],workspace.events);
-    grid.append(certificates,resources);
-  }
-  grid.append(careerTools());
+  grid.append(progress,finished,saved,paths,practices,careerTools());
+  preferencesCard(grid);
   goalEditor(grid);
-  host.append(grid);
+  if (!MG.state.googleUid) {
+    const tabs=element('div',null,'su-tabs');
+    const panes=[grid,resources,certificates];
+    let loaded=false;
+    const select=i=>{
+      panes.forEach((pane,index)=>{
+        pane.hidden=i!==index;
+        tabs.children[index].setAttribute('aria-pressed',String(index===i));
+      });
+      if(i===1 && !loaded) {
+        loaded=true;
+        loadResources(resources,uid,workspace.bookings || [],workspace.events);
+      }
+    };
+    ['Modules','Resources','Certificates'].forEach((title,index)=>tabs.append(button(title,()=>select(index),'su-tab')));
+    host.append(tabs,...panes);
+    select(0);
+  } else host.append(grid);
 };
 
+// Keep an unfinished practice answer only across a repaint of this learner's active lesson.
+const lessonOwner = new WeakMap();
 MG.renderLearningLesson = (host, id, route = {}) => {
   if (!host || !MG.isLearningLesson(id)) return;
+  const previous=lessonOwner.get(host);
+  const uid=preferencesOwner();
+  const prior=previous && previous.id===id && previous.uid===uid && previous.session===window.MentorFB?.auth?.currentUser
+    ? host.querySelector('.mil-form') : null;
+  lessonOwner.set(host,{uid,id,session:window.MentorFB?.auth?.currentUser});
   const [title,example,exercise]=exercises[id];
   const module=moduleFor(id);
   const topic=practiceTopics[id] || Object.keys(moduleTopics).find(key => moduleTopics[key] === id);
@@ -689,6 +733,7 @@ MG.renderLearningLesson = (host, id, route = {}) => {
   const context = route.format === 'free' ? {format:'free',goal:route.goal} : {};
   const backGoal = route.goal || (id === 'excel_expert' || !module ? 'career_ai_free' : 'packaging');
   card.append(button('Back to Free Learning',() => MG.navigate({view:'explore',format:'free',goal:backGoal}),'mw-link-button'));
+  if(module) card.append(tileImage(tileOrder.indexOf(id)));
   card.append(element('p',module?'Free learning':'Free practice','mw-kicker'),element('h1',title,'mw-page-heading'));
   const actions=element('div',null,'mw-actions');
   if (module) {
@@ -716,7 +761,23 @@ MG.renderLearningLesson = (host, id, route = {}) => {
   card.append(interactive);
   const renderExercise = () => {
     interactive.replaceChildren();
-    if (MG.renderInteractiveLesson?.(interactive,id,{finish:preferencesOwner()?saveCompletion:undefined,completed:completed(id)})) return;
+    if (MG.renderInteractiveLesson?.(interactive,id,{finish:preferencesOwner()?saveCompletion:undefined,completed:completed(id)})) {
+      if (prior) {
+        const form=interactive.querySelector('.mil-form');
+        const old=prior.querySelectorAll('input,textarea,select');
+        const current=form?.querySelectorAll('input,textarea,select') || [];
+        if (form && old.length===current.length) {
+          current.forEach((input,i)=>{
+            if(input.type!==old[i].type) return;
+            if (['radio','checkbox'].includes(input.type)) input.checked=old[i].checked;
+            else input.value=old[i].value;
+          });
+          form.dispatchEvent(new Event('input'));
+          if (prior.querySelector('.mil-result')?.textContent) form.dispatchEvent(new Event('submit',{cancelable:true}));
+        }
+      }
+      return;
+    }
     interactive.append(element('h2','Worked example'),element('p',example),element('h2','Try it yourself'),element('p',exercise));
     if (preferencesOwner() && !completed(id)) actions.append(button(module?'Mark module complete':'Mark practice complete',saveCompletion));
   };
@@ -744,46 +805,151 @@ MG.renderLearningLesson = (host, id, route = {}) => {
   } else host.append(card);
 };
 
-MG.renderStudentHome = (host,workspace) => {
-  const uid=preferencesOwner();
-  if (!uid) return false;
+const tileOrder = ['excel_expert','supskill','timestudy','met_train','mr_skill','kpi','met_cost'];
+const practiceContext = id => ({format:'free',goal:id==='excel_expert'||practiceTopics[id]?'career_ai_free':'packaging'});
+const tileImage = index => element('span',null,'su-art su-i'+index);
+const showBook = () => {
+  if (!MG.state.googleUid && MG.workspaceUi?.state.owner && MG.openFastBooking) MG.openFastBooking();
+  else MG.navigate({view:'book'});
+};
+function resumeLink(classes) {
+  const link=element('a',null,classes);
+  link.href=MG.resumeBuilderDestination();
+  link.dataset.resumeStandalone='';
+  return link;
+}
+function titleRow(title,more,action) {
+  const row=element('div',null,'su-line');
+  row.append(element('h2',title));
+  if (more) {
+    const next=button(more,action,'su-link');
+    next.append(MG.studentIcon('chevron-right'));
+    row.append(next);
+  }
+  return row;
+}
+function practiceTiles(compact) {
+  const block=element('section',null,'su-catalog');
+  block.append(titleRow('Free practice',compact?'All 7':null,()=>openFreeLearning()));
+  const grid=element('div',null,'su-tiles'+(compact?' su-compact':''));
+  tileOrder.forEach((id,i)=>{
+    const item=moduleFor(id);
+    if (!item) return;
+    const tile=lessonButton(id,null,'su-tile su-c'+i,practiceContext(id));
+    const copy=element('span');
+    copy.append(element('b',item.title));
+    if (i===6) copy.append(element('small','Calculate cost per kg'));
+    tile.append(tileImage(i),copy);
+    if (i===6 && !compact) tile.append(MG.studentIcon('chevron-right'));
+    grid.append(tile);
+  });
+  block.append(grid);
+  if (!compact) block.append(titleRow('Free career tools'));
+  const tools=element('div',null,'su-tools');
+  const career=button(null,()=>openFreeLearning('career_ai_free'),'su-row');
+  const cv=resumeLink('su-row');
+  for (const [link,i,title,note] of [[career,7,'Career & AI','Exercises'],[cv,8,'Build résumé','Free PDF']]) {
+    const copy=element('span');
+    copy.append(element('b',title),element('small',note));
+    link.append(tileImage(i),copy);
+  }
+  tools.append(career,cv);
+  block.append(tools);
+  return block;
+}
+function lessonRow(id,finished=false) {
+  const pos=tileOrder.indexOf(id);
+  const row=lessonButton(id,null,'su-row su-resume su-c'+Math.max(0,pos),practiceContext(id));
+  const copy=element('span');
+  copy.append(element('b',moduleFor(id)?.title || 'Career & AI'),element('small',exercises[id][0]));
+  row.append(tileImage(pos<0?7:pos),copy,MG.studentIcon(finished?'check':'play'));
+  return row;
+}
+function mentoringRow() {
+  const row=button(null,showBook,'su-row su-mentor');
+  const copy=element('span');
+  copy.append(element('b','Book personal mentoring'),element('small','Choose a topic and time'));
+  row.append(MG.studentIcon('calendar-plus'),copy,MG.studentIcon('chevron-right'));
+  return row;
+}
+function sessionHero(row) {
+  const ui=MG.workspaceUi,owner=ui.state.owner;
+  const box=element('section',null,'su-hero');
+  const date=new Date(row.appointment?.startsAt || row.session?.startsAt || row.appointmentStart);
+  const badge=element('span',null,'su-date');
+  const fmt=options=>date.toLocaleDateString(document.documentElement.lang==='hi'?'hi-IN':'en-IN',{...options,timeZone:'Asia/Kolkata'});
+  if (Number.isFinite(date.getTime())) {
+    badge.append(element('small',fmt({month:'short'})),String(fmt({day:'numeric'})));
+    box.append(badge);
+  }
+  const topic=element('h2'); topic.textContent=row.topic;
+  const when=element('p'); when.textContent=ui.interval(row);
+  box.append(element('small',row.joinEligible?'Ready to join':'Your next appointment','su-kicker'),topic,when);
+  const actions=element('div',null,'su-actions');
+  const primary=button(row.joinEligible?'Join session':'View session',async()=>{
+    if (!ui.matches(owner)||!box.isConnected) return;
+    if (!row.joinEligible) return MG.openSessionBooking(row.id);
+    primary.disabled=true;
+    try {
+      const result=await ui.call('getBookingSessionLink',{bookingId:row.id});
+      if (!ui.matches(owner)||!box.isConnected) return;
+      const url=new URL(result.url);
+      if (url.protocol!=='https:') throw new Error();
+      window.location.assign(url.href);
+    } catch { if(ui.matches(owner)&&box.isConnected) MG.openSessionBooking(row.id); }
+    finally { primary.disabled=false; }
+  },'su-gold');
+  primary.prepend(MG.studentIcon(row.joinEligible?'video':'calendar-check'));
+  actions.append(primary);
+  if (MG.openBookingChat && !MG.state.viewingAs && row.paymentFinalizedAt && row.paymentStatus==='paid') {
+    const chat=button('Chat',()=>MG.openBookingChat(row),'su-glass');
+    chat.prepend(MG.studentIcon('message-square')); actions.append(chat);
+  }
+  box.append(actions);
+  return box;
+}
+MG.renderStudentHome = (host,workspace,appointment=null) => {
+  if (!preferencesOwner()) return false;
   const prefs=readPreferences();
-  const title=element('h1','Your learning');
   const name=String(MG.state.data?.profile?.name || MG.state.data?.profile?.fullName || '').trim().split(/\s+/)[0];
-  const hero=element('section',null,'ml-hero');
-  if (name) { const hello=element('p','Welcome'); hello.append(', ' + name); hero.append(hello); }
-  hero.append(title);
-  const actions = element('div',null,'ml-home-actions');
-  const next = prefs.module && !completed(prefs.module) ? prefs.module : recommendation(false);
-  actions.append(button('Start free learning',() => openFreeLearning(),'mw-button mw-primary'));
-  if (next) actions.append(lessonButton(next, 'Continue learning','mw-button'));
-  hero.append(actions);
-  host.replaceChildren(hero);
-  const row = element('div',null,'ml-grid');
-  const progress = section('Your learning progress');
-  const count = goalsCount();
-  progress.append(countText('Modules completed',count.done,count.total),
-    button('Open My Learning',() => MG.navigate({view:'learning'})));
-  if (MG.state.googleUid) progress.append(element('small','Progress is saved on this device for your Google account.'));
-  row.append(progress, careerTools());
-  host.append(row);
-  const tracks = section('Free learning');
-  const freeLinks = element('div',null,'ml-home-actions');
-  freeLinks.append(button('Flexible Packaging',() => openFreeLearning('packaging')),
-    button('Career & AI',() => openFreeLearning('career_ai_free')));
-  tracks.append(freeLinks);
-  host.insertBefore(tracks,row);
-  const guidance = section('Optional one-to-one guidance');
-  const links = element('div',null,'ml-home-actions');
-  const ask = element('a','Ask a Question','mw-button');
-  ask.href = '/enquiry?source=home';
-  links.append(button('Book a Mentor', () => {
-    if (!MG.state.googleUid && MG.openFastBooking) MG.openFastBooking();
-    else MG.navigate({view:'book'});
-  }), ask);
-  guidance.append(links);
-  if (!prefs.setup) preferencesCard(host,true);
-  host.append(guidance);
+  const head=element('div',null,'su-line');
+  const welcome=element('h1',name?'Hi':'Home');
+  if (name) welcome.append(', '+name+'!');
+  const find=button('Find a skill',()=>{ discoveryTerm=''; MG.navigate({view:'explore'}); },'su-link');
+  find.append(MG.studentIcon('search'));
+  head.append(welcome,find);
+  host.replaceChildren(head);
+  const next=recommendation();
+  const resume=prefs.module && prefs.module===next;
+  if (appointment) host.append(sessionHero(appointment));
+  else if (next) {
+    const hero=element('section',null,'su-hero su-study');
+    const pos=tileOrder.indexOf(next);
+    hero.append(tileImage(pos<0?7:pos),element('small',resume?'Continue learning':'Free practice','su-kicker'),
+      element('h2',moduleFor(next)?.title || 'Career & AI'),element('p',exercises[next][0]));
+    const start=lessonButton(next,resume?'Continue learning':'Start free practice','su-gold',practiceContext(next));
+    start.prepend(MG.studentIcon('play'));
+    hero.append(start);
+    host.append(hero);
+  }
+  const quick=element('div',null,'su-quick');
+  for (const [title,icon,action] of [['Book 1:1','calendar-plus',showBook],['Practice','pencil-ruler',()=>openFreeLearning()],
+    ['Build résumé','file-user',null],['Payments','wallet',()=>MG.navigate({view:'payments'})]]) {
+    const btn=action?button(null,action,'su-short'):resumeLink('su-short');
+    btn.append(MG.studentIcon(icon),element('span',title));
+    quick.append(btn);
+  }
+  host.append(quick);
+  if (next && appointment) {
+    const resumeArea=element('div',null,'su-next');
+    resumeArea.append(titleRow(resume?'Continue learning':'Suggested practice','My Learning',()=>MG.navigate({view:'learning'})),lessonRow(next));
+    host.append(resumeArea);
+  }
+  host.append(practiceTiles(true));
+  const links=element('div',null,'su-line su-help');
+  const ask=element('a','Ask a Question','su-link'); ask.href='/enquiry?source=home';
+  links.append(button('Learning preferences',()=>MG.navigate({view:'learning'}),'su-link'),ask);
+  host.append(links);
   return true;
 };
 })(window.MG = window.MG || {});
