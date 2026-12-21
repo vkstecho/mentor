@@ -105,7 +105,7 @@ const hi = {
   "No items are available.":"कोई सामग्री उपलब्ध नहीं है।",
   "Completed a Mentor session? Tell us how it went.":"Mentor सत्र पूरा किया? अपना अनुभव बताएँ।",
   "Share feedback":"अपना अनुभव बताएँ",
-  "Testimonials":"सीखने वालों की प्रतिक्रिया",
+  "Learner Stories":"सीखने वालों के अनुभव",
   "Meet your Mentor":"अपने Mentor से मिलें",
   "Experience and credentials":"अनुभव और योग्यताएँ",
   "Private push unavailable":"निजी पुश अभी उपलब्ध नहीं",
