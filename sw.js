@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v45-student-home';
+const CACHE = 'mentor-pwa-v46-student-home';
 const PRECACHE = [
   '/css/mentor-tailwind.css',
   './',

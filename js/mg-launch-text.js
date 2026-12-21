@@ -1031,6 +1031,7 @@ Object.assign(hi, {
   "10-digit Mobile Number": "10 अंकों का मोबाइल नंबर",
   "Install Mentor app": "Mentor ऐप इंस्टॉल करें",
   "Play Store": "Play Store",
+  "Google Play — open testing / store listing": "Google Play पर ऐप का परीक्षण करें या उसका पेज देखें",
   "Install for home-screen access · OTP login after install": "होम स्क्रीन से खोलने के लिए इंस्टॉल करें। इंस्टॉल के बाद OTP से साइन इन करें।",
   "Use the existing phone account to access its history. Your guest session data stays with the guest account.": "इतिहास देखने के लिए मौजूदा फ़ोन खाते से साइन इन करें। अतिथि सत्र का डेटा उसी अतिथि खाते में रहता है।",
   "Change number": "नंबर बदलें",
