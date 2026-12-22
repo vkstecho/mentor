@@ -44,7 +44,7 @@ export function open(MG,body,owner){
   body.replaceChildren(panel);
   let disposed=false,editId='',rev=0,image='',photoTicket=0,loading=false,saving=false,listTick=0,editTick=0;
   const current=()=>!disposed&&panel.isConnected&&ui.matches(owner)&&user===fb.auth.currentUser&&!MG.state.viewingAs;
-  const clear=()=>{disposed=true;photoTicket++;image='';panel.replaceChildren();window.removeEventListener('mentor-auth-changed',account)};
+  const clear=()=>{disposed=true;photoTicket++;image='';panel.replaceChildren();window.removeEventListener('mentor-auth-changed',account);window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover)};
   function account(){if(!current())clear()}
   ui.onClose(clear);window.addEventListener('mentor-auth-changed',account);
   const top=make('div','se-heading'),title=make('h2','','Add a learner story|नया अनुभव जोड़ें');
@@ -97,8 +97,11 @@ export function open(MG,body,owner){
   const status=make('p','se-status');status.setAttribute('role','status');
   fields.append(consent,submit);form.append(fields,status);
   const library=make('section','se-library'),list=make('div','se-list'),message=make('p','se-help');
-  library.append(make('h3','','Published here|यहाँ से प्रकाशित अनुभव'),list,message);
-  panel.append(top,layout,library);
+  library.append(make('h3','','Published stories|प्रकाशित अनुभव'),list,message);
+  if(stories.bundledCards){
+    library.append(make('h3','','Original story · Read only|मूल अनुभव · केवल पढ़ें'),stories.bundledCards());
+  }
+  panel.append(library,top,layout);
   function collect(){
     const row={author:author.value.trim(),quote:quote.value.trim()};
     if(image)row.image=image;
@@ -155,7 +158,7 @@ export function open(MG,body,owner){
       // Private contacts are a separate, unreadable sibling of the public feed.
       await fb.update(root,{['published/'+id]:publicRow,['contacts/'+id]:email.value.trim()||null});
       if(!current())return;
-      reset();pair(status,editing?'Story updated.|अनुभव अपडेट हुआ।':'Story published.|अनुभव प्रकाशित हुआ।');
+      stories.invalidateFeedback?.();reset();pair(status,editing?'Story updated.|अनुभव अपडेट हुआ।':'Story published.|अनुभव प्रकाशित हुआ।');
       void load();
     }catch{
       if(current())pair(status,'Could not publish. Check access and reopen the latest version before retrying.|प्रकाशित नहीं हुआ। अनुमति जाँचें और फिर से कोशिश करने से पहले नवीनतम प्रति खोलें।');
@@ -181,13 +184,20 @@ export function open(MG,body,owner){
     busy(true);
     try{
       await fb.update(root,{['published/'+id]:null,['contacts/'+id]:null});
-      if(current()){if(editId===id)reset();await load();pair(status,'Story removed.|अनुभव हटा दिया गया।')}
+      if(current()){stories.invalidateFeedback?.();if(editId===id)reset();await load();pair(status,'Story removed.|अनुभव हटा दिया गया।')}
     }catch{if(current())pair(message,'Could not remove the story.|अनुभव नहीं हटाया जा सका।')}
     finally{if(current())busy(false)}
   }
+  let pendingPage=null;
+  function recover(){
+    if(pendingPage!==null&&current()&&!document.hidden&&navigator.onLine)void load(pendingPage);
+  }
+  window.addEventListener('online',recover);
+  document.addEventListener('visibilitychange',recover);
   async function load(before=''){
+    pendingPage=null;
     const ticket=++listTick;
-    pair(message,'Loading…|लोड हो रहा है…');
+    message.hidden=false;pair(message,'Loading…|लोड हो रहा है…');
     try{
       const page=await stories.storyPage(before);
       if(!current()||ticket!==listTick)return;
@@ -199,10 +209,14 @@ export function open(MG,body,owner){
         entry.append(name,action('Edit|बदलें',()=>edit(id,row)),action('Remove|हटाएँ',()=>withdraw(id),'mw-button se-delete'));
         list.append(entry);
       }
-      if(!list.childElementCount)pair(message,'Stories you publish here will appear in this list.|यहाँ प्रकाशित किए गए अनुभव इस सूची में दिखेंगे।');
+      message.hidden=!page.next;
       if(page.next)message.append(action('Show more|और दिखाएँ',()=>load(page.next)));
     }catch{
-      if(current()&&ticket===listTick)message.replaceChildren(action('Reload stories|अनुभव फिर से लोड करें',()=>load(before)));
+      if(current()&&ticket===listTick){
+        pendingPage=before;
+        pair(message,'Cannot reach the latest stories. We’ll retry when you reconnect.|नवीनतम अनुभव नहीं मिले। कनेक्शन लौटने पर फिर कोशिश होगी।');
+        message.append(action('Try again|फिर कोशिश करें',()=>load(before)));
+      }
     }
   }
   update();void load();

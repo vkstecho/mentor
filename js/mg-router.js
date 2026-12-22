@@ -202,7 +202,9 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
     if (studentHome && MG.state.googleUid) MG.workspaceUi?.renderDashboard?.();
     const showcase = (route.view === 'explore' && route.format !== 'free') || studentHome;
     hide('vksYoutubeShowcase', !showcase);
-    hide('mentorTestimonials', !showcase);
+    const adminHome=route.view==='home'&&!signedOut&&MG.workspaceUi?.state.owner?.admin;
+    hide('mentorTestimonials', !showcase&&!adminHome);
+    if(adminHome)MG.loadMentorTestimonials?.();
     hide('mentorFounder', !studentHome);
     if (showcase) MG.observeYoutubeShowcase?.();
     else MG.closeYoutubeShowcase?.();

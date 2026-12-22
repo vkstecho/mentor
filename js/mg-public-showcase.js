@@ -282,34 +282,53 @@ function sessionStory(row){
   return card;
 }
 // A small, key-ordered public page. The private contact tree is never requested here.
-async function storyPage(before=''){
+// Keep the signed-in SDK query and anonymous REST fallback within the public feed rules.
+async function storyData(before){
+  const fb=window.MentorFB;
+  if(fb?.db&&fb.workspaceQuery&&fb.readWorkspace){
+    let timer;
+    try{
+      return await Promise.race([
+        fb.readWorkspace(storyPath+'/published',{limit:5,before}),
+        new Promise((_,reject)=>{timer=setTimeout(reject,3500)})
+      ]);
+    }catch{ /* The public read can still succeed while Auth or the socket reconnects. */ }
+    finally{clearTimeout(timer)}
+  }
   const config=window.MENTOR_FIREBASE_CONFIG;
   if(!window.mentorFirebaseConfigIsSafe?.(config))throw Error('Story feed unavailable');
   const url=new URL('/'+storyPath+'/published.json',config.databaseURL);
   url.searchParams.set('orderBy','"$key"');
   url.searchParams.set('limitToLast',before?'6':'5');
   if(before)url.searchParams.set('endAt',JSON.stringify(before));
-  const res=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8500)});
-  if(!res.ok)throw Error('Story feed unavailable');
-  const data=await res.json()||{};
+  for(let attempt=0;attempt<3;attempt++){
+    if(attempt)await new Promise(done=>setTimeout(done,attempt===1?450:1400));
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),4200);
+    try{
+      const res=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+      if(res.ok)return await res.json();
+      if(res.status<500&&![408,429].includes(res.status))break;
+    }catch{ /* Retry transient network and incomplete responses. */ }
+    finally{clearTimeout(timer)}
+    if(!navigator.onLine)break;
+  }
+  throw Error('Story feed unavailable');
+}
+async function storyPage(before=''){
+  const data=await storyData(before)||{};
   const keys=Object.keys(data).filter(k=>k!==before&&/^[-_0-9A-Za-z]{20}$/.test(k)).sort().reverse();
   const rows=keys.slice(0,4).map(id=>({id,row:data[id]})).filter(({row})=>
     row?.approved===true&&typeof row.author==='string'&&row.author.trim()&&row.author.length<=100&&
     typeof row.quote==='string'&&row.quote.trim()&&row.quote.length<=600);
   return {rows,next:keys.length>4?keys[3]:''};
 }
-let feedback;
+// Public editorial copy mirrored from assets/mentor-approved-feedback.json, available on first paint.
+const editorialStories=[{"scope":"Mentor learner feedback","author":"Aadiyogi Shiv Yog Ashram","context":"AI mentoring","quote":"In two hours, I made my own personal AI bot to manage all my social media platforms.","image":"/assets/aadiyogi-shiv-yog-ashram.jpg","lastSession":"12-20","website":"aadiyogishivyog.com","websiteVerified":true,"youtube":"@aadiyogishiv1"}];
 const storyFeeds=new WeakMap();
-async function buildFeedback(host){
-  const feed={when:Date.now()};storyFeeds.set(host,feed);
-  feedback ||= fetch('/assets/mentor-approved-feedback.json',{signal:AbortSignal.timeout(5000)})
-    .then(r=>r.ok?r.json():null).catch(()=>null);
-  const pending=storyPage().catch(()=>null);
-  const data=await feedback;
-  if(storyFeeds.get(host)!==feed)return;
-  const fixed=node('div',null,'ms-grid'),live=node('div',null,'ms-grid');
-  const controls=node('div',null,'ms-more');
-  for(const row of (Array.isArray(data?.items)?data.items:[]).slice(0,8)){
+function bundledCards(){
+  const fixed=node('div',null,'ms-grid');
+  for(const row of editorialStories){
     if(!['Mentor learner feedback','VKS Tech professional feedback'].includes(row.scope)||
        typeof row.quote!=='string'||!row.quote.trim()||row.quote.length>1600||
        typeof row.author!=='string'||row.author.length>100||typeof row.context!=='string'||row.context.length>160)continue;
@@ -323,11 +342,20 @@ async function buildFeedback(host){
     }
     figure.append(node('p',row.scope),node('blockquote',row.quote,null,true),author);fixed.append(figure);
   }
-  const mount=()=>{
+  return fixed;
+}
+async function buildFeedback(host){
+  const previous=storyFeeds.get(host);
+  if(previous?.loading)return;
+  const feed={when:Date.now(),loading:true};
+  storyFeeds.set(host,feed);
+  const fixed=previous?.fixed||bundledCards();
+  feed.fixed=fixed;
+  const live=node('div',null,'ms-grid'),controls=node('div',null,'ms-more');
+  if(!previous||!host.contains(fixed)){
     host.replaceChildren(live,fixed,controls);
     const section=host.closest('section');if(section?.id==='testimonials')section.hidden=false;
-  };
-  if(!host.childElementCount&&fixed.childElementCount)mount();
+  }
   function add(page){
     if(storyFeeds.get(host)!==feed)return;
     for(const {row} of page.rows)live.append(sessionStory(row));
@@ -340,28 +368,40 @@ async function buildFeedback(host){
       controls.append(more);
     }
   }
-  const page=await pending;
-  if(storyFeeds.get(host)!==feed)return;
-  if(!page&&host.querySelector('.ms-story'))return;
-  if(page)add(page);
-  if(live.childElementCount||fixed.childElementCount)mount();
-  else host.replaceChildren(node('p','Completed a Mentor session? Tell us how it went.'),host.id==='landingTestimonials'?link('Share feedback','/enquiry'):button('Open your sessions',()=>window.MG?.openSessionBooking?.()));
+  try{
+    const page=await storyPage();
+    if(storyFeeds.get(host)!==feed)return;
+    add(page);
+    if(!host.contains(live))host.replaceChildren(live,fixed,controls);
+  }catch{
+    // A failed refresh must never erase the last good page or suppress reconnect.
+    feed.failed=true;
+  }finally{feed.loading=false}
+}
+function showFeedback(host){
+  if(!host)return;
+  const feed=storyFeeds.get(host);
+  if(!feed||!host.contains(feed.fixed)||feed.failed||Date.now()-feed.when>60000)void buildFeedback(host);
 }
 window.MentorShowcase = {
-  storyPath,storyUrl,sessionStory,storyPage,validPhoto,
+  storyPath,storyUrl,sessionStory,storyPage,validPhoto,bundledCards,
   observe(host) {
     const active = host && mounted.get(host);
     if (active?.refresh && !currentCatalogue()?.fresh) void active.refresh();
     else viewWhenNear(host, build);
   },
   close: host => mounted.get(host)?.close?.(),
-  feedback: (host, anchor) => viewWhenNear(host, buildFeedback, anchor)
+  invalidateFeedback(){
+    const feed=storyFeeds.get(document.getElementById('mentorTestimonialsScroll'));
+    if(feed)feed.when=0;
+  },
+  feedback: showFeedback
 };
 function refreshVisible() {
   if (document.hidden) return;
   for(const host of document.querySelectorAll('#landingTestimonials,#mentorTestimonialsScroll')){
     const feed=storyFeeds.get(host);
-    if(feed&&host.getClientRects().length&&Date.now()-feed.when>60000)void buildFeedback(host);
+    if(feed&&host.getClientRects().length)showFeedback(host);
   }
   document.querySelectorAll('#vksYoutubeShowcase, #landingVideoShowcase').forEach(host => {
     if (host.getClientRects().length && mounted.get(host)?.refresh && !currentCatalogue()?.fresh) void mounted.get(host).refresh();

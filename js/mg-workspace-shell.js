@@ -555,7 +555,13 @@ function dashboard() {
     !['cancelled','completed','needs_review','rescheduling','awaiting_outcome'].includes(row.lifecycle || row.session?.status))
     .sort((a,b) => startOf(a) - startOf(b));
   const nearest = upcoming[0];
-  if (admin) return mentorToday(host,bookings,nearest,now);
+  if (admin) {
+    if(MG.currentMentorRoute?.().view==='home'){
+      id('mentorTestimonials')?.classList.remove('hidden');
+      MG.loadMentorTestimonials?.();
+    }
+    return mentorToday(host,bookings,nearest,now);
+  }
   const liveSession=bookings.find(row=>row.status==='approved' && startOf(row) && startOf(row)<=now && endOf(row)>now &&
     !['cancelled','completed','needs_review','rescheduling','awaiting_outcome'].includes(row.lifecycle || row.session?.status));
   if (MG.renderStudentHome?.(host,state,liveSession || nearest)) {
