@@ -251,7 +251,7 @@ function sessionStory(row){
   card.dataset.userCopy='';
   if(typeof row.image==='string'&&(feedbackImage.test(row.image)||validPhoto(row.image))){
     const portrait=node('img');
-    portrait.alt='';portrait.loading='lazy';portrait.decoding='async';
+    portrait.alt='';portrait.loading='eager';portrait.decoding='async';
     portrait.addEventListener('error',()=>portrait.remove(),{once:true});
     portrait.src=row.image;card.append(portrait);
   }

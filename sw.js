@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v50-story-first-load';
+const CACHE = 'mentor-pwa-v51-story-visibility';
 const PRECACHE = [
   './css/student-ui.css', './js/mg-student-ui.js', './assets/modules.webp', './assets/google.svg', './assets/jak.woff2', './assets/hin.woff2',
   '/css/mentor-tailwind.css',
