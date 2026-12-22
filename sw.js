@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v52-session-catalog';
+const CACHE = 'mentor-pwa-v53-session-fees';
 const PRECACHE = [
   './css/student-ui.css', './js/mg-student-ui.js', './assets/modules.webp', './assets/google.svg', './assets/jak.woff2', './assets/hin.woff2',
   '/css/mentor-tailwind.css',

@@ -519,6 +519,7 @@ MG.initFastBooking = function () {
 
   if (!card || !durSel || !trackSel) return;
   let preset=null;
+  const offer=()=>({sessionId:preset.id,sessionVersion:preset.version,expectedFeeINR:preset.amount});
   let draftKey = '', draftOwner = '', bookingTopic = '', freshFastBooking = false, step = 1;
   const nextBtn = document.getElementById('fbNextBtn');
   const heading = document.getElementById('fbStepTitle');
@@ -621,7 +622,7 @@ MG.initFastBooking = function () {
     }
     if (priceEl) priceEl.textContent = currentRes ? '₹' + currentRes.amount.toLocaleString('en-IN') : '—';
     if (discEl) {
-      discEl.textContent = preset ? tx('Estimate') : !currentRes ? tx('Live price unavailable. Confirm the server price before paying.') : currentRes.disc > 0
+      discEl.textContent = preset ? (step===3?(window.MentorLocale?.language()==='hi'?'शुल्क की पुष्टि हुई':'Confirmed fee'):tx('Estimate')) : !currentRes ? tx('Live price unavailable. Confirm the server price before paying.') : currentRes.disc > 0
         ? tx('Estimate') + ' · ' + currentRes.disc + '% ' + tx('package discount')
         : tx('Estimate') + ' · ' + tx('Base rate') + ' ₹' + currentRes.hourlyRate.toLocaleString('en-IN') + ' / ' + tx('hour');
     }
@@ -688,7 +689,7 @@ MG.initFastBooking = function () {
         card.classList.add('hidden');
       });
     }
-    nextBtn.addEventListener('click',()=>{
+    nextBtn.addEventListener('click',async()=>{
       if (step===1 && !probInput.value.trim()) {
         MG.showToast(tx('Please describe your problem briefly before paying'));
         probInput.focus(); return;
@@ -696,6 +697,22 @@ MG.initFastBooking = function () {
       if (step===2 && !picker?.getSelection()) {
         MG.showToast(tx('Select an available appointment before payment.'));
         return;
+      }
+      if(preset&&step===2){
+        const current=preset,owner=draftOwner,slot=picker.getSelection();
+        nextBtn.disabled=true;
+        let confirmed=false;
+        try{
+          confirmed=await MG.confirmSessionQuote({track:'career_ai',topic:preset.title,topicId:preset.topic,
+            hours:Number(preset.duration),...offer()});
+        }catch{confirmed=false}
+        finally{nextBtn.disabled=false}
+        if(current!==preset||owner!==window.MentorFB?.auth?.currentUser?.uid||
+           MG.currentMentorRoute?.().session!==current.id||step!==2||picker.getSelection()!==slot)return;
+        if(!confirmed){
+          MG.showToast(window.MentorLocale?.language()==='hi'?'शुल्क की पुष्टि नहीं हुई। सत्र फिर से खोलें।':'Could not confirm the fee. Reopen the session.');
+          return;
+        }
       }
       showStep(step+1); saveDraft();
     });
@@ -738,7 +755,7 @@ MG.initFastBooking = function () {
         picker.busy(true);
         payBtn.setAttribute('aria-busy', 'true');
         try {
-          await MG.startSecureRazorpayBooking({ track: trackId, topic: problem, topicId, hours, amount: res?.amount,
+          await MG.startSecureRazorpayBooking({ track: trackId, topic: problem, topicId, hours, amount: res?.amount, ...(preset?offer():{}),
             appointmentStart, preparationNote:noteInput?.value }, {
             onProgress: message => { payBtn.textContent = message; },
             onAppointment: appointment => picker.setHold(appointment),

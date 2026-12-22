@@ -124,6 +124,7 @@ function parse(raw){
   if(!Number.isSafeInteger(raw.version)||raw.version<1||!Array.isArray(raw.items)||!raw.items.length||raw.items.length>24)throw Error('catalog');
   const items=raw.items.map(v=>{
     if(!v||typeof v.id!=='string'||!/^[a-z0-9-]{3,48}$/.test(v.id)||ids.has(v.id)||typeof v.active!=='boolean'||
+       ('feeINR' in v&&(!Number.isSafeInteger(v.feeINR)||v.feeINR<1||v.feeINR>1000000))||
        !Number.isInteger(v.theme)||!themes[v.theme]||!durations.includes(v.minutes)||!pair(v.title,100)||
        !pair(v.summary,240)||!pair(v.steps,900)||!pair(v.prep,250))throw Error('session');
     const videos=v.videos??[];
@@ -156,7 +157,7 @@ async function readRates(){
   return new Map(data.tracks.career_ai.filter(a=>durations.includes(a.minutes)&&Number.isSafeInteger(a.amountPaise)&&
     a.amountPaise>=100&&a.amountPaise%100===0).map(a=>[a.minutes,a.amountPaise/100]));
 }
-const fee=row=>rates.get(row.minutes);
+const fee=(row,prices=rates)=>row.feeINR??prices.get(row.minutes);
 function owner(){
   const ui=MG.workspaceUi,user=window.MentorFB?.auth?.currentUser;
   return !!(user&&user===adminUser&&!user.isAnonymous&&ui?.state.owner?.admin&&ui.matches(ui.state.owner)&&!MG.state.viewingAs);
@@ -276,8 +277,8 @@ export function leave(){request++;dismiss()}
 export async function resolve(id){
   const {next,prices}=await fetchModel();
   const row=next.items.find(s=>s.active&&s.id===id);
-  if(!row||!prices.get(row.minutes))throw Error('not available');
-  return {id,title:tr(row.title),localizedTitle:()=>tr(row.title),topic:themes[row.theme][2],duration:String(row.minutes/60),amount:prices.get(row.minutes),version:next.version};
+  if(!row||!fee(row,prices))throw Error('not available');
+  return {id,title:tr(row.title),localizedTitle:()=>tr(row.title),topic:themes[row.theme][2],duration:String(row.minutes/60),amount:fee(row,prices),version:next.version};
 }
 document.addEventListener('mentor-language-changed',()=>{
   if(model&&MG.currentMentorRoute()?.view==='coaching')render();
@@ -302,11 +303,11 @@ function listAdmin(message=''){
   mode='list';selected=null;
   const {body,foot}=frame('Manage 1:1 sessions|व्यक्तिगत सत्र प्रबंधित करें');
   if(message){const status=el('p','status',message);status.setAttribute('role','status');body.append(status)}
-  body.append(el('p','hint',tr('Fees use the shared Career & AI rates. A rate change affects all sessions in that track.|शुल्क Career & AI की साझा दरों से तय होता है। दर बदलने पर इस श्रेणी के सभी सत्रों पर असर होगा।')),
+  body.append(el('p','hint',tr('Edit a session to set its total fee. Sessions without a fixed fee use the shared rate.|हर सत्र का कुल शुल्क अलग रखने के लिए बदलें चुनें। तय शुल्क के बिना साझा दर लागू होगी।')),
     btn('Manage shared fees|साझा शुल्क बदलें',adminRates,'textlink'));
   model.items.forEach((row,i)=>{
     const box=el('section','box'),actions=el('div','row');
-    box.append(el('b','',tr(row.title)),el('p','tiny',(row.active?tr('Published|प्रकाशित'):tr('Hidden|छिपा हुआ'))+' · '+mins(row.minutes)+' · '+money(fee(row))+' · '+row.videos.length+' '+tr('videos|वीडियो')));
+    box.append(el('b','',tr(row.title)),el('p','tiny',(row.active?tr('Published|प्रकाशित'):tr('Hidden|छिपा हुआ'))+' · '+mins(row.minutes)+' · '+money(fee(row))+' · '+(row.feeINR?tr('Fixed fee|तय शुल्क'):tr('Shared rate|साझा दर'))+' · '+row.videos.length+' '+tr(row.videos.length===1?'video|वीडियो':'videos|वीडियो')));
     const move=offset=>{
       const items=model.items.slice();items.splice(i,1);items.splice(i+offset,0,row);void save(items);
     };
@@ -344,10 +345,10 @@ async function save(items){
     if(parse(settings[key]).version!==model.version){
       status.textContent=tr('Catalog changed. Reopen it before editing.|सूची बदल गई है। फिर से खोलें।');return;
     }
-    const result=await window.MentorFB.callSecure('setMentorSettings',{key:'app',value:{...settings,[key]:next}},uid);
-    if(!result?.ok)throw Error('save');
+    const result=await window.MentorFB.callSecure('setMentorSettings',{key,value:next},uid);
+    if(!result?.ok||result.version!==next.version)throw Error('save');
     const stored=parse((await readSettings())[key]);
-    if(stored.version!==next.version||stored.items.length!==next.items.length)throw Error('read back');
+    if(stored.version!==next.version||stored.items.length!==next.items.length||stored.items.some((v,i)=>v.id!==next.items[i].id||v.minutes!==next.items[i].minutes||v.feeINR!==next.items[i].feeINR))throw Error('read back');
     if(!owner()||user!==adminUser)return;
     model=next;listAdmin(tr('Changes saved.|बदलाव सेव हो गए।'));
   }catch{
@@ -371,8 +372,25 @@ function edit(row){
   };
   const section=el('section','pair');form.append(section);
   const theme=select(section,'Topic & illustration|विषय और चित्र',themes.map(([name],i)=>[i,tr(name)]),row?.theme??0);
-  const duration=select(section,'Duration & fee|अवधि और शुल्क',durations.map(d=>[d,mins(d)+' · '+money(rates.get(d))]),row?.minutes||60);
-  form.append(el('p','hint',tr('Choose a priced duration. Manage shared fees from the session list.|शुल्क के साथ अवधि चुनें। साझा दरें सत्र सूची से बदलें।')));
+  const duration=select(section,'Duration|अवधि',durations.map(d=>[d,mins(d)]),row?.minutes||60);
+  const pricing=el('section','box');form.append(pricing);
+  const fixed=input(pricing,'feeINR',tr('Total session fee (₹)|सत्र का कुल शुल्क (₹)'),row?fee(row):'',7);
+  fixed.inputMode='numeric';fixed.pattern='[1-9][0-9]{0,6}';fixed.placeholder=tr('Enter fee in rupees|रुपये में शुल्क लिखें');
+  pricing.append(el('p','hint',tr('For this session only. Changing the duration keeps the same fee.|केवल इस सत्र के लिए। अवधि बदलने पर भी शुल्क यही रहेगा।')));
+  const reset=btn('Use shared rate|साझा दर लगाएँ',()=>{
+    fixed.value='';fixed.setCustomValidity('');fixed.disabled=true;fixed.required=false;preview();
+  },'textlink');
+  const set=btn('Set my own fee|अलग शुल्क रखें',()=>{
+    duration.setCustomValidity('');fixed.disabled=false;fixed.required=true;fixed.value=String(row?.feeINR??rates.get(Number(duration.value))??'');preview();fixed.focus();
+  },'textlink');
+  const preview=()=>{
+    set.hidden=!fixed.disabled;reset.hidden=fixed.disabled;
+    const standard=rates.get(Number(duration.value));
+    reset.disabled=!standard;
+    if(fixed.disabled)fixed.value=String(standard??'');
+    reset.textContent=tr('Use shared rate|साझा दर लगाएँ')+' · '+money(standard);
+  };
+  pricing.append(reset,set);duration.onchange=()=>{duration.setCustomValidity('');preview()};preview();
   const fields={};
   for(const [k,label,max]of [['title','Session title|सत्र का नाम',100],['summary','Short description|संक्षिप्त विवरण',240],['steps','What you’ll learn, one point per line|क्या सीखेंगे, हर बिंदु अलग पंक्ति में',900],['prep','Before the session|सत्र से पहले',250]]){
     const block=el('div','box');form.append(block);block.append(el('strong','',tr(label)));
@@ -397,6 +415,11 @@ function edit(row){
   form.onsubmit=e=>{
     e.preventDefault();if(!owner()||busy)return;
     const data={id:row?.id||crypto.randomUUID(),theme:Number(theme.value),minutes:Number(duration.value),active:active.value==='yes',videos:[]};
+    if(!fixed.disabled){
+      const amount=Number(fixed.value.trim());
+      if(!/^[1-9]\d{0,6}$/.test(fixed.value.trim())||amount>1000000)return fail(fixed,'Enter whole rupees from ₹1 to ₹10,00,000.|₹1 से ₹10,00,000 तक पूरे रुपये लिखें।');
+      data.feeINR=amount;
+    }else if(!rates.get(data.minutes))return fail(duration,'Set a fee for this duration.|इस अवधि का शुल्क भरें।');
     for(const [key,inputs]of Object.entries(fields)){
       for(const f of inputs)if(!f.value.trim()||f.value.includes('|'))return fail(f,'Enter text without a vertical bar.|सीधी खड़ी रेखा के बिना लिखें।');
       data[key]=inputs.map(f=>f.value.trim()).join('|');

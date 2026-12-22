@@ -629,6 +629,15 @@ MG.launchSecureCheckout = async function(bookingId, options = {}) {
   }
 };
 
+// No appointment or attempt ID on a review. Only checkout can request a reservation.
+MG.confirmSessionQuote = async function(details) {
+  const user=await bookingStudent();
+  const result=await callPayment(user,'createBooking',{...details,quoteOnly:true});
+  return window.MentorFB?.auth?.currentUser?.uid===user.uid && result?.ok===true && result.quoteOnly===true &&
+    result.sessionId===details.sessionId && result.sessionVersion===details.sessionVersion &&
+    result.minutes===details.hours*60 && result.currency==='INR' && result.amount===details.expectedFeeINR;
+};
+
 MG.startSecureRazorpayBooking = async function(input, options = {}) {
   if (bookingActive || checkoutActive) return { status: 'busy' };
   const { track, topicId, hours, appointmentStart } = input;
@@ -651,12 +660,16 @@ MG.startSecureRazorpayBooking = async function(input, options = {}) {
     options.onProgress?.('Preparing booking…');
     const user = await bookingStudent();
     const details = { track, topic, topicId, slotPreference, hours, appointmentStart, ...(preparationNote ? { preparationNote } : {}) };
+    if(input.sessionId)Object.assign(details,{sessionId:input.sessionId,sessionVersion:input.sessionVersion,expectedFeeINR:input.expectedFeeINR});
     const attempt = await getPaymentAttempt(user.uid, details);
     const booking = await callPayment(user, 'createBooking', { ...details, attemptId: attempt.id });
     if (!booking?.ok || !booking.bookingId || !Number.isSafeInteger(booking.amount) || booking.amount < 1 || booking.currency !== 'INR') {
       throw checkoutError('Could not create your booking. Please try again.');
     }
     if (flow !== checkoutFlow || window.MentorFB?.auth?.currentUser?.uid !== user.uid) return { status:'cancelled' };
+    if(input.sessionId && (booking.sessionId!==input.sessionId || booking.sessionVersion!==input.sessionVersion || booking.amount!==input.expectedFeeINR)){
+      throw checkoutError(window.MentorLocale?.language()==='hi'?'सत्र फिर से खोलकर शुल्क जाँचें।':'Reopen this session and check the fee.');
+    }
     if (MG.currentMentorRoute?.().view === 'book') selectCheckout(user.uid, booking.bookingId);
     options.onAppointment?.(booking.appointment);
     const onPaid = () => { attempt.clear(); options.onPaid?.(); };
@@ -677,6 +690,10 @@ MG.startSecureRazorpayBooking = async function(input, options = {}) {
     if (result.status === 'refunded') attempt.clear();
     return result;
   } catch (error) {
+    if(error?.details?.reason==='session_changed'){
+      MG.showToast(window.MentorLocale?.language()==='hi'?'सत्र बदल गया है। फिर से खोलकर शुल्क और अवधि जाँचें।':'This session changed. Reopen it to check the fee and duration.');
+      return {status:'error'};
+    }
     showPaymentError('create booking', error, 'Could not create your booking. Please try again.');
     return { status: 'error' };
   } finally {
