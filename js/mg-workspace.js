@@ -432,8 +432,13 @@ MG.savePricingAdmin = async function() {
     var playUrl = playEl ? String(playEl.value || '').trim() : '';
     MG._playStoreUrl = playUrl;
     if (window.MentorFB && window.MentorFB.set) {
-      if (MG.isSecureDataEnabled && MG.isSecureDataEnabled()) await window.MentorFB.callSecure('setMentorSettings', { key: 'app', value: { playStoreUrl: playUrl } });
-      else await window.MentorFB.set('mentor_settings/app', { playStoreUrl: playUrl });
+      // This callable replaces the app node. Preserve the public session catalog.
+      const appSettings=await window.MentorFB.get('mentor_settings/app')||{};
+      if((appSettings.playStoreUrl||'')!==playUrl){
+        const update={...appSettings,playStoreUrl:playUrl};
+        if (MG.isSecureDataEnabled && MG.isSecureDataEnabled()) await window.MentorFB.callSecure('setMentorSettings', { key:'app',value:update });
+        else await window.MentorFB.set('mentor_settings/app',update);
+      }
       MG.refreshPlayStoreButton();
     }
     if (window.MentorFB && window.MentorFB.set) {

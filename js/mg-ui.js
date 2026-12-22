@@ -518,6 +518,7 @@ MG.initFastBooking = function () {
   var payBtn = document.getElementById('fbPayNowBtn');
 
   if (!card || !durSel || !trackSel) return;
+  let preset=null;
   let draftKey = '', draftOwner = '', bookingTopic = '', freshFastBooking = false, step = 1;
   const nextBtn = document.getElementById('fbNextBtn');
   const heading = document.getElementById('fbStepTitle');
@@ -527,6 +528,7 @@ MG.initFastBooking = function () {
     if (!uid) return {};
     try { return JSON.parse(localStorage.getItem(preferenceKey(uid)) || '{}') || {}; } catch { return {}; }
   };
+  if(card._bound)return;
   MG.openFastBooking = () => {
     const owner = window.MentorFB?.auth?.currentUser?.uid;
     const { track } = readBookingPreference(owner);
@@ -539,6 +541,17 @@ MG.initFastBooking = function () {
 
   function showStep(value, focus=true) {
     step=value;
+    if(preset){
+      const name=preset.localizedTitle();
+      if(probInput&&probInput.value===preset.title)probInput.value=name;
+      preset.title=name;
+    }
+    if(payBtn?.getAttribute('aria-busy')!=='true')payBtn.textContent=tx('Open secure checkout');
+    const selected=document.getElementById('scSelected');
+    if(selected){
+      selected.hidden=!preset;
+      if(preset)selected.textContent=preset.title+' · '+formatDuration(Number(preset.duration))+' · ₹'+preset.amount.toLocaleString('en-IN');
+    }
     const names=['Session details','Date and time','Review and pay'];
     heading.textContent=String(step)+' / 3 · '+tx(names[step-1]);
     heading.setAttribute('aria-live','polite');
@@ -576,6 +589,9 @@ MG.initFastBooking = function () {
     return { amount: Math.max(1, Math.round(hourlyRate * hours * (1 - disc / 100))), disc, hourlyRate };
   }
 
+  function formatDuration(hours) {
+    return window.MentorLocale?.language()==='hi' ? (hours*60)+' मिनट' : MG.formatBookingDuration(hours);
+  }
   function refreshLabels() {
     const tx = key => MG.launchText?.(key) || key;
     var trackId = trackSel.value || 'career_ai';
@@ -594,18 +610,18 @@ MG.initFastBooking = function () {
       opt.textContent = res ? title + ' — ₹' + res.amount.toLocaleString('en-IN') : title;
     });
 
-    var currentRes = calcAmount(trackId, Number(durSel.value));
+    var currentRes = preset ? {amount:preset.amount} : calcAmount(trackId, Number(durSel.value));
     if (review) {
       const name = MG.TRACKS?.[trackId]?.name || trackId;
       const slot=picker?.getSelection();
       const duration=Number(durSel.value);
-      review.textContent = [topicSel.selectedOptions[0]?.textContent || tx(name),
-        MG.formatBookingDuration(duration),slot && MG.formatAppointment(slot,slot+duration*3600000),
-        probInput?.value.trim()].filter(Boolean).join(' · ');
+      review.textContent = [preset?.title || topicSel.selectedOptions[0]?.textContent || tx(name),
+        formatDuration(duration),slot && MG.formatAppointment(slot,slot+duration*3600000),
+        !preset&&probInput?.value.trim()].filter(Boolean).join(' · ');
     }
     if (priceEl) priceEl.textContent = currentRes ? '₹' + currentRes.amount.toLocaleString('en-IN') : '—';
     if (discEl) {
-      discEl.textContent = !currentRes ? tx('Live price unavailable. Confirm the server price before paying.') : currentRes.disc > 0
+      discEl.textContent = preset ? tx('Estimate') : !currentRes ? tx('Live price unavailable. Confirm the server price before paying.') : currentRes.disc > 0
         ? tx('Estimate') + ' · ' + currentRes.disc + '% ' + tx('package discount')
         : tx('Estimate') + ' · ' + tx('Base rate') + ' ₹' + currentRes.hourlyRate.toLocaleString('en-IN') + ' / ' + tx('hour');
     }
@@ -623,26 +639,27 @@ MG.initFastBooking = function () {
     document.addEventListener?.('mentor-language-changed', refreshVisiblePricing);
     MG.showBookingRoute = route => {
       const owner = window.MentorFB?.auth?.currentUser?.uid;
-      const key = 'mentor-booking-draft:' + owner + ':' + (route.topic || route.track);
-      if (key !== draftKey || freshFastBooking) {
+      preset=route.preset||null;
+      const key = 'mentor-booking-draft:' + owner + ':' + (preset?'session-'+preset.id+'-'+preset.version:(route.topic || route.track));
+      if (key !== draftKey || freshFastBooking || preset) {
         const fresh = freshFastBooking;
         freshFastBooking = false;
         let saved;
-        if (owner && !fresh) try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch {}
+        if (owner && !fresh && !preset) try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch {}
         draftKey = owner ? key : '';
         draftOwner = owner;
         trackSel.value = ['career_ai','packaging'].includes(saved?.track) ? saved.track : route.track;
         chooseTopic(saved?.topic || route.topic);
-        const duration = saved?.duration || (!route.topic ? readBookingPreference(owner).duration : '');
+        const duration = preset?.duration || saved?.duration || (!route.topic ? readBookingPreference(owner).duration : '');
         durSel.value = ['0.25','0.5','1','3','5'].includes(duration) ? duration : '1';
         if (fresh) picker?.clear();
-        if (probInput) probInput.value = typeof saved?.problem === 'string' ? saved.problem.slice(0,160)
+        if (probInput) probInput.value = preset ? preset.title : typeof saved?.problem === 'string' ? saved.problem.slice(0,160)
           : (() => { const topic = MG.TOPICS?.find(item => item.id === route.topic);
             return topic ? (MG.topicTitle?.(topic) || topic.title).slice(0,160) : ''; })();
         if (noteInput) noteInput.value = typeof saved?.note === 'string' ? saved.note.slice(0,500) : '';
         if (saved?.slot) void picker?.restore(saved.slot);
         else picker?.clear();
-        showStep(saved?.step===3 && saved?.slot ? 3 : saved?.step===2 ? 2 : 1,false);
+        showStep(preset ? 2 : saved?.step===3 && saved?.slot ? 3 : saved?.step===2 ? 2 : 1,false);
       } else if (step===2) void picker?.refresh();
       refreshLabels();
       MG.renderCheckoutStatus?.();
@@ -661,6 +678,7 @@ MG.initFastBooking = function () {
     }
     if (closeBtn) {
       closeBtn.addEventListener('click', function () {
+        if (preset&&step===2&&!payBtn.disabled){MG.navigate({view:'coaching'});return}
         if (step>1 && !payBtn.disabled) { showStep(step-1); saveDraft(); return; }
         if (MG.navigate) {
           const route = MG.currentMentorRoute();
@@ -709,7 +727,7 @@ MG.initFastBooking = function () {
           return;
         }
         var topicId = MG.getBookingTopicId(trackId, bookingTopic);
-        var res = calcAmount(trackId, hours);
+        var res = preset ? {amount:preset.amount} : calcAmount(trackId, hours);
         const appointmentStart = picker?.getSelection();
         if (!appointmentStart) {
           MG.showToast('Select an available appointment before payment.');

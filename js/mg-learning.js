@@ -811,10 +811,7 @@ MG.renderLearningLesson = (host, id, route = {}) => {
 const tileOrder = ['excel_expert','supskill','timestudy','met_train','mr_skill','kpi','met_cost'];
 const practiceContext = id => ({format:'free',goal:id==='excel_expert'||practiceTopics[id]?'career_ai_free':'packaging'});
 const tileImage = index => element('span',null,'su-art su-i'+index);
-const showBook = () => {
-  if (!MG.state.googleUid && MG.workspaceUi?.state.owner && MG.openFastBooking) MG.openFastBooking();
-  else MG.navigate({view:'book'});
-};
+const showBook = () => MG.navigate({view:'coaching'});
 function resumeLink(classes) {
   const link=element('a',null,classes);
   link.href=MG.resumeBuilderDestination();

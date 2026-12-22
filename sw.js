@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v51-story-visibility';
+const CACHE = 'mentor-pwa-v52-session-catalog';
 const PRECACHE = [
   './css/student-ui.css', './js/mg-student-ui.js', './assets/modules.webp', './assets/google.svg', './assets/jak.woff2', './assets/hin.woff2',
   '/css/mentor-tailwind.css',
@@ -57,6 +57,8 @@ const PRECACHE = [
   './js/mg-attribution.js',
   './js/mg-learning.js',
   './js/mg-router.js',
+  './js/mg-session-catalog.js',
+  './css/session-catalog.css',
   './js/mg-story-editor.js',
   './js/mg-student-admin.js',
   './js/mg-interactive-learning.js',

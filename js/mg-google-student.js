@@ -44,7 +44,7 @@ MG.showGoogleStudentView = function(view) {
   const account=view==='profile';
   const limited=!account;
   id('app').dataset.mentorView='google-student';
-  ['mentorDashboard','mentorLearningCentre','mentorLesson','mentorDiscovery','catalogView','mentorLearningOverview',
+  ['sessionCatalog','mentorDashboard','mentorLearningCentre','mentorLesson','mentorDiscovery','catalogView','mentorLearningOverview',
     'vksYoutubeShowcase','mentorTestimonials','mentorFounder','fastBookingCard','mentorTopicDetail'].forEach(key=>hide(key,true));
   hide('mentorGoogleStudentHome',false);
   const panel = id('mentorGoogleStudentHome');
@@ -103,6 +103,11 @@ async function leave(mobile) {
     learner=null;
     let url = new URL(mobile ? './mentor.html' : './index.html',location.href);
     if (mobile && ['book','sessions'].includes(changedView)) url.searchParams.set('view',changedView);
+    if(mobile&&changedView==='book'){
+      const route=MG.currentMentorRoute?.();
+      if(route?.session)url.searchParams.set('session',route.session);
+      if(route?.topic)url.searchParams.set('topic',route.topic);
+    }
     location.replace(url.href);
   } catch {
     MG.googleStudentLeaving=false;
