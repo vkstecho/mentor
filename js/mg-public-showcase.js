@@ -216,95 +216,139 @@ function build(host) {
 
 const feedbackImage = /^\/assets\/[a-z0-9-]+\.(webp|png|jpg)$/i;
 
-function sessionStory(row) {
-  const story = node('article', null, 'ms-story');
-  if (typeof row.image === 'string' && feedbackImage.test(row.image)) {
-    const portrait = node('img');
-    portrait.alt = '';
-    portrait.loading = 'lazy';
-    portrait.decoding = 'async';
-    portrait.src = row.image;
-    portrait.addEventListener('error', () => portrait.remove(), { once: true });
-    story.append(portrait);
-  }
-  const heading = node('div', null, 'ms-story-heading');
-  const author = node('strong');
-  author.textContent = row.author;
-  const date = node('time');
-  // The learner supplied the month and day only. Never infer a session year.
-  date.dateTime = row.lastSession;
-  const day = new Date('2000-' + row.lastSession + 'T00:00:00Z');
-  const en = 'Last session · ' + day.toLocaleDateString('en-IN', { day:'numeric', month:'short', timeZone:'UTC' });
-  const hi = 'पिछला सत्र · ' + day.toLocaleDateString('hi-IN', { day:'numeric', month:'long', timeZone:'UTC' });
-  date.textContent = en;
-  window.MentorLocale?.bindPair(date.firstChild, en, hi);
-  heading.append(author, date);
-  const quote = node('blockquote');
-  quote.lang = 'en';
-  quote.translate = false;
-  quote.textContent = row.quote;
-  const links = node('div', null, 'ms-story-links');
-  if (typeof row.website === 'string' && /^(?:[a-z0-9-]+\.)+[a-z]{2,24}$/i.test(row.website)) {
-    const site = row.websiteVerified === true
-      ? link(row.website, 'https://' + row.website + '/')
-      : node('span', row.website);
-    site.classList.add('ms-site');
-    links.append(site);
-  }
-  if (typeof row.youtube === 'string' && /^@[a-z0-9_.-]{3,30}$/i.test(row.youtube)) {
-    const channel = link(row.youtube, 'https://youtube.com/' + row.youtube);
-    channel.classList.add('ms-channel');
-    channel.setAttribute('aria-label', 'YouTube ' + row.youtube);
-    links.append(channel);
-  }
-  story.append(heading, quote);
-  if (links.childElementCount) story.append(links);
-  return story;
+// The same card renders the built-in story, the admin preview and the public feed.
+const storyPath='mentor_v3/learnerStoriesV1';
+const socials={
+  website:[], youtube:['youtube.com','youtu.be'], facebook:['facebook.com','fb.com'],
+  instagram:['instagram.com'], linkedin:['linkedin.com'], other:[]
+};
+const platforms={youtube:'YouTube',facebook:'Facebook',instagram:'Instagram',linkedin:'LinkedIn'};
+const validPhoto=s=>typeof s==='string'&&s.length<=64000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(s);
+function storyUrl(key,input){
+  const raw=String(input||'').trim();
+  if(!raw||raw.length>400||/[\s\\\u0000-\u001f]/.test(raw)||!Object.hasOwn(socials,key))return '';
+  let value=raw;
+  if(key==='youtube'&&/^@[\w.-]{2,50}$/.test(raw))value='youtube.com/'+raw;
+  if(['facebook','instagram'].includes(key)&&/^@?[\w.]{1,50}$/.test(raw)&&!raw.includes('.com'))value=socials[key][0]+'/'+raw.replace(/^@/,'');
+  if(!/^https?:\/\//i.test(value))value='https://'+value;
+  try{
+    const url=new URL(value);
+    if(!/^https?:$/.test(url.protocol)||url.username||url.password||url.port||
+      !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}$/i.test(url.hostname))return '';
+    if(socials[key].length&&(!socials[key].some(h=>url.hostname===h||url.hostname.endsWith('.'+h))||url.pathname==='/'))return '';
+    url.protocol='https:';
+    return url.href.length<=400?url.href:'';
+  }catch{return ''}
 }
-
+function storyDate(value){
+  if(typeof value!=='string'||!/^(?:\d{4}-)?\d{2}-\d{2}$/.test(value))return null;
+  const full=value.length===5?'2000-'+value:value;
+  const day=new Date(full+'T00:00:00Z');
+  return Number.isFinite(+day)&&day.toISOString().slice(0,10)===full?day:null;
+}
+function sessionStory(row){
+  const card=node('article',null,'ms-story');
+  card.dataset.userCopy='';
+  if(typeof row.image==='string'&&(feedbackImage.test(row.image)||validPhoto(row.image))){
+    const portrait=node('img');
+    portrait.alt='';portrait.loading='lazy';portrait.decoding='async';
+    portrait.addEventListener('error',()=>portrait.remove(),{once:true});
+    portrait.src=row.image;card.append(portrait);
+  }
+  const heading=node('div',null,'ms-story-heading');
+  const author=node('strong',row.author,null,true);author.translate=false;heading.append(author);
+  const day=storyDate(row.lastSession);
+  if(day){
+    const date=node('time');date.dateTime=row.lastSession;
+    const opts={day:'numeric',timeZone:'UTC',...(row.lastSession.length===10?{year:'numeric'}:{})};
+    const en='Last session · '+day.toLocaleDateString('en-IN',{...opts,month:'short'});
+    const hi='पिछला सत्र · '+day.toLocaleDateString('hi-IN',{...opts,month:'long'});
+    date.textContent=en;window.MentorLocale?.bindPair(date.firstChild,en,hi);heading.append(date);
+  }
+  const quote=node('blockquote',row.quote,null,true);
+  quote.translate=false;quote.dir='auto';quote.lang=/[\u0900-\u097f]/.test(row.quote)?'hi':'en';
+  const links=node('div',null,'ms-story-links');
+  for(const key of Object.keys(socials)){
+    const href=storyUrl(key,row[key]);if(!href)continue;
+    const name=new URL(href).hostname.replace(/^www\./,'');
+    const label=key==='youtube'&&row.youtube.startsWith('@')?row.youtube:platforms[key]||name;
+    const a=key==='website'&&row.websiteVerified===false?node('span',label,null,true):link(label,href);
+    a.classList.add(key==='website'?'ms-site':key==='youtube'?'ms-channel':'ms-social');
+    if(key==='youtube'&&label.startsWith('@'))a.setAttribute('aria-label','YouTube '+label);
+    links.append(a);
+  }
+  card.append(heading,quote);
+  if(links.childElementCount)card.append(links);
+  return card;
+}
+// A small, key-ordered public page. The private contact tree is never requested here.
+async function storyPage(before=''){
+  const config=window.MENTOR_FIREBASE_CONFIG;
+  if(!window.mentorFirebaseConfigIsSafe?.(config))throw Error('Story feed unavailable');
+  const url=new URL('/'+storyPath+'/published.json',config.databaseURL);
+  url.searchParams.set('orderBy','"$key"');
+  url.searchParams.set('limitToLast',before?'6':'5');
+  if(before)url.searchParams.set('endAt',JSON.stringify(before));
+  const res=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8500)});
+  if(!res.ok)throw Error('Story feed unavailable');
+  const data=await res.json()||{};
+  const keys=Object.keys(data).filter(k=>k!==before&&/^[-_0-9A-Za-z]{20}$/.test(k)).sort().reverse();
+  const rows=keys.slice(0,4).map(id=>({id,row:data[id]})).filter(({row})=>
+    row?.approved===true&&typeof row.author==='string'&&row.author.trim()&&row.author.length<=100&&
+    typeof row.quote==='string'&&row.quote.trim()&&row.quote.length<=600);
+  return {rows,next:keys.length>4?keys[3]:''};
+}
 let feedback;
-async function buildFeedback(host) {
-  feedback ||= fetch('/assets/mentor-approved-feedback.json', { signal: AbortSignal.timeout(5000) })
-    .then(response => response.ok ? response.json() : null).catch(() => null);
-  const data = await feedback;
-  const approved = (Array.isArray(data?.items) ? data.items : []).filter(row =>
-    ['Mentor learner feedback', 'VKS Tech professional feedback'].includes(row.scope) &&
-    typeof row.quote === 'string' && row.quote.trim() && row.quote.length <= 1600 &&
-    typeof row.author === 'string' && row.author.length <= 100 && typeof row.context === 'string' && row.context.length <= 160);
-  if (!approved.length) {
-    const action = host.id === 'landingTestimonials' ? link('Share feedback', '/enquiry')
-      : button('Open your sessions', () => window.MG?.openSessionBooking?.());
-    host.replaceChildren(node('p','Completed a Mentor session? Tell us how it went.'), action);
-    return;
-  }
-  const grid = node('div', null, 'ms-grid');
-  for (const row of approved.slice(0, 8)) {
-    if (row.scope === 'Mentor learner feedback' && typeof row.lastSession === 'string' &&
-        /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(row.lastSession)) {
-      grid.append(sessionStory(row));
-      continue;
+const storyFeeds=new WeakMap();
+async function buildFeedback(host){
+  const feed={when:Date.now()};storyFeeds.set(host,feed);
+  feedback ||= fetch('/assets/mentor-approved-feedback.json',{signal:AbortSignal.timeout(5000)})
+    .then(r=>r.ok?r.json():null).catch(()=>null);
+  const pending=storyPage().catch(()=>null);
+  const data=await feedback;
+  if(storyFeeds.get(host)!==feed)return;
+  const fixed=node('div',null,'ms-grid'),live=node('div',null,'ms-grid');
+  const controls=node('div',null,'ms-more');
+  for(const row of (Array.isArray(data?.items)?data.items:[]).slice(0,8)){
+    if(!['Mentor learner feedback','VKS Tech professional feedback'].includes(row.scope)||
+       typeof row.quote!=='string'||!row.quote.trim()||row.quote.length>1600||
+       typeof row.author!=='string'||row.author.length>100||typeof row.context!=='string'||row.context.length>160)continue;
+    if(row.scope==='Mentor learner feedback'&&storyDate(row.lastSession)){
+      fixed.append(sessionStory({...row,websiteVerified:row.websiteVerified===true}));continue;
     }
-    const figure = node('figure', null, 'ms-quote');
-    const quote = node('blockquote', row.quote, null, true);
-    const author = node('figcaption', [row.author,row.context].filter(Boolean).join(' · '), null, true);
-    const category = node('p', row.scope);
-    figure.append(category, quote, author);
-    if (typeof row.image === 'string' && feedbackImage.test(row.image)) {
-      const photo = node('img');
-      photo.src = row.image;
-      photo.alt = '';
-      photo.loading = 'lazy';
-      photo.width = 54;
-      photo.height = 54;
-      author.prepend(photo);
+    const figure=node('figure',null,'ms-quote');
+    const author=node('figcaption',[row.author,row.context].filter(Boolean).join(' · '),null,true);
+    if(typeof row.image==='string'&&feedbackImage.test(row.image)){
+      const img=node('img');img.src=row.image;img.alt='';img.loading='lazy';img.width=54;img.height=54;author.prepend(img);
     }
-    grid.append(figure);
+    figure.append(node('p',row.scope),node('blockquote',row.quote,null,true),author);fixed.append(figure);
   }
-  host.replaceChildren(grid);
-  const section = host.closest('section');
-  if (section?.id === 'testimonials') section.hidden = false;
+  const mount=()=>{
+    host.replaceChildren(live,fixed,controls);
+    const section=host.closest('section');if(section?.id==='testimonials')section.hidden=false;
+  };
+  if(!host.childElementCount&&fixed.childElementCount)mount();
+  function add(page){
+    if(storyFeeds.get(host)!==feed)return;
+    for(const {row} of page.rows)live.append(sessionStory(row));
+    controls.replaceChildren();
+    if(page.next){
+      const more=button('More learner stories',async()=>{
+        more.disabled=true;
+        try{add(await storyPage(page.next))}catch{more.disabled=false;more.textContent=text('Try again')}
+      });
+      controls.append(more);
+    }
+  }
+  const page=await pending;
+  if(storyFeeds.get(host)!==feed)return;
+  if(!page&&host.querySelector('.ms-story'))return;
+  if(page)add(page);
+  if(live.childElementCount||fixed.childElementCount)mount();
+  else host.replaceChildren(node('p','Completed a Mentor session? Tell us how it went.'),host.id==='landingTestimonials'?link('Share feedback','/enquiry'):button('Open your sessions',()=>window.MG?.openSessionBooking?.()));
 }
 window.MentorShowcase = {
+  storyPath,storyUrl,sessionStory,storyPage,validPhoto,
   observe(host) {
     const active = host && mounted.get(host);
     if (active?.refresh && !currentCatalogue()?.fresh) void active.refresh();
@@ -315,6 +359,10 @@ window.MentorShowcase = {
 };
 function refreshVisible() {
   if (document.hidden) return;
+  for(const host of document.querySelectorAll('#landingTestimonials,#mentorTestimonialsScroll')){
+    const feed=storyFeeds.get(host);
+    if(feed&&host.getClientRects().length&&Date.now()-feed.when>60000)void buildFeedback(host);
+  }
   document.querySelectorAll('#vksYoutubeShowcase, #landingVideoShowcase').forEach(host => {
     if (host.getClientRects().length && mounted.get(host)?.refresh && !currentCatalogue()?.fresh) void mounted.get(host).refresh();
   });

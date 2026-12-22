@@ -1,4 +1,4 @@
-const CACHE = 'mentor-pwa-v48-free-practice';
+const CACHE = 'mentor-pwa-v49-learner-stories';
 const PRECACHE = [
   './css/student-ui.css', './js/mg-student-ui.js', './assets/modules.webp', './assets/google.svg', './assets/jak.woff2', './assets/hin.woff2',
   '/css/mentor-tailwind.css',
@@ -56,6 +56,7 @@ const PRECACHE = [
   './js/mg-attribution.js',
   './js/mg-learning.js',
   './js/mg-router.js',
+  './js/mg-story-editor.js',
   './js/mg-student-admin.js',
   './js/mg-interactive-learning.js',
   './js/mg-enquiry-public.js',

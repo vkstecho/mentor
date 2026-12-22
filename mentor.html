@@ -30,7 +30,7 @@
   <!-- Production: provide firebase.config.js from firebase.config.example.js (live project). -->
   <script type="module">
     import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getDatabase, ref, set, get, update, onValue, query, orderByKey, orderByChild, limitToLast, endBefore } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+    import { getDatabase, ref, push as storyKey, set, get, update, onValue, query, orderByKey, orderByChild, limitToLast, endBefore } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
     import { getAuth, signInAnonymously, onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, PhoneAuthProvider, linkWithCredential, signInWithCredential, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
     import { createMentorPhoneAuth } from "./js/mg-phone-auth.mjs";
@@ -82,7 +82,7 @@
       // Expose simple API for guidance.js
       window.MentorFB = {
         ready: false,
-        db, ref, set, get, update, onValue, auth, functions,
+        db, ref, storyKey, set, get, update, onValue, auth, functions,
         async waitForAuth() {
           await initialAuthReady;
           return auth.currentUser;

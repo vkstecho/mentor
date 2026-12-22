@@ -106,6 +106,7 @@ const hi = {
   "Completed a Mentor session? Tell us how it went.":"Mentor सत्र पूरा किया? अपना अनुभव बताएँ।",
   "Share feedback":"अपना अनुभव बताएँ",
   "Learner Stories":"सीखने वालों के अनुभव",
+  "More learner stories":"और अनुभव देखें",
   "Book a Mentor":"मेंटर के साथ सत्र बुक करें",
   "Progress is saved on this device for your Google account.":"आपकी प्रगति इस डिवाइस पर आपके Google खाते के लिए सहेजी जाती है।",
   "Free videos and playlists":"मुफ़्त वीडियो और प्लेलिस्ट",

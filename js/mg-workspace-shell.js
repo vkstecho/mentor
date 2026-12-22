@@ -319,7 +319,7 @@ function navigation() {
 }
 MG.updateActiveRoute = view => {
   if (view==='home' && state.owner && state.dashboardReady) paint();
-  const active = ['payments','enquiries','content'].includes(view) ? 'profile' : view === 'confirmation' ? 'sessions' : ['track','topic','book'].includes(view) ? 'explore' : view === 'lesson' ? (MG.currentMentorRoute?.().format === 'free' ? 'explore' : 'learning') : view === 'chats' && !state.owner?.admin ? 'sessions' : view;
+  const active = ['payments','enquiries','content','stories'].includes(view) ? 'profile' : view === 'confirmation' ? 'sessions' : ['track','topic','book'].includes(view) ? 'explore' : view === 'lesson' ? (MG.currentMentorRoute?.().format === 'free' ? 'explore' : 'learning') : view === 'chats' && !state.owner?.admin ? 'sessions' : view;
   id('mentorWorkspaceNav')?.querySelectorAll('[data-view]').forEach(item => {
     if (item.dataset.view === active) item.setAttribute('aria-current','page');
     else item.removeAttribute('aria-current');
@@ -331,7 +331,7 @@ function manage() {
   const body = openPanel('manage', admin ? 'More' : 'Profile & settings', admin ? '' : 'Account and application preferences');
   if (!body) return;
   const settingsIcons = { Payments:'payment', Enquiries:'chat', Pricing:'pricing', 'View a student':'users',
-    'Availability calendar':'calendar', 'Weekly hours':'clock', 'Time off':'plane', 'Learning content':'book',
+    'Availability calendar':'calendar', 'Weekly hours':'clock', 'Time off':'plane', 'Learning content':'book', 'Learner Stories':'users',
     Language:'language', Appearance:'sun', Account:'user', Notifications:'bell', 'Sign out':'exit' };
   const setting = (text, callback) => {
     const control = button(text, callback, 'mentor-settings-row');
@@ -357,6 +357,7 @@ function manage() {
     groups.append(group('Administration', [
       setting('Payments', () => MG.navigate({view:'payments'})),
       setting('Enquiries', () => MG.navigate({view:'enquiries'})),
+      setting('Learner Stories', () => MG.navigate({view:'stories'})),
       setting('Pricing', () => MG.openPricingAdmin?.('rates'))
     ]), group('Teaching', [
       setting('Availability calendar', () => MG.openPricingAdmin?.('availability')),

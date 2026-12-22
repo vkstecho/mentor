@@ -1,6 +1,6 @@
 (function (MG) {
 'use strict';
-const routes = new Set(['home', 'explore', 'track', 'topic', 'book', 'confirmation', 'sessions', 'chats', 'profile', 'payments', 'students', 'enquiries', 'content', 'learning', 'lesson']);
+const routes = new Set(['home', 'explore', 'track', 'topic', 'book', 'confirmation', 'sessions', 'chats', 'profile', 'payments', 'students', 'enquiries', 'content', 'stories', 'learning', 'lesson']);
 const routeKeys = ['view', 'track', 'topic', 'book', 'fastbook', 'booking', 'lesson', 'goal', 'format'];
 const byId = id => document.getElementById(id);
 const hide = (id, hidden) => byId(id)?.classList.toggle('hidden', hidden);
@@ -58,7 +58,7 @@ function position(id, token) {
 const catalogueTrack = value => value === 'packaging' ? 'sectionPackaging' : 'sectionCareer';
 const category = value => value === 'packaging' ? 'packaging' : 'career';
 const panelId = view => ({ sessions:'mentorSessionsDialog', confirmation:'mentorSessionsDialog', chats:'mentorWorkspaceDialog',
-  payments:'mentorWorkspaceDialog', students:'mentorWorkspaceDialog', enquiries:'mentorWorkspaceDialog', content:'mentorWorkspaceDialog', profile:MG.openWorkspaceSettings ? 'mentorWorkspaceDialog' : 'profileModal' })[view];
+  payments:'mentorWorkspaceDialog', students:'mentorWorkspaceDialog', enquiries:'mentorWorkspaceDialog', content:'mentorWorkspaceDialog', stories:'mentorWorkspaceDialog', profile:MG.openWorkspaceSettings ? 'mentorWorkspaceDialog' : 'profileModal' })[view];
 const publicView = view => ['track','topic','explore','lesson'].includes(view);
 let signedOut = false;
 
@@ -244,6 +244,18 @@ function apply(route, { focus = true, retryTopic = false } = {}) {
     } else if (route.view === 'profile') {
       if (MG.openWorkspaceSettings) MG.openWorkspaceSettings();
       else if (!byId('profileModal')) MG.openProfileModal?.();
+    } else if(route.view==='stories'){
+      const ui=MG.workspaceUi,owner=ui?.state.owner;
+      if(owner?.admin&&ui.matches(owner)&&!MG.state.viewingAs){
+        const body=ui.openPanel('stories','Learner Stories');
+        if(body&&!body.querySelector('.story-admin')){
+          body.append(ui.node('p',MG.launchText?.('Loading…')||'Loading…','mw-loading'));
+          const active=()=>ui.matches(owner)&&ui.state.tab==='stories'&&read().view==='stories'&&token===generation;
+          void import('./mg-story-editor.js').then(editor=>{
+            if(active())editor.open(MG,body,owner);
+          }).catch(()=>{if(active())body.replaceChildren(ui.button('Try again',()=>MG.renderMentorRoute()))});
+        }
+      }else MG.openWorkspaceSettings?.();
     } else if (['students','enquiries','content'].includes(route.view)) {
       if (MG.state.isMentor || MG.workspaceUi?.state.owner?.admin) MG.openStudentsEnquiries?.('',route.view);
       else MG.openWorkspaceSettings?.();
