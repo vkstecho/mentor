@@ -112,7 +112,7 @@ MG.updatePayLink = function() {
   a.target = '_blank';
 }
 
-const bookingHours = [0.25, 0.5, 1, 3, 5];
+const bookingHours = [0.25, 0.5, 1, 2, 3, 5];
 const attempts = new Map();
 let sdkLoading;
 let checkoutActive = false;

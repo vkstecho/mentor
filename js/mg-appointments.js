@@ -243,7 +243,7 @@ function scheduleEditor(reload, openBooking) {
   const preview=element('div',null,'av-conflicts');
   const duration=element('select');
   const length=element('label','Preview session duration','av-field');
-  for (const hours of [.25,.5,1,3,5]) {
+  for (const hours of [.25,.5,1,2,3,5]) {
     const option=element('option',MG.formatBookingDuration(hours)); option.value=hours; duration.append(option);
   }
   length.append(duration);

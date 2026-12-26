@@ -496,7 +496,7 @@ const hi = {
   'Open Mentor':'Mentor खोलें', 'Mentor home':'Mentor का मुख्य पृष्ठ', 'Open app':'ऐप खोलें',
   'What you can learn':'आप क्या सीख सकते हैं', 'Career & AI':'करियर और AI', 'Flexible Packaging':'फ्लेक्सिबल पैकेजिंग',
   'One-to-one session pricing':'एकल सत्र के मूल्य', 'Current prices by track and duration':'क्षेत्र और अवधि के अनुसार वर्तमान मूल्य',
-  'Duration':'अवधि', '15 min':'15 मिनट', '30 min':'30 मिनट', '1 hr':'1 घंटा', '3 hr':'3 घंटे', '5 hr':'5 घंटे',
+  'Duration':'अवधि', '15 min':'15 मिनट', '30 min':'30 मिनट', '1 hr':'1 घंटा', '2 hr':'2 घंटे', '3 hr':'3 घंटे', '5 hr':'5 घंटे',
   'Find an appointment':'सत्र का समय खोजें', 'Renewal and cancellation':'नवीनीकरण और रद्दीकरण',
   'How we deliver your session':'आपका सत्र कैसे होता है', 'When a refund is available':'धनवापसी कब मिल सकती है',
   'If the Mentor cannot deliver a booked session, we will offer a full refund or reschedule the session with your consent.':
@@ -525,7 +525,7 @@ const hi = {
   'Back to topics':'विषयों पर लौटें', '1. Session Duration':'1. सत्र की अवधि', '2. Select Area':'2. क्षेत्र चुनें',
   '3. Briefly describe your problem':'3. अपनी समस्या संक्षेप में बताएं', 'Confirm Slot & Pay Now':'समय की पुष्टि करें और भुगतान करें',
   '15 Minutes (Quick Doubt)':'15 मिनट (त्वरित सवाल)', '30 Minutes (Focused Problem Solving)':'30 मिनट (एक समस्या पर काम)',
-  '1 Hour (Deep Learning)':'1 घंटा (विस्तृत अध्ययन)', '3 Hours (Intensive Learning)':'3 घंटे (गहन अभ्यास)',
+  '1 Hour (Deep Learning)':'1 घंटा (विस्तृत अध्ययन)', '2 Hours (120 min)':'2 घंटे (120 मिनट)', '3 Hours (Intensive Learning)':'3 घंटे (गहन अभ्यास)',
   '5 Hours (Mastery Pack)':'5 घंटे (विस्तृत अभ्यास पैक)', 'Live price unavailable. Confirm the server price before paying.':'वर्तमान मूल्य उपलब्ध नहीं है। भुगतान से पहले सर्वर पर दिखाई गई राशि की पुष्टि करें।',
   'Select Session Date':'सत्र की तारीख चुनें', 'Select Available Time Slot':'उपलब्ध समय चुनें',
   'Choose an available time.':'उपलब्ध समय चुनें।', 'Checking availability…':'उपलब्धता जाँची जा रही है…',

@@ -5,7 +5,7 @@
   const plansStatus = document.getElementById('publicPlansStatus');
   const table = document.getElementById('publicSessionPrices');
   const plans = document.getElementById('publicPlans');
-  const durations = new Map([[15, '15 min'], [30, '30 min'], [60, '1 hr'], [180, '3 hr'], [300, '5 hr']]);
+  const durations = new Map([[15, '15 min'], [30, '30 min'], [60, '1 hr'], [120, '2 hr'], [180, '3 hr'], [300, '5 hr']]);
   const copy = (node, label) => {
     if (node) node.replaceChildren(window.MentorLocale?.label(label) || document.createTextNode(label));
   };

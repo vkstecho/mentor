@@ -584,8 +584,8 @@ MG.initFastBooking = function () {
     if (MG.requireVerifiedPricing && !MG.liveTrackSettings?.has(trackId)) return null;
     const track = MG.TRACKS[trackId];
     const hourlyRate = Number(track?.hourlyRate);
-    const disc = hours < 1 ? 0 : Number(track?.packageDisc?.[hours]);
-    if (![0.25, 0.5, 1, 3, 5].includes(hours) || !Number.isInteger(hourlyRate) || hourlyRate < 1 ||
+    const disc = hours < 1 || hours === 2 ? 0 : Number(track?.packageDisc?.[hours]);
+    if (![0.25, 0.5, 1, 2, 3, 5].includes(hours) || !Number.isInteger(hourlyRate) || hourlyRate < 1 ||
         !Number.isFinite(disc) || disc < 0 || disc > 50) return null;
     return { amount: Math.max(1, Math.round(hourlyRate * hours * (1 - disc / 100))), disc, hourlyRate };
   }
@@ -600,6 +600,7 @@ MG.initFastBooking = function () {
       { val: '0.25', text: '15 Minutes (Quick Doubt)' },
       { val: '0.5', text: '30 Minutes (Focused Problem Solving)' },
       { val: '1', text: '1 Hour (Deep Learning)' },
+      { val: '2', text: '2 Hours (120 min)' },
       { val: '3', text: '3 Hours (Intensive Learning)' },
       { val: '5', text: '5 Hours (Mastery Pack)' }
     ];
@@ -652,7 +653,7 @@ MG.initFastBooking = function () {
         trackSel.value = ['career_ai','packaging'].includes(saved?.track) ? saved.track : route.track;
         chooseTopic(saved?.topic || route.topic);
         const duration = preset?.duration || saved?.duration || (!route.topic ? readBookingPreference(owner).duration : '');
-        durSel.value = ['0.25','0.5','1','3','5'].includes(duration) ? duration : '1';
+        durSel.value = ['0.25','0.5','1','2','3','5'].includes(duration) ? duration : '1';
         if (fresh) picker?.clear();
         if (probInput) probInput.value = preset ? preset.title : typeof saved?.problem === 'string' ? saved.problem.slice(0,160)
           : (() => { const topic = MG.TOPICS?.find(item => item.id === route.topic);

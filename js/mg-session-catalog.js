@@ -88,7 +88,7 @@ const art=[
 const clock='<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>',play='<span class="play"><svg viewBox="0 0 10 10"><path d="M2 0L10 5 2 10Z" fill="white"/></svg></span>';
 const pic=i=>'<div class="art"><svg aria-hidden="true" viewBox="0 0 138 128"><rect width="138" height="128" rx="20" fill="'+['#edeaff','#def6ef','#ffebe8','#fff1da'][i]+'"/>'+art[i]+'</svg></div>';
 
-const durations=[15,30,60,180,300];
+const durations=[15,30,60,120,180,300];
 const $=id=>document.getElementById(id);
 const hi=()=>window.MentorLocale?.language()==='hi';
 const tr=v=>v.split('|')[hi()?1:0]||v.split('|')[0];
